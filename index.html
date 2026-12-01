@@ -80,6 +80,8 @@ td select{padding:4px 6px;font-size:.85rem}
 .err{background:var(--wy2);border:1px solid var(--wy);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.9rem}
 .progress{height:8px;border-radius:5px;background:var(--line);overflow:hidden;min-width:70px}.progress i{display:block;height:100%;background:var(--wy)}.progress i.ok{background:var(--pet)}
 .empty{color:var(--mu);padding:14px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}.dot.on{background:#2bb24c;box-shadow:0 0 0 3px rgba(43,178,76,.2)}.dot.rc{background:#c99c00}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#141414;color:#fff;border-radius:12px;padding:8px 12px;margin-top:10px}
 .sel-bar .btn{background:#2a2a2a;color:#fff;border-color:#444}
 @media (max-width:860px){
@@ -130,6 +132,7 @@ td select{padding:4px 6px;font-size:.85rem}
       <button data-v="recon">Abgleich <span class="badge" id="nbRecon" hidden></span></button>
       <button data-v="hours">Pflichtstunden</button>
       <button data-v="inbox">Posteingang <span class="badge" id="nbInbox" hidden></span></button>
+      <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
       <button data-v="log">Protokoll</button>
       <button data-v="links">Links &amp; Hilfe</button>
     </aside>
@@ -158,7 +161,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -200,7 +203,7 @@ const ask = async (t, ok = 'Ja', danger = false) => (await dialog(t, [ok, 'Abbre
 const S = {
   user: null, isSuper: false, me: '', view: 'home',
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
-  stdYear: curYear(), counts: {}, err: {},
+  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '',
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
   inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, stdLog: [], einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
@@ -257,6 +260,10 @@ function start() {
   // Stundentracker schreibt kein eigenes Protokoll: Ereignisse werden aus den Stundeneinträgen abgeleitet
   unsub.stdLog = F.onSnapshot(F.query(c('stunden'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.stdLog = docs(s); render(); }, fail('Stunden-Protokoll'));
   unsub.einsLog = F.onSnapshot(F.query(c('einsaetze'), F.orderBy('t', 'desc'), F.limit(100)), s => { S.einsLog = docs(s); render(); }, e => console.warn('Einsätze', e));
+  // Online-Status: beide Apps schreiben je Mitglied ein Dokument (Uhrzeit vom Server)
+  const seenMap = snap => { const o = {}; snap.docs.forEach(d => { const x = d.data(); o[d.id] = { t: x.open && x.open.toMillis ? x.open.toMillis() : (+x.open || 0), on: x.on === true, login: +x.login || 0, v: x.v || '' }; }); return o; };
+  unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
+  unsub.stdseen = F.onSnapshot(c('stdseen'), s => { S.seen.st = seenMap(s); render(); }, e => console.warn('Online Stundentracker', e));
   unsub.meldLog = F.onSnapshot(F.query(c('einsatzMeld'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.meldLog = docs(s); render(); }, e => console.warn('Einsatz-Meldungen', e));
   unsub.cfg = F.onSnapshot(F.doc(db, 'stdcfg', 'main'), s => { S.cfg = s.exists() ? s.data() : {}; render(); }, fail('Stunden-Einstellungen'));
   unsub.soll = F.onSnapshot(c('stdsoll'), s => { S.soll = docs(s); render(); }, fail('Soll'));
@@ -348,9 +355,10 @@ function renderNow() {
   setBadge('nbMembers', pend);
   setBadge('nbRights', warn);
   setBadge('nbInbox', unread);
+  setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
-  const V = { home: vHome, recon: vRecon, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, log: vLog, links: vLinks }[S.view];
+  const V = { home: vHome, recon: vRecon, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, log: vLog, links: vLinks }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
@@ -378,6 +386,9 @@ function vHome() {
   h += '<h3>Konten</h3><div class="grid">' + kpi(c('aktiv'), 'aktive Mitglieder', 'members:aktiv', 'ok') + kpi(c('wartend'), 'warten auf Freischaltung', 'members:wartend', c('wartend') ? 'warn' : '') +
     kpi(c('gesperrt'), 'gesperrt', 'members:gesperrt') + kpi(c('entfernt'), 'entfernt', 'members:entfernt') +
     kpi(users.filter(u => u.delreq && !u.deleted).length, 'Löschanträge', 'members:delreq', users.some(u => u.delreq && !u.deleted) ? 'warn' : '') + '</div>';
+  { const on = onlineIds(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    h += '<h3>Online</h3><div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(live.filter(u => lastAny(u.id) >= d0.getTime()).length, 'heute aktiv', 'online:today') + kpi(live.filter(u => lastAny(u.id) >= Date.now() - 7 * 864e5).length, 'in den letzten 7 Tagen', 'online:7') + '</div>';
+    if (on.length) h += '<div style="margin:-8px 0 14px">' + on.map(id => '<span class="chip" data-open="' + id + '"><span class="dot on"></span>' + esc(uname(id)) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>'; }
   h += '<h3>Strichliste</h3><div class="grid">' + kpi(S.counts.scans == null ? '–' : nf(S.counts.scans), 'Buchungen gesamt', 'links') + kpi(S.counts.scans30 == null ? '–' : nf(S.counts.scans30), 'Buchungen letzte 30 Tage', 'links') +
     kpi(live.filter(u => u.role === 'admin').length, 'Getränke-Admins', 'rights') + kpi(live.filter(u => u.role === 'vorstand').length, 'Vorstand (Strichliste)', 'rights') +
     kpi(S.reqs.length, 'offene Korrekturanträge', 'inbox', S.reqs.length ? 'warn' : '') +
@@ -440,7 +451,7 @@ function vMembers() {
     '<button class="btn" data-a="xlsMembers">Excel</button><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
   const allSel = list.every(u => S.sel.has(u.id));
-  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="selAll"' + (allSel ? ' checked' : '') + ' /></th><th>Name</th><th>Status</th><th>Gruppe</th><th>Strichliste</th><th title="Nur für die Strichliste gesperrt">SL ⛔</th><th title="Jugendschutz: kein Alkohol">U18</th><th>Stunden&shy;tracker</th><th>Stunden-Rolle</th><th title="Nur für den Stundentracker gesperrt">Std. ⛔</th><th class="num">Std. ' + y + '</th><th>Seit</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="selAll"' + (allSel ? ' checked' : '') + ' /></th><th>Name</th><th>Status</th><th>Gruppe</th><th>Strichliste</th><th title="Nur für die Strichliste gesperrt">SL ⛔</th><th title="Jugendschutz: kein Alkohol">U18</th><th>Stunden&shy;tracker</th><th>Stunden-Rolle</th><th title="Nur für den Stundentracker gesperrt">Std. ⛔</th><th class="num">Std. ' + y + '</th><th>Zuletzt aktiv</th><th>Seit</th></tr></thead><tbody>';
   list.forEach(u => {
     const me = isMe(u.id), dis = u.deleted ? ' disabled' : '';
     const ist = istFor(u.id), soll = sollFor(u.id, y);
@@ -455,7 +466,7 @@ function vMembers() {
       '<td><select data-f="sr" data-id="' + u.id + '"' + dis + '>' + Object.entries(SR).map(([k, l]) => opt(k, l, u.sr || '')).join('') + '</select></td>' +
       '<td><input type="checkbox" title="Nur Stundentracker sperren" data-f="stdBlock" data-id="' + u.id + '"' + (u.stdBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
       '<td class="num">' + (u.std === true ? '<span class="' + (ist >= soll ? 'okTxt' : '') + '">' + nf(ist) + '</span><small class="mut"> / ' + nf(soll) + '</small>' : '<span class="mut">–</span>') + '</td>' +
-      '<td><small>' + dt(u.t) + '</small></td></tr>';
+      '<td><small>' + ((isOn('sl', u.id) || isOn('st', u.id)) ? '<span class="dot on"></span><b class="okTxt">online</b>' : ago(lastAny(u.id))) + '</small></td><td><small>' + dt(u.t) + '</small></td></tr>';
   });
   h += '</tbody></table></div>';
   const sel = [...S.sel].filter(id => S.users[id]);
@@ -633,6 +644,63 @@ function vInbox() {
 }
 
 /* Protokoll */
+/* ---------- Online / zuletzt aktiv ----------
+   Strichliste schreibt slseen/{uid} alle 5 Min, der Stundentracker stdseen/{uid} etwa alle 2 Min, solange die App offen ist.
+   „online“ = App offen und Lebenszeichen frisch genug. */
+const SEEN_TTL = { sl: 6.5 * 60000, st: 4 * 60000 };
+const APPN = { sl: 'Strichliste', st: 'Stundentracker' };
+const seenOf = (app, id) => S.seen[app][id] || null;
+const isOn = (app, id) => { const x = seenOf(app, id); return !!(x && x.on && Date.now() - x.t < SEEN_TTL[app]); };
+const lastAny = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0);
+const onlineIds = () => userList().filter(u => isOn('sl', u.id) || isOn('st', u.id)).map(u => u.id);
+function ago(t) {
+  if (!t) return 'nie';
+  const m = Math.round((Date.now() - t) / 60000), d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
+  const hm = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  if (m < 1) return 'gerade eben'; if (m < 60) return 'vor ' + m + ' Min.';
+  if (d >= today) return 'heute ' + hm;
+  if (d >= new Date(today.getTime() - 864e5)) return 'gestern ' + hm;
+  const days = Math.floor((today - d) / 864e5) + 1;
+  return days < 7 ? 'vor ' + days + ' Tagen' : d.toLocaleDateString('de-DE');
+}
+function seenCell(app, id) {
+  const x = seenOf(app, id);
+  if (!x) return '<span class="mut">nie</span>';
+  const on = isOn(app, id);
+  return '<span title="' + esc(new Date(x.t).toLocaleString('de-DE')) + '"><span class="dot' + (on ? ' on' : Date.now() - x.t < 864e5 ? ' rc' : '') + '"></span>' + (on ? '<b class="okTxt">online</b>' : ago(x.t)) + '</span>' + (x.v ? '<br><small class="mut">v' + esc(x.v) + '</small>' : '');
+}
+function vOnline() {
+  const users = userList().filter(u => !u.deleted), now = Date.now(), day = new Date(); day.setHours(0, 0, 0, 0);
+  const on = users.filter(u => isOn('sl', u.id) || isOn('st', u.id));
+  const cnt = f => users.filter(f).length;
+  let h = '<h1>Online</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
+  h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') +
+    kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
+    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + '</div>';
+  if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
+  const f = S.onF, q = S.onQ.trim().toLowerCase();
+  const list = users.filter(u => {
+    const l = lastAny(u.id);
+    if (q && !((u.name || '') + ' ' + (u.email || '')).toLowerCase().includes(q)) return false;
+    if (f === 'on') return isOn('sl', u.id) || isOn('st', u.id);
+    if (f === 'today') return l >= day.getTime();
+    if (f === '7') return l >= now - 7 * 864e5;
+    if (f === '30') return l && l < now - 30 * 864e5;
+    if (f === 'never') return !l;
+    return true;
+  }).sort((a, b) => (+(isOn('sl', b.id) || isOn('st', b.id)) - +(isOn('sl', a.id) || isOn('st', a.id))) || lastAny(b.id) - lastAny(a.id) || (a.name || '').localeCompare(b.name || '', 'de'));
+  const o = (v, l) => '<option value="' + v + '"' + (f === v ? ' selected' : '') + '>' + l + '</option>';
+  h += '<div class="bar"><input type="search" id="onQ" placeholder="Name oder E-Mail" value="' + esc(S.onQ) + '" /><select id="onF">' + o('', 'Alle') + o('on', 'Jetzt online') + o('today', 'Heute aktiv') + o('7', 'Letzte 7 Tage') + o('30', 'Länger als 30 Tage weg') + o('never', 'Noch nie gesehen') + '</select><span class="mut">' + list.length + ' Personen</span></div>';
+  if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
+  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>Zuletzt irgendwo</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
+  list.forEach(u => {
+    const l = lastAny(u.id), login = Math.max((seenOf('sl', u.id) || {}).login || 0, (seenOf('st', u.id) || {}).login || 0);
+    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td>' +
+      '<td>' + (l ? '<span title="' + esc(new Date(l).toLocaleString('de-DE')) + '">' + ago(l) + '</span>' : '<span class="mut">nie</span>') + '</td><td><small>' + (login ? dtt(login) : '–') + '</small></td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
 /* Ereignisse aus dem Stundentracker: Einträge, Genehmigungen, Erinnerungen, Rechnungen */
 function stdEvents() {
   const ev = [], h = n => nf(n) + ' h', d = x => x ? x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) : '';
@@ -703,9 +771,9 @@ function renderDrawer() {
   h += '<p>' + tagStatus(u) + (isMe(id) ? '<span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? '<span class="tag warn">Löschantrag seit ' + dt(u.delreq) + '</span>' : '') + '</p>';
   h += '<dl class="dl"><dt>E-Mail</dt><dd>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '–') + '</dd><dt>Nutzer-ID</dt><dd><code>' + esc(id) + '</code></dd><dt>Registriert</dt><dd>' + dt(u.t) + '</dd>' +
     '<dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
-  h += '<h3>Strichliste</h3><dl class="dl"><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd></dl>';
+  h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd></dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
-  h += '<h3>Stundentracker</h3><dl class="dl"><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
+  h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
     '<dt>Insgesamt</dt><dd>' + (ms.stdAll != null ? nf(ms.stdAll) + ' h in ' + ms.stdN + ' Einträgen' : '…') + '</dd><dt>Rechnung ' + y + '</dt><dd>' + (inv ? esc(inv.nr || '') + ' · ' + eur(inv.betrag) + ' · ' + (inv.paid ? 'bezahlt' : 'offen') : '–') + '</dd></dl>';
   if (ms.last && ms.last.length) h += '<small class="mut">Letzte Einträge: ' + ms.last.map(e => esc(e.datum.slice(8, 10) + '.' + e.datum.slice(5, 7) + '.' + e.datum.slice(2, 4)) + ' ' + nf(e.stunden) + ' h ' + esc(e.taetigkeit || '')).join(' · ') + '</small>';
   h += '<h3>Aktionen</h3><div class="acts">';
@@ -750,6 +818,7 @@ function go(v) {
   const [view, arg] = v.split(':');
   if (view === 'members') { S.mf = { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }; if (arg === 'std') S.mf.std = 'yes'; else if (arg) S.mf.status = arg; if (arg === 'aktiv') S.mf.status = 'aktiv'; }
   if (view === 'hours') S.hoursF = arg || '';
+  if (view === 'online') S.onF = arg || '';
   S.view = view; renderNow(); window.scrollTo(0, 0);
 }
 
@@ -823,11 +892,13 @@ document.addEventListener('change', e => {
   if (t.id === 'hY') { S.stdYear = t.value; listenStd(); return render(); }
   if (t.id === 'hF') { S.hoursF = t.value; return render(); }
   if (t.id === 'rcF') { S.reconF = t.value; return render(); }
+  if (t.id === 'onF') { S.onF = t.value; return render(); }
   if (t.id === 'iF') { S.inboxF = t.value; return render(); }
   if (t.id === 'lgT') { S.logF.type = t.value; return render(); }
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'mfQ') { S.mf.q = e.target.value; render(); }
+  if (e.target.id === 'onQ') { S.onQ = e.target.value; render(); }
   if (e.target.id === 'lgQ') { S.logF.q = e.target.value; render(); }
 });
 
@@ -837,6 +908,8 @@ let instEv = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEv = e; $('bInst').hidden = false; });
 window.addEventListener('appinstalled', () => { instEv = null; $('bInst').hidden = true; toast('WexSuperAdmin installiert'); });
 $('bInst').onclick = async () => { if (!instEv) return; instEv.prompt(); await instEv.userChoice; instEv = null; $('bInst').hidden = true; };
+
+setInterval(() => { if (S.isSuper && !document.hidden && $('modal').hidden) render(); }, 30000);
 
 boot().catch(e => { console.error(e); $('vLoad').innerHTML = '<div class="err">Firebase konnte nicht geladen werden: ' + esc(e.message) + '</div>'; });
 </script>
