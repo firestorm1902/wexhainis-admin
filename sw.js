@@ -1,5 +1,5 @@
 // Bei jeder Änderung hochzählen (gleich wie APP_VERSION in index.html)
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const CACHE = 'verwaltung-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon-32.png', './icon.svg'];
 
@@ -10,7 +10,8 @@ self.addEventListener('activate', e => {
 // Nur eigene Dateien: erst Netz (immer aktuell), offline aus dem Cache. Firebase-Daten laufen nie über den Cache.
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  // nur eigene Dateien (nicht die anderen Apps auf derselben Domain, z. B. beim Abfragen ihrer Version)
+  if (e.request.method !== 'GET' || u.origin !== location.origin || !e.request.url.startsWith(self.registration.scope)) return;
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); }
     return r;

@@ -161,7 +161,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -203,7 +203,7 @@ const ask = async (t, ok = 'Ja', danger = false) => (await dialog(t, [ok, 'Abbre
 const S = {
   user: null, isSuper: false, me: '', view: 'home',
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
-  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '',
+  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, liveVer: { sl: null, st: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
   inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, stdLog: [], einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
@@ -262,6 +262,10 @@ function start() {
   unsub.einsLog = F.onSnapshot(F.query(c('einsaetze'), F.orderBy('t', 'desc'), F.limit(100)), s => { S.einsLog = docs(s); render(); }, e => console.warn('Einsätze', e));
   // Online-Status: beide Apps schreiben je Mitglied ein Dokument (Uhrzeit vom Server)
   const seenMap = snap => { const o = {}; snap.docs.forEach(d => { const x = d.data(); o[d.id] = { t: x.open && x.open.toMillis ? x.open.toMillis() : (+x.open || 0), on: x.on === true, login: +x.login || 0, v: x.v || '' }; }); return o; };
+  // App-Update erzwingen: Strichliste liest config/app, Stundentracker config/stdapp
+  unsub.cfgApp = F.onSnapshot(F.doc(db, 'config', 'app'), s => { S.appCfg.sl = s.exists() ? s.data() : null; render(); }, e => console.warn('config/app', e));
+  unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
+  loadLiveVersions();
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
   unsub.stdseen = F.onSnapshot(c('stdseen'), s => { S.seen.st = seenMap(s); render(); }, e => console.warn('Online Stundentracker', e));
   unsub.meldLog = F.onSnapshot(F.query(c('einsatzMeld'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.meldLog = docs(s); render(); }, e => console.warn('Einsatz-Meldungen', e));
@@ -669,14 +673,59 @@ function seenCell(app, id) {
   const on = isOn(app, id);
   return '<span title="' + esc(new Date(x.t).toLocaleString('de-DE')) + '"><span class="dot' + (on ? ' on' : Date.now() - x.t < 864e5 ? ' rc' : '') + '"></span>' + (on ? '<b class="okTxt">online</b>' : ago(x.t)) + '</span>' + (x.v ? '<br><small class="mut">v' + esc(x.v) + '</small>' : '');
 }
+/* ---------- Versionen & Update erzwingen ----------
+   Strichliste: config/app = { force, v, by, byName } – Handys mit älterer Version als v laden neu, sobald dort niemand tippt.
+   Stundentracker: config/stdapp = { force, by, v } – alle gerade offenen Apps laden neu. */
+const APPURL = { sl: URL_SL, st: URL_ST };
+const verLess = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+async function loadLiveVersions() {
+  await Promise.all(['sl', 'st'].map(async a => {
+    try { const t = await (await fetch(APPURL[a] + 'index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/APP_VERSION\s*=\s*'([^']+)'/); S.liveVer[a] = m ? m[1] : '?'; }
+    catch (e) { console.warn('Version', a, e); S.liveVer[a] = '?'; }
+  }));
+  render();
+}
+async function forceApp(a) {
+  const lv = S.liveVer[a];
+  if (a === 'sl') {
+    if (!lv || lv === '?') return toast('Die aktuelle Version der Strichliste konnte nicht gelesen werden – bitte „Neu prüfen“.');
+    if (!await ask('Strichliste: alle Handys mit einer älteren Version als ' + lv + ' aktualisieren?\nDie Apps laden neu, sobald dort gerade niemand etwas macht (höchstens 3 Versuche je Handy).', 'Update erzwingen')) return;
+    try { await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: S.me || '', type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus', day: null }).catch(() => { }); toast('Update an alle Strichlisten ausgelöst'); }
+    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+  } else {
+    if (!await ask('Stundentracker: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
+    try { await F.setDoc(F.doc(db, 'config', 'stdapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen Stundentracker-Apps aus'); toast('Update an alle Stundentracker ausgelöst'); }
+    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+  }
+}
+function versionsCard() {
+  const users = userList().filter(u => !u.deleted), wk = Date.now() - 7 * 864e5;
+  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Versionen &amp; Update erzwingen</h2><button class="btn" data-a="verReload">Neu prüfen</button></div>';
+  h += '<p class="mut" style="font-size:.85rem">Aktuelle Version = was gerade auf GitHub Pages liegt. Darunter: welche Versionen in den letzten 7 Tagen genutzt wurden.</p><div class="cols">';
+  ['sl', 'st'].forEach(a => {
+    const lv = S.liveVer[a], cfg = S.appCfg[a], by = {};
+    users.forEach(u => { const x = seenOf(a, u.id); if (x && x.t >= wk && x.v) (by[x.v] = by[x.v] || []).push(u); });
+    const vers = Object.keys(by).sort((x, y) => verLess(x, y) ? 1 : -1);
+    const old = lv && lv !== '?' ? vers.filter(v => verLess(v, lv)).reduce((n, v) => n + by[v].length, 0) : 0;
+    const oldOn = lv && lv !== '?' ? users.filter(u => isOn(a, u.id) && verLess((seenOf(a, u.id) || {}).v || '0', lv)).length : 0;
+    h += '<div style="border:1px solid var(--line);border-radius:12px;padding:12px"><b>' + APPN[a] + '</b> <span class="mut">· aktuell </span><b>' + (lv == null ? '…' : esc(lv)) + '</b>' +
+      (old ? ' <span class="tag warn">' + old + ' mit älterer Version' + (oldOn ? ', ' + oldOn + ' gerade online' : '') + '</span>' : vers.length ? ' <span class="tag ok">alle aktuell</span>' : '') +
+      '<div style="margin:8px 0">' + (vers.length ? vers.map(v => '<span class="chip" title="' + esc(by[v].map(u => u.name).join(', ')) + '"><b>v' + esc(v) + '</b> ' + by[v].length + '×' + (lv && lv !== '?' && verLess(v, lv) ? ' <span class="warnTxt">alt</span>' : '') + '</span>').join('') : '<span class="mut">Keine Nutzung in den letzten 7 Tagen.</span>') + '</div>' +
+      '<small class="mut">Zuletzt erzwungen: ' + (cfg && cfg.force ? dtt(cfg.force) + (cfg.byName || cfg.by ? ' von ' + esc(a === 'sl' ? (cfg.byName || uname(cfg.by)) : cfg.by) : '') + (cfg.v ? ' (v' + esc(cfg.v) + ')' : '') : 'noch nie') + '</small>' +
+      '<div class="acts"><button class="btn pri" data-a="force_' + a + '">⬆️ Update erzwingen</button></div>' +
+      '<small class="mut">' + (a === 'sl' ? 'Lädt alle Strichlisten neu, die älter als ' + (lv && lv !== '?' ? 'v' + esc(lv) : 'die aktuelle Version') + ' sind – sobald dort niemand tippt.' : 'Lädt alle gerade offenen Stundentracker neu.') + '</small></div>';
+  });
+  return h + '</div></div>';
+}
 function vOnline() {
   const users = userList().filter(u => !u.deleted), now = Date.now(), day = new Date(); day.setHours(0, 0, 0, 0);
   const on = users.filter(u => isOn('sl', u.id) || isOn('st', u.id));
   const cnt = f => users.filter(f).length;
-  let h = '<h1>Online</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
+  let h = '<h1>Online &amp; Versionen</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
   h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
     kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + '</div>';
+  h += versionsCard();
   if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
   const f = S.onF, q = S.onQ.trim().toLowerCase();
   const list = users.filter(u => {
@@ -835,6 +884,8 @@ document.addEventListener('click', async e => {
   if (a === 'fixRoles') return upd(id, { role: F.deleteField(), sr: F.deleteField() }, 'Beheben', uname(id) + ': Rollen entzogen (gesperrt/entfernt)');
   if (a === 'fixStd') return upd(id, { std: false }, 'Beheben', uname(id) + ': Stundentracker-Freigabe entzogen (entfernt)');
   if (a === 'reconRun') return reconCheck(false);
+  if (a === 'force_sl' || a === 'force_st') return forceApp(a.slice(6));
+  if (a === 'verReload') { S.liveVer = { sl: null, st: null }; render(); return loadLiveVersions(); }
   if (a === 'xlsRecon') return xls('Abgleich', [['Abgleich', S.days.filter(d => S.recon.list[d.id]).flatMap(d => S.recon.list[d.id].rows.map(x => ({ Datum: d.date, Ort: d.place || '', Getränk: x.name, Mitgenommen: x.l, Gebucht: x.u, 'Müsste übrig sein': x.sl, 'Übrig gezählt': x.c == null ? '' : x.c, Differenz: x.diff == null ? '' : x.diff, 'Wert fehlend': x.diff < 0 ? -x.diff * x.price : '' })))]]);
   if (a === 'bulkClear') { S.sel.clear(); return render(); }
   if (a.startsWith('bulk')) return bulk(a);
