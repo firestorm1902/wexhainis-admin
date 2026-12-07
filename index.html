@@ -134,6 +134,7 @@ td select{padding:4px 6px;font-size:.85rem}
       <button data-v="hours">Pflichtstunden</button>
       <button data-v="inbox">Posteingang <span class="badge" id="nbInbox" hidden></span></button>
       <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
+      <button data-v="usage">Nutzung <span class="badge" id="nbUsage" hidden></span></button>
       <button data-v="log">Protokoll</button>
       <button data-v="links">Links &amp; Hilfe</button>
     </aside>
@@ -147,6 +148,7 @@ td select{padding:4px 6px;font-size:.85rem}
 <div id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script type="module">
 /* =========================================================
    KONFIGURATION – dieselbe Firebase-Web-App wie Strichliste und Stundentracker.
@@ -162,7 +164,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -273,6 +275,7 @@ function start() {
   unsub.rechn = F.onSnapshot(c('rechnungen'), s => { S.rechn = docs(s); render(); }, e => console.warn('Rechnungen', e));
   unsub.belege = F.onSnapshot(c('belege'), s => { S.belege = docs(s); render(); }, e => console.warn('Belege', e));
   unsub.cfgApp = F.onSnapshot(F.doc(db, 'config', 'app'), s => { S.appCfg.sl = s.exists() ? s.data() : null; render(); }, e => console.warn('config/app', e));
+  unsub.cfgUsage = F.onSnapshot(F.doc(db, 'config', 'usage'), s => { U.clientId = s.exists() ? (s.data().clientId || '') : ''; render(); }, e => console.warn('config/usage', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   loadLiveVersions();
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
@@ -368,11 +371,12 @@ function renderNow() {
   setBadge('nbMembers', pend);
   setBadge('nbRights', warn);
   setBadge('nbInbox', unread);
+  { const w = usageWarn(); $('nbUsage').hidden = !w; $('nbUsage').textContent = w ? '!' : ''; }
   setBadge('nbKasse', S.payreq.filter(q => q.status === 'open').length);
   setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, log: vLog, links: vLinks }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, usage: vUsage, log: vLog, links: vLinks }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
@@ -688,6 +692,111 @@ function vKasse() {
   return h;
 }
 
+/* ---------- Nutzung / Kontingent (Firestore, kostenloser Spark-Tarif) ----------
+   Zahlen kommen aus Google Cloud Monitoring (nur lesen). Anmeldung mit dem Google-Konto des Projekts über
+   Google Identity Services; das Zugriffstoken (ca. 1 Stunde) bleibt nur in diesem Browser-Tab.
+   Kontingent je Tag: 50.000 Lesen, 20.000 Schreiben, 20.000 Löschen; Tageswechsel um Mitternacht pazifischer Zeit. */
+const PROJECT_ID = firebaseConfig.projectId;
+const QUOTA = { r: 50000, w: 20000, d: 20000 };
+const QN = { r: 'Lesen', w: 'Schreiben', d: 'Löschen' };
+const METRICS = { r: ['document/read_ops_count', 'document/read_count'], w: ['document/write_ops_count', 'document/write_count'], d: ['document/delete_ops_count', 'document/delete_count'] };
+const U = { clientId: '', token: null, exp: 0, tc: null, busy: false, data: null, err: null, t: 0, metric: {} };
+try { const x = JSON.parse(sessionStorage.getItem('wsa_mon') || 'null'); if (x && x.exp > Date.now()) { U.token = x.token; U.exp = x.exp; } } catch (e) { }
+// Beginn des Kontingent-Tages: 0 Uhr in Los Angeles (berücksichtigt Sommerzeit)
+function laOffsetMin(d) { const t = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'shortOffset' }).formatToParts(d).find(x => x.type === 'timeZoneName').value; const m = /GMT([+-]\d+)(?::(\d+))?/.exec(t); return m ? (+m[1]) * 60 + (m[1].startsWith('-') ? -1 : 1) * (+m[2] || 0) : -480; }
+function quotaDayStart(ts) {
+  const d = new Date(ts), off = laOffsetMin(d);
+  const la = new Date(ts + off * 60000); // „Wanduhr“ in LA als UTC-Felder
+  const start = Date.UTC(la.getUTCFullYear(), la.getUTCMonth(), la.getUTCDate()) - off * 60000;
+  return start;
+}
+function usageConnect() {
+  if (!U.clientId) return toast('Zuerst die OAuth-Client-ID eintragen.');
+  if (!window.google || !google.accounts || !google.accounts.oauth2) return toast('Google-Anmeldung wird noch geladen – gleich nochmal versuchen.');
+  if (!U.tc || U.tcId !== U.clientId) {
+    U.tcId = U.clientId;
+    U.tc = google.accounts.oauth2.initTokenClient({ client_id: U.clientId, scope: 'https://www.googleapis.com/auth/monitoring.read', callback: r => {
+      if (r.error) { U.err = 'Google-Anmeldung: ' + r.error; return render(); }
+      U.token = r.access_token; U.exp = Date.now() + ((+r.expires_in || 3600) - 60) * 1000; U.err = null;
+      try { sessionStorage.setItem('wsa_mon', JSON.stringify({ token: U.token, exp: U.exp })); } catch (e) { }
+      usageLoad();
+    }, error_callback: e => { U.err = 'Google-Anmeldung abgebrochen (' + (e && e.type || 'Fehler') + ')'; render(); } });
+  }
+  U.tc.requestAccessToken({ prompt: U.token ? '' : 'consent' });
+}
+async function monSeries(type, start, end) {
+  const q = new URLSearchParams({ filter: 'metric.type="firestore.googleapis.com/' + type + '"', 'interval.startTime': new Date(start).toISOString(), 'interval.endTime': new Date(end).toISOString(),
+    'aggregation.alignmentPeriod': '3600s', 'aggregation.perSeriesAligner': 'ALIGN_SUM', 'aggregation.crossSeriesReducer': 'REDUCE_SUM' });
+  const r = await fetch('https://monitoring.googleapis.com/v3/projects/' + PROJECT_ID + '/timeSeries?' + q, { headers: { Authorization: 'Bearer ' + U.token } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  const pts = [];
+  (j.timeSeries || []).forEach(ts => (ts.points || []).forEach(p => pts.push({ t: Date.parse(p.interval.endTime), v: +(p.value.int64Value || p.value.doubleValue || 0) })));
+  return { found: !!(j.timeSeries || []).length, pts };
+}
+async function usageLoad(quiet) {
+  if (!U.token || Date.now() >= U.exp) { U.token = null; if (!quiet) usageConnect(); return; }
+  if (U.busy) return; U.busy = true; if (!quiet) render();
+  try {
+    const now = Date.now(), d0 = quotaDayStart(now), start = d0 - 7 * 864e5 - 3600e3;
+    const out = {};
+    for (const k of ['r', 'w', 'd']) {
+      let res = null;
+      for (const m of (U.metric[k] ? [U.metric[k]] : METRICS[k])) { res = await monSeries(m, start, now); if (res.found) { U.metric[k] = m; break; } }
+      out[k] = res ? res.pts : [];
+    }
+    // Stunden (Ende des Intervalls) dem Kontingent-Tag zuordnen
+    const days = {}, hours = [];
+    for (let i = 0; i < 8; i++) { const ds = quotaDayStart(now - i * 864e5); days[ds] = { r: 0, w: 0, d: 0 }; }
+    ['r', 'w', 'd'].forEach(k => out[k].forEach(p => { const ds = quotaDayStart(p.t - 1); if (days[ds]) days[ds][k] += p.v; }));
+    for (let h = 23; h >= 0; h--) { const e = now - h * 3600e3; const b = { t: e, r: 0, w: 0, d: 0 }; ['r', 'w', 'd'].forEach(k => out[k].forEach(p => { if (p.t > e - 3600e3 && p.t <= e) b[k] += p.v; })); hours.push(b); }
+    U.data = { today: days[d0], days, d0, hours }; U.t = now; U.err = null;
+  } catch (e) {
+    console.warn('Nutzung', e);
+    if (e.status === 401) { U.token = null; try { sessionStorage.removeItem('wsa_mon'); } catch (x) { } U.err = 'Anmeldung abgelaufen – bitte neu verbinden.'; }
+    else if (e.status === 403) U.err = 'Kein Zugriff: ' + e.message + ' (Cloud Monitoring API aktiviert? Richtiges Google-Konto?)';
+    else U.err = e.message;
+  }
+  U.busy = false; render();
+}
+function usageWarn() { const T = U.data && U.data.today; return !!T && ['r', 'w', 'd'].some(k => T[k] / QUOTA[k] >= 0.8); }
+function usageBars(T) {
+  return ['r', 'w', 'd'].map(k => { const v = T[k], q = QUOTA[k], p = Math.min(100, v / q * 100), col = p >= 100 ? 'var(--pen)' : p >= 80 ? '#e07b00' : '';
+    return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + QN[k] + '</b><span><b' + (col ? ' style="color:' + col + '"' : '') + '>' + nf(v) + '</b> <span class="mut">von ' + nf(q) + ' · ' + (Math.round(p * 10) / 10).toLocaleString('de-DE') + ' %</span></span></div>' +
+      '<div class="progress" style="height:12px;margin-top:4px"><i class="' + (p < 80 ? 'ok' : '') + '" style="width:' + p + '%' + (col ? ';background:' + col : '') + '"></i></div></div>'; }).join('');
+}
+function vUsage() {
+  const reset = new Date(quotaDayStart(Date.now()) + 864e5);
+  let h = '<h1>Nutzung & Kontingent</h1><p class="sub mut">Firestore-Nutzung des Projekts <code>' + esc(PROJECT_ID) + '</code> im kostenlosen Tarif (Spark): pro Tag ' + nf(QUOTA.r) + ' Lese-, ' + nf(QUOTA.w) + ' Schreib- und ' + nf(QUOTA.d) + ' Löschvorgänge. Der Tag wird um Mitternacht pazifischer Zeit zurückgesetzt – nächstes Mal <b>' + reset.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr</b>. Die Zahlen kommen von Google mit einigen Minuten Verzögerung.</p>';
+  if (!U.clientId) {
+    h += '<div class="card"><h2>Einmalig einrichten</h2><p>Die Nutzungszahlen liegen in Google Cloud Monitoring. Dafür braucht diese Seite eine Anmeldung mit dem Google-Konto, dem das Firebase-Projekt gehört (nur Leserecht).</p>' +
+      '<ol style="padding-left:20px;line-height:1.6"><li><a href="https://console.cloud.google.com/apis/library/monitoring.googleapis.com?project=' + PROJECT_ID + '" target="_blank" rel="noopener">Cloud Monitoring API aktivieren</a></li>' +
+      '<li><a href="https://console.cloud.google.com/auth/overview?project=' + PROJECT_ID + '" target="_blank" rel="noopener">OAuth-Zustimmungsbildschirm einrichten</a>: Zielgruppe „Extern“, Status „Test“, dein Google-Konto als Testnutzer.</li>' +
+      '<li><a href="https://console.cloud.google.com/apis/credentials?project=' + PROJECT_ID + '" target="_blank" rel="noopener">Anmeldedaten → OAuth-Client-ID erstellen</a>: Typ „Webanwendung“, autorisierte JavaScript-Quelle <code>https://firestorm1902.github.io</code>.</li>' +
+      '<li>Die Client-ID (endet auf <code>.apps.googleusercontent.com</code>) hier eintragen:</li></ol>' +
+      '<div class="bar"><input id="usCid" placeholder="123456789-abc….apps.googleusercontent.com" style="flex:1;min-width:280px" /><button class="btn pri" data-a="usSave">Speichern</button></div><small class="mut">Die Client-ID ist kein Geheimnis; sie wird in <code>config/usage</code> gespeichert.</small></div>';
+    return h;
+  }
+  const on = U.token && Date.now() < U.exp;
+  h += '<div class="bar">' + (on ? '<button class="btn" data-a="usLoad"' + (U.busy ? ' disabled' : '') + '>' + (U.busy ? 'Lädt …' : 'Aktualisieren') + '</button><button class="btn" data-a="usForget">Google trennen</button>' + (U.t ? '<span class="mut">Stand ' + dtt(U.t) + ' · aktualisiert sich alle 2 Min.</span>' : '') : '<button class="btn pri big" data-a="usConnect">Mit Google verbinden</button><span class="mut">Öffnet die Google-Anmeldung (nur Leserecht auf Monitoring).</span>') +
+    '<a class="btn" href="' + FC + 'firestore/databases/-default-/usage" target="_blank" rel="noopener">Firebase-Nutzungsseite</a></div>';
+  if (U.err) h += '<div class="err">' + esc(U.err) + '</div>';
+  if (!U.data) return h + (on ? '<div class="card empty">' + (U.busy ? 'Zahlen werden geladen …' : 'Noch keine Zahlen.') + '</div>' : '');
+  const D = U.data;
+  h += '<div class="card"><h2>Heute (Kontingent-Tag)</h2>' + usageBars(D.today) + (usageWarn() ? '<p class="warnTxt"><b>Achtung:</b> Über 80 % eines Tageskontingents. Ist es aufgebraucht, schlagen Zugriffe bis zum Zurücksetzen fehl.</p>' : '') + '</div>';
+  // Letzte 24 Stunden
+  const max = Math.max(1, ...D.hours.map(x => x.r));
+  h += '<div class="card"><h2>Lesevorgänge der letzten 24 Stunden</h2><div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:10px">' +
+    D.hours.map(x => '<div title="' + esc(new Date(x.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })) + ' Uhr: ' + nf(x.r) + ' lesen, ' + nf(x.w) + ' schreiben, ' + nf(x.d) + ' löschen" style="flex:1;background:var(--wy);border-radius:3px 3px 0 0;height:' + Math.max(2, x.r / max * 100) + '%"></div>').join('') +
+    '</div><div style="display:flex;justify-content:space-between" class="mut"><small>vor 24 Std.</small><small>jetzt</small></div></div>';
+  // Letzte 7 Tage
+  const ds = Object.keys(D.days).map(Number).sort((a, b) => b - a);
+  h += '<div class="card"><h2>Letzte Tage</h2><div class="tw"><table><thead><tr><th>Kontingent-Tag (ab ' + new Date(D.d0).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)</th><th class="num">Lesen</th><th class="num">Schreiben</th><th class="num">Löschen</th></tr></thead><tbody>' +
+    ds.map(t => { const x = D.days[t], c = k => '<td class="num' + (x[k] >= QUOTA[k] * 0.8 ? ' warnTxt' : '') + '">' + nf(x[k]) + ' <small class="mut">' + Math.round(x[k] / QUOTA[k] * 100) + ' %</small></td>'; return '<tr><td>' + new Date(t + 12 * 3600e3).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (t === D.d0 ? ' <span class="tag y">heute</span>' : '') + '</td>' + c('r') + c('w') + c('d') + '</tr>'; }).join('') + '</tbody></table></div>' +
+    '<small class="mut">Der älteste Tag kann unvollständig sein. Speicherplatz (1 GiB frei) zeigt die Firebase-Nutzungsseite.</small></div>';
+  return h;
+}
+
 /* Pflichtstunden */
 function hoursRows() {
   const y = S.stdYear;
@@ -989,6 +1098,10 @@ document.addEventListener('click', async e => {
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
     ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
   if (a === 'force_sl' || a === 'force_st') return forceApp(a.slice(6));
+  if (a === 'usConnect') return usageConnect();
+  if (a === 'usLoad') return usageLoad();
+  if (a === 'usSave') { const v = ($('usCid') || {}).value || ''; if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v.trim())) return toast('Das sieht nicht wie eine OAuth-Client-ID aus (…apps.googleusercontent.com).'); F.setDoc(F.doc(db, 'config', 'usage'), { clientId: v.trim(), t: Date.now(), by: S.me || '' }).then(() => { U.tc = null; toast('Client-ID gespeichert'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); return; }
+  if (a === 'usForget') { U.token = null; U.exp = 0; U.data = null; try { sessionStorage.removeItem('wsa_mon'); } catch (e) { } return render(); }
   if (a === 'verReload') { S.liveVer = { sl: null, st: null }; render(); return loadLiveVersions(); }
   if (a === 'xlsRecon') return xls('Abgleich', [['Abgleich', S.days.filter(d => S.recon.list[d.id]).flatMap(d => S.recon.list[d.id].rows.map(x => ({ Datum: d.date, Ort: d.place || '', Getränk: x.name, Mitgenommen: x.l, Gebucht: x.u, 'Müsste übrig sein': x.sl, 'Übrig gezählt': x.c == null ? '' : x.c, Differenz: x.diff == null ? '' : x.diff, 'Wert fehlend': x.diff < 0 ? -x.diff * x.price : '' })))]]);
   if (a === 'bulkClear') { S.sel.clear(); return render(); }
@@ -1065,6 +1178,7 @@ window.addEventListener('appinstalled', () => { instEv = null; $('bInst').hidden
 $('bInst').onclick = async () => { if (!instEv) return; instEv.prompt(); await instEv.userChoice; instEv = null; $('bInst').hidden = true; };
 
 setInterval(() => { if (S.isSuper && !document.hidden && $('modal').hidden) render(); }, 30000);
+setInterval(() => { if (S.isSuper && !document.hidden && U.token && Date.now() < U.exp && !U.busy) usageLoad(true); }, 120000);
 
 boot().catch(e => { console.error(e); $('vLoad').innerHTML = '<div class="err">Firebase konnte nicht geladen werden: ' + esc(e.message) + '</div>'; });
 </script>
