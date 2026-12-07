@@ -130,6 +130,7 @@ td select{padding:4px 6px;font-size:.85rem}
       <button data-v="members">Mitglieder <span class="badge" id="nbMembers" hidden></span></button>
       <button data-v="rights">Rechte <span class="badge" id="nbRights" hidden></span></button>
       <button data-v="recon">Abgleich <span class="badge" id="nbRecon" hidden></span></button>
+      <button data-v="kasse">Kasse <span class="badge" id="nbKasse" hidden></span></button>
       <button data-v="hours">Pflichtstunden</button>
       <button data-v="inbox">Posteingang <span class="badge" id="nbInbox" hidden></span></button>
       <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
@@ -161,7 +162,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.9.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -203,7 +204,7 @@ const ask = async (t, ok = 'Ja', danger = false) => (await dialog(t, [ok, 'Abbre
 const S = {
   user: null, isSuper: false, me: '', view: 'home',
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
-  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, liveVer: { sl: null, st: null },
+  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
   inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, stdLog: [], einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
@@ -211,10 +212,10 @@ let F = {}, db, auth;
 const unsub = {};
 const stop = k => { if (unsub[k]) { unsub[k](); delete unsub[k]; } };
 
-const ROLE = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand' };
+const ROLE = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand', kasse: 'Kassenwart' };
 const SR = { '': '–', vorstand: 'Vorstand', admin: 'Stunden-Admin' };
 const STATUS = { aktiv: 'aktiv', wartend: 'wartet', gesperrt: 'gesperrt', entfernt: 'entfernt' };
-const LOGT = { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', system: 'System', stunden: 'Stundentracker' };
+const LOGT = { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', system: 'System', stunden: 'Stundentracker', kasse: 'Kasse' };
 const DEFAULT_GROUPS = [{ id: 'wefzg', name: 'Wilde Wefzg' }, { id: 'wache', name: 'Wespenwache' }, { id: 'glauer', name: 'Gloggenglauer' }, { id: 'goischd', name: 'Hofgoischd' }, { id: 'hexe', name: 'Taubentalhexe' }];
 const CFG_DEF = { soll: 6, rate: 0, days: 14 };
 
@@ -263,6 +264,14 @@ function start() {
   // Online-Status: beide Apps schreiben je Mitglied ein Dokument (Uhrzeit vom Server)
   const seenMap = snap => { const o = {}; snap.docs.forEach(d => { const x = d.data(); o[d.id] = { t: x.open && x.open.toMillis ? x.open.toMillis() : (+x.open || 0), on: x.on === true, login: +x.login || 0, v: x.v || '' }; }); return o; };
   // App-Update erzwingen: Strichliste liest config/app, Stundentracker config/stdapp
+  // Kasse der Strichliste (Kassenwart): Zahlungen, Begleichungsanträge, Zahlungsaufforderungen, Rechnungen, Belege
+  // Push (Strichliste): wer hat auf wie vielen Geräten Benachrichtigungen aktiviert (pushTokens/{uid}: tokens, t)
+  unsub.push = F.onSnapshot(c('pushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0 }; }); S.push = o; S.pushErr = null; render(); }, e => { console.warn('Push', e); S.pushErr = e.code || e.message; render(); });
+  unsub.pays = F.onSnapshot(c('pays'), s => { S.pays = docs(s); render(); }, e => console.warn('Zahlungen', e));
+  unsub.payreq = F.onSnapshot(c('payreq'), s => { S.payreq = docs(s); render(); }, e => console.warn('Begleichungsanträge', e));
+  unsub.payask = F.onSnapshot(c('payask'), s => { S.payask = docs(s); render(); }, e => console.warn('Zahlungsaufforderungen', e));
+  unsub.rechn = F.onSnapshot(c('rechnungen'), s => { S.rechn = docs(s); render(); }, e => console.warn('Rechnungen', e));
+  unsub.belege = F.onSnapshot(c('belege'), s => { S.belege = docs(s); render(); }, e => console.warn('Belege', e));
   unsub.cfgApp = F.onSnapshot(F.doc(db, 'config', 'app'), s => { S.appCfg.sl = s.exists() ? s.data() : null; render(); }, e => console.warn('config/app', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   loadLiveVersions();
@@ -359,10 +368,11 @@ function renderNow() {
   setBadge('nbMembers', pend);
   setBadge('nbRights', warn);
   setBadge('nbInbox', unread);
+  setBadge('nbKasse', S.payreq.filter(q => q.status === 'open').length);
   setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
-  const V = { home: vHome, recon: vRecon, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, log: vLog, links: vLinks }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, log: vLog, links: vLinks }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
@@ -394,7 +404,7 @@ function vHome() {
     h += '<h3>Online</h3><div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(live.filter(u => lastAny(u.id) >= d0.getTime()).length, 'heute aktiv', 'online:today') + kpi(live.filter(u => lastAny(u.id) >= Date.now() - 7 * 864e5).length, 'in den letzten 7 Tagen', 'online:7') + '</div>';
     if (on.length) h += '<div style="margin:-8px 0 14px">' + on.map(id => '<span class="chip" data-open="' + id + '"><span class="dot on"></span>' + esc(uname(id)) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>'; }
   h += '<h3>Strichliste</h3><div class="grid">' + kpi(S.counts.scans == null ? '–' : nf(S.counts.scans), 'Buchungen gesamt', 'links') + kpi(S.counts.scans30 == null ? '–' : nf(S.counts.scans30), 'Buchungen letzte 30 Tage', 'links') +
-    kpi(live.filter(u => u.role === 'admin').length, 'Getränke-Admins', 'rights') + kpi(live.filter(u => u.role === 'vorstand').length, 'Vorstand (Strichliste)', 'rights') +
+    kpi(live.filter(u => u.role === 'admin').length, 'Getränke-Admins', 'rights') + kpi(live.filter(u => u.role === 'vorstand').length, 'Vorstand (Strichliste)', 'rights') + kpi(live.filter(u => u.role === 'kasse').length, 'Kassenwart', 'rights') +
     kpi(S.reqs.length, 'offene Korrekturanträge', 'inbox', S.reqs.length ? 'warn' : '') +
     (S.recon.t ? (() => { const L = Object.values(S.recon.list), m = L.reduce((a, r) => a + (r.miss || 0), 0); return kpi(m, 'fehlende Flaschen (Abgleich)', 'recon', m ? 'warn' : 'ok') + kpi(L.reduce((a, r) => a + (r.beyond || 0) + (r.unloaded || 0), 0), 'mehr gebucht als mitgenommen', 'recon'); })() : kpi('…', 'Abgleich prüfen', 'recon')) + '</div>';
   h += '<h3>Stundentracker ' + esc(y) + '</h3><div class="grid">' + kpi(S.counts.stdAll == null ? '–' : nf(S.counts.stdAll) + ' h', 'insgesamt geleistet (alle Jahre' + (S.counts.stdAllN != null ? ', ' + nf(S.counts.stdAllN) + ' Einträge' : '') + ')', 'hours', 'ok') +
@@ -411,12 +421,13 @@ function vHome() {
     '<a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste mit Buchungen löschen</a><button class="btn dng" data-a="remove" data-id="' + u.id + '">Nur Konto entfernen</button></div>'));
   S.msgs.filter(m => !m.read).slice(0, 5).forEach(m => todos.push(
     '<div class="todo"><div class="t"><b>' + kindIcon(m.kind) + ' Nachricht</b> von ' + esc(m.name) + ': <span class="mut">' + esc(String(m.text || '').slice(0, 90)) + '</span></div><button class="btn" data-go="inbox">Öffnen</button></div>'));
+  { const pr = S.payreq.filter(q => q.status === 'open'); if (pr.length) todos.push('<div class="todo"><div class="t"><b>' + pr.length + ' Begleichungsantrag/-anträge</b> offen (' + eur(pr.reduce((a, q) => a + (+q.amt || 0), 0)) + ')</div><button class="btn" data-go="kasse">Kasse</button></div>'); }
   if (S.reqs.length) todos.push('<div class="todo"><div class="t"><b>' + S.reqs.length + ' Korrekturantrag/-anträge</b> in der Strichliste offen</div><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Zur Strichliste</a></div>');
   const w = warnings(); if (w.length) todos.push('<div class="todo"><div class="t"><b>' + w.length + ' Hinweis(e) zu Rechten</b> – z. B. Rollen bei gesperrten Konten</div><button class="btn" data-go="rights">Prüfen</button></div>');
   h += '<div class="card" style="margin-top:6px"><h2>Zu erledigen</h2>' + (todos.length ? todos.join('') : '<div class="empty">Alles erledigt 🎉</div>') + '</div>';
 
   // Letzte Aktivität
-  h += '<div class="card"><h2>Letzte Aktivität</h2>' + (S.log.concat(stdEvents()).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 8).map(l => '<div class="todo"><div class="t"><span class="mut">' + dtt(l.t) + '</span> · <b>' + esc(l.who) + '</b> ' + esc(l.text) + '</div></div>').join('') || '<div class="empty">Noch keine Einträge.</div>') +
+  h += '<div class="card"><h2>Letzte Aktivität</h2>' + (S.log.concat(stdEvents(), kasseEvents()).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 8).map(l => '<div class="todo"><div class="t"><span class="mut">' + dtt(l.t) + '</span> · <b>' + esc(l.who) + '</b> ' + esc(l.text) + '</div></div>').join('') || '<div class="empty">Noch keine Einträge.</div>') +
     '<button class="btn" data-go="log" style="margin-top:8px">Ganzes Protokoll</button></div>';
   return h;
 }
@@ -448,7 +459,7 @@ function vMembers() {
   let h = '<h1>Mitglieder</h1><p class="sub mut">Ein Profil gilt für beide Apps. Sperren und Entfernen wirken in Strichliste und Stundentracker gleichzeitig.</p>';
   h += '<div class="bar"><input type="search" id="mfQ" placeholder="Name, E-Mail oder Nutzer-ID" value="' + esc(f.q) + '" />' +
     '<select id="mfS">' + opt('', 'Status: alle außer entfernt', f.status) + opt('aktiv', 'aktiv', f.status) + opt('wartend', 'wartet', f.status) + opt('gesperrt', 'gesperrt', f.status) + opt('entfernt', 'entfernt', f.status) + opt('delreq', 'mit Löschantrag', f.status) + opt('slBlock', 'Strichliste gesperrt', f.status) + opt('stdBlock', 'Stunden gesperrt', f.status) + opt('std', 'Stundentracker frei', f.status) + '</select>' +
-    '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Strichliste)', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
+    '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Strichliste)', f.role) + opt('kasse', 'Kassenwart', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
     '<select id="mfT">' + opt('', 'Stundentracker: alle', f.std) + opt('yes', 'freigegeben', f.std) + opt('no', 'nicht freigegeben', f.std) + '</select>' +
     '<select id="mfG">' + opt('', 'Gruppe: alle', f.grp) + groups().map(g => opt(g.id, g.name, f.grp)).join('') + opt('-', 'ohne Gruppe', f.grp) + '</select>' +
     '<select id="mfO">' + opt('name', 'Sortierung: Name', f.sort) + opt('new', 'Neueste zuerst', f.sort) + opt('hours', 'Stunden ' + y, f.sort) + '</select>' +
@@ -501,16 +512,17 @@ function vRights() {
   const live = userList().filter(u => !u.deleted && (u.role || u.sr || u.slBlock || u.stdBlock || isMe(u.id))).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
   const ck = b => b ? '<span class="okTxt">✔</span>' : '<span class="mut">–</span>';
   let h = '<h1>Rechte</h1><p class="sub mut">Wer darf was – in beiden Apps. Die Rollen sind getrennt: Getränke-Admin gibt im Stundentracker keine Rechte und umgekehrt.</p>';
-  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Status</th><th>Super-Admin</th><th>Getränke-Admin</th><th>Vorstand (Strichliste)</th><th>Stundentracker</th><th>Stunden-Admin</th><th>Vorstand (Stunden)</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Status</th><th>Super-Admin</th><th>Getränke-Admin</th><th>Vorstand (Strichliste)</th><th>Kassenwart</th><th>Stundentracker</th><th>Stunden-Admin</th><th>Vorstand (Stunden)</th></tr></thead><tbody>';
   live.forEach(u => {
-    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button></td><td>' + tagStatus(u) + '</td><td>' + ck(isMe(u.id)) + '</td><td>' + ck(isMe(u.id) || (u.role === 'admin' && !u.slBlock)) + '</td><td>' + ck(u.role === 'vorstand' && !u.slBlock) +
+    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button></td><td>' + tagStatus(u) + '</td><td>' + ck(isMe(u.id)) + '</td><td>' + ck(isMe(u.id) || (u.role === 'admin' && !u.slBlock)) + '</td><td>' + ck(u.role === 'vorstand' && !u.slBlock) + '</td><td>' + ck(isMe(u.id) || (u.role === 'kasse' && !u.slBlock)) +
       '</td><td>' + ck(isMe(u.id) || (u.std === true && !u.stdBlock)) + '</td><td>' + ck(isMe(u.id) || (u.sr === 'admin' && !u.stdBlock)) + '</td><td>' + ck(u.sr === 'vorstand' && !u.stdBlock) + '</td></tr>';
   });
   h += '</tbody></table></div>';
   h += '<div class="cols" style="margin-top:14px"><div class="card"><h2>Was die Rollen dürfen</h2>' +
     '<p><b>Super-Admin</b> – alles in beiden Apps. Festgelegt über die Nutzer-ID in <code>superUids()</code> der Firestore-Regeln, nicht hier.</p>' +
     '<p><b>Getränke-Admin</b> – Tage, Getränke, Abgleich, Freischalten, Namen, Gruppen, Jugendschutz.</p>' +
-    '<p><b>Vorstand (Strichliste)</b> – liest Tage, Buchungen, Personen für Excel-Auswertungen.</p>' +
+    '<p><b>Vorstand (Strichliste)</b> – liest Tage, Buchungen, Personen für Excel-Auswertungen; sieht Zahlungen, Anträge und Rechnungen nur an.</p>' +
+    '<p><b>Kassenwart</b> – bucht Zahlungen, entscheidet Begleichungsanträge, schickt Zahlungsaufforderungen, erstellt Rechnungen und Belege. Liest dafür Personen und Buchungen, hat sonst keine Admin-Rechte. Getränke-Admins haben keinen Zugriff auf die Kasse.</p>' +
     '<p><b>Sperren</b> – „Beide Apps sperren“ sperrt das ganze Konto. „Nur Strichliste“ bzw. „Nur Stundentracker“ sperrt eine App, die andere bleibt nutzbar. Rollen in der gesperrten App wirken dann nicht.</p><p><b>Stundentracker</b> – eigene Stunden erfassen. <b>Stunden-Admin</b> – alle Stunden ändern, Freigabe und Vorstand vergeben, Rechnungen. <b>Vorstand (Stunden)</b> – alle Stunden lesen.</p></div>';
   const w = warnings();
   h += '<div class="card"><h2>Hinweise</h2>' + (w.length ? w.map(([u, t, fix]) => '<div class="todo"><div class="t"><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button> <span class="mut">' + esc(t) + '</span></div>' + (fix ? '<button class="btn" data-a="' + fix + '" data-id="' + u.id + '">Beheben</button>' : '') + '</div>').join('') : '<div class="empty">Keine Auffälligkeiten.</div>') + '</div></div>';
@@ -585,13 +597,94 @@ function vRecon() {
       (r.miss ? '<span class="tag warn">fehlt ' + r.miss + (r.val ? ' · ' + money(r.val) : '') + '</span>' : '') + (r.over ? '<span class="tag b">' + r.over + ' zu viel gebucht</span>' : '') +
       (r.beyond ? '<span class="tag warn">' + r.beyond + ' über Mitnahme</span>' : '') + (r.unloaded ? '<span class="tag warn">' + r.unloaded + ' ohne Mitnahme</span>' : '') +
       (r.uncounted ? '<span class="tag">„Übrig“ fehlt bei ' + r.uncounted + '</span>' : '') + (!r.miss && !r.over && !r.beyond && !r.unloaded && !r.uncounted && !r.err ? '<span class="tag ok">passt</span>' : '') + (r.err ? '<span class="tag warn">Fehler: ' + esc(r.err) + '</span>' : '');
-    let t = '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><div><b>' + esc(d.date ? d.date.slice(8, 10) + '.' + d.date.slice(5, 7) + '.' + d.date.slice(0, 4) : '?') + '</b> <span class="mut">' + esc(d.place || '') + '</span></div><small class="mut">' + nf(r.total || 0) + ' Buchungen</small></div><div style="margin:6px 0 8px">' + tags + '</div>';
+    let t = '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><div><b>' + esc(dayLabel(d)) + '</b> <span class="mut">' + esc(d.place || '') + '</span></div><small class="mut">' + nf(r.total || 0) + ' Buchungen</small></div><div style="margin:6px 0 8px">' + tags + '</div>';
     if (r.rows.length) t += '<div class="tw"><table><thead><tr><th>Getränk</th><th class="num">Mitgenommen</th><th class="num">Gebucht</th><th class="num">Müsste übrig sein</th><th class="num">Übrig gezählt</th><th class="num">Differenz</th><th class="num">Wert</th></tr></thead><tbody>' +
       r.rows.map(x => '<tr><td>' + esc(x.name) + (x.l === 0 && x.u ? ' <span class="tag warn">nicht mitgenommen</span>' : x.u > x.l ? ' <span class="tag warn">über Mitnahme</span>' : '') + '</td><td class="num">' + x.l + '</td><td class="num">' + x.u + '</td><td class="num' + (x.sl < 0 ? ' warnTxt' : '') + '">' + x.sl + '</td><td class="num">' + (x.c == null ? '<span class="mut">–</span>' : x.c) + '</td>' +
         '<td class="num ' + (x.diff == null ? 'mut' : x.diff < 0 ? 'warnTxt' : x.diff > 0 ? '' : 'okTxt') + '"><b>' + (x.diff == null ? '–' : x.diff < 0 ? 'fehlt ' + (-x.diff) : x.diff > 0 ? '+' + x.diff : '✔') + '</b></td><td class="num">' + (x.diff < 0 && x.price ? money(-x.diff * x.price) : '') + '</td></tr>').join('') + '</tbody></table></div>';
     if (r.undos && r.undos.length) t += '<p style="font-size:.85rem;margin:8px 0 0"><b>Rückgängig gemacht</b> bei fehlenden Getränken: ' + r.undos.map(u => esc(u.name || uname(u.uid)) + ' (' + esc(PR(u.p).name) + ', ' + dtt(u.t) + ')').join(', ') + '</p>';
     return t + '</div>';
   }).join('');
+  return h;
+}
+
+/* ---------- Kasse (Strichliste, Rolle Kassenwart) ----------
+   offen = Kosten der Buchungen (Preis zum Buchungszeitpunkt, Preisverlauf products.ph) − Zahlungen (pays) – wie in der Strichliste. */
+const dDate = x => x ? x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) : '';
+function dayLabel(d) { return (d.date ? dDate(d.date) : '?') + (d.dateEnd && d.dateEnd !== d.date ? ' – ' + dDate(d.dateEnd) : ''); }
+function priceAt(pid, t) {
+  const p = S.products.find(x => x.id === pid); if (!p) return 0;
+  if (t != null && Array.isArray(p.ph)) { const e = p.ph.filter(x => t < x.u).sort((a, b) => a.u - b.u)[0]; if (e) return +e.v || 0; }
+  return +p.price || 0;
+}
+const paidOf = uid => r2(S.pays.filter(p => p.uid === uid).reduce((a, p) => a + (+p.amt || 0), 0));
+async function kasseCalc() {
+  if (S.kasseBusy) return;
+  if (!await ask('Offene Beträge berechnen?\nDafür werden alle Buchungen einmal gelesen (' + (S.counts.scans == null ? 'Anzahl unbekannt' : nf(S.counts.scans) + ' Lesevorgänge') + ').', 'Berechnen')) return;
+  S.kasseBusy = true; render();
+  try {
+    const sc = await F.getDocs(F.collection(db, 'scans')), cost = {}, cnt = {};
+    sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + priceAt(x.p, x.t); cnt[x.uid] = (cnt[x.uid] || 0) + 1; });
+    S.kasse = { cost, cnt, t: Date.now() };
+  } catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+  S.kasseBusy = false; render();
+}
+function kasseRows() {
+  const K = S.kasse; if (!K) return [];
+  const ids = new Set([...Object.keys(K.cost), ...S.pays.map(p => p.uid)]);
+  return [...ids].map(uid => { const u = S.users[uid] || {}, c = r2(K.cost[uid] || 0), p = paidOf(uid); return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, open: r2(c - p), gone: !!u.deleted }; })
+    .filter(r => r.cost || r.paid).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
+}
+function kasseDrawer(id) {
+  const pr = S.payreq.filter(q => q.uid === id && q.status === 'open'), ak = S.payask.find(a => a.id === id), r = S.kasse ? kasseRows().find(x => x.uid === id) : null;
+  return '<dt>Bezahlt</dt><dd>' + eur(paidOf(id)) + ' <small class="mut">(' + S.pays.filter(p => p.uid === id).length + ' Zahlungen)</small></dd>' +
+    (r ? '<dt>Offen</dt><dd class="' + (r.open > 0.004 ? 'warnTxt' : 'okTxt') + '">' + eur(r.open) + '</dd>' : '') +
+    (pr.length ? '<dt>Antrag</dt><dd>' + pr.map(q => eur(q.amt) + ' seit ' + dt(q.t)).join(', ') + '</dd>' : '') +
+    (ak ? '<dt>Aufforderung</dt><dd>' + eur(ak.amt) + ' am ' + dt(ak.t) + ' · ' + (ak.readAt ? 'gelesen ' + dt(ak.readAt) : 'ungelesen') + '</dd>' : '');
+}
+function kasseEvents() {
+  const ev = [], nm = (n, u) => n || uname(u);
+  S.pays.forEach(p => { if (p.t) ev.push({ t: p.t, uid: p.by, who: nm(p.byName, p.by), type: 'kasse', text: 'bucht Zahlung ' + eur(p.amt) + ' von ' + nm(p.name, p.uid) + (p.note ? ' – ' + p.note : '') }); });
+  S.payreq.forEach(q => {
+    if (q.t) ev.push({ t: q.t, uid: q.uid, who: nm(q.name, q.uid), type: 'kasse', text: 'beantragt Begleichung ' + eur(q.amt) + (q.full ? ' (ganzer offener Betrag)' : '') });
+    if (q.at && q.status !== 'open') ev.push({ t: q.at, uid: q.by, who: nm(q.byName, q.by), type: 'kasse', text: (q.status === 'ok' ? 'bestätigt' : 'lehnt ab:') + ' Begleichungsantrag ' + eur(q.amt) + ' von ' + nm(q.name, q.uid) + (q.reason ? ' – ' + q.reason : '') });
+  });
+  S.payask.forEach(a => {
+    if (a.t) ev.push({ t: a.t, uid: a.by, who: nm(a.byName, a.by), type: 'kasse', text: 'fordert ' + nm(a.name, a.uid) + ' zur Zahlung von ' + eur(a.amt) + ' auf' });
+    if (a.readAt) ev.push({ t: a.readAt, uid: a.uid, who: nm(a.name, a.uid), type: 'kasse', text: 'liest die Zahlungsaufforderung über ' + eur(a.amt) });
+  });
+  S.rechn.forEach(i => { if (i.t) ev.push({ t: i.t, uid: i.by, who: nm(i.byName, i.by), type: 'kasse', text: 'erstellt Rechnung ' + i.nr + ' für ' + nm(i.name, i.uid) + ' (' + eur(i.sum) + (i.paid ? ', bezahlt' : ', offen ' + eur(i.open)) + ')' }); });
+  S.belege.forEach(b => { if (b.t) ev.push({ t: b.t, uid: b.by, who: nm(b.byName, b.by), type: 'kasse', text: 'erstellt Zahlungsbeleg ' + b.nr + ' für ' + nm(b.name, b.uid) + ' (' + eur(b.paid) + ')' }); });
+  return ev;
+}
+function vKasse() {
+  const y = curYear(), yt = new Date(+y, 0, 1).getTime();
+  const sumPay = r2(S.pays.reduce((a, p) => a + (+p.amt || 0), 0)), sumY = r2(S.pays.filter(p => p.t >= yt).reduce((a, p) => a + (+p.amt || 0), 0));
+  const pr = S.payreq.filter(q => q.status === 'open').sort((a, b) => a.t - b.t), unread = S.payask.filter(a => !a.readAt);
+  const kw = userList().filter(u => u.role === 'kasse' && !u.deleted);
+  let h = '<h1>Kasse</h1><p class="sub mut">Zahlungen der Strichliste. Buchen, Anträge entscheiden, Aufforderungen und Rechnungen erledigt der Kassenwart (oder du) in der Strichliste. Kassenwart: ' + (kw.length ? kw.map(u => '<button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button>').join(', ') : '<b class="warnTxt">keiner ernannt</b>') + '.</p>';
+  h += '<div class="bar"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a><button class="btn" data-a="xlsKasse">Excel</button></div>';
+  h += '<div class="grid">' + kpi(eur(sumPay), 'Zahlungen gesamt (' + S.pays.length + ')', 'kasse', 'ok') + kpi(eur(sumY), 'Zahlungen ' + y, 'kasse') +
+    kpi(pr.length, 'offene Begleichungsanträge (' + eur(pr.reduce((a, q) => a + (+q.amt || 0), 0)) + ')', 'kasse', pr.length ? 'warn' : '') +
+    kpi(S.payask.length, 'Zahlungsaufforderungen (' + unread.length + ' ungelesen)', 'kasse', unread.length ? 'warn' : '') +
+    kpi(S.rechn.length, 'Rechnungen', 'kasse') + kpi(S.belege.length, 'Zahlungsbelege', 'kasse') + '</div>';
+  // Offene Beträge
+  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Offene Beträge</h2><button class="btn' + (S.kasse ? '' : ' pri') + '" data-a="kasseCalc"' + (S.kasseBusy ? ' disabled' : '') + '>' + (S.kasseBusy ? 'Rechne …' : S.kasse ? 'Neu berechnen' : 'Berechnen') + '</button></div>';
+  if (!S.kasse) h += '<p class="mut" style="font-size:.88rem">Kosten aller Buchungen (zum Preis beim Buchen) minus Zahlungen – wie in der Strichliste. Wird nur auf Knopfdruck berechnet, weil dafür alle Buchungen gelesen werden.</p>';
+  else {
+    const rows = kasseRows(), tot = k => r2(rows.reduce((a, r) => a + r[k], 0)), op = rows.filter(r => r.open > 0.004);
+    h += '<p class="mut" style="font-size:.85rem">Stand ' + dtt(S.kasse.t) + ' · Kosten ' + eur(tot('cost')) + ' · bezahlt ' + eur(tot('paid')) + ' · <b class="' + (tot('open') > 0.004 ? 'warnTxt' : 'okTxt') + '">offen ' + eur(r2(op.reduce((a, r) => a + r.open, 0))) + '</b> bei ' + op.length + ' Personen</p>';
+    h += '<div class="tw"><table><thead><tr><th>Name</th><th class="num">Getränke</th><th class="num">Kosten</th><th class="num">Bezahlt</th><th class="num">Offen</th><th>Aufforderung</th></tr></thead><tbody>' +
+      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  h += '</div>';
+  // Anträge
+  h += '<div class="card"><h2>Offene Begleichungsanträge</h2>' + (pr.length ? pr.map(q => '<div class="todo"><div class="t"><button class="nm" data-open="' + q.uid + '">' + esc(q.name) + '</button> möchte <b>' + eur(q.amt) + '</b> begleichen' + (q.full ? ' (ganzer offener Betrag)' : '') + ' <span class="mut">· ' + dtt(q.t) + (q.note ? ' · „' + esc(q.note) + '“' : '') + '</span></div></div>').join('') + '<p style="margin-top:8px"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort wird die Zahlung gebucht und der Beleg nummeriert.</small></p>' : '<div class="empty">Keine offenen Anträge.</div>') + '</div>';
+  // Letzte Zahlungen, Rechnungen, Belege
+  const list = (title, arr, row) => '<div class="card"><h2>' + title + '</h2>' + (arr.length ? '<div class="tw"><table><tbody>' + arr.map(row).join('') + '</tbody></table></div>' : '<div class="empty">Noch keine.</div>') + '</div>';
+  h += '<div class="cols">' + list('Letzte Zahlungen', S.pays.slice().sort((a, b) => b.t - a.t).slice(0, 15), p => '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></td></tr>') +
+    list('Zahlungsaufforderungen', S.payask.slice().sort((a, b) => b.t - a.t).slice(0, 15), a => '<tr><td><small>' + dt(a.t) + '</small></td><td>' + esc(a.name || uname(a.uid)) + '</td><td class="num">' + eur(a.amt) + '</td><td><span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen ' + dt(a.readAt) : 'ungelesen') + '</span></td></tr>') + '</div>';
+  h += '<div class="cols">' + list('Rechnungen', S.rechn.slice().sort((a, b) => b.t - a.t).slice(0, 15), i => '<tr><td><b>' + esc(i.nr) + '</b><br><small class="mut">' + dt(i.t) + '</small></td><td>' + esc(i.name || uname(i.uid)) + '</td><td class="num">' + eur(i.sum) + '</td><td><span class="tag ' + (i.paid ? 'ok' : 'warn') + '">' + (i.paid ? 'bezahlt' : 'offen ' + eur(i.open)) + '</span></td></tr>') +
+    list('Zahlungsbelege', S.belege.slice().sort((a, b) => b.t - a.t).slice(0, 15), b => '<tr><td><b>' + esc(b.nr) + '</b><br><small class="mut">' + dt(b.t) + '</small></td><td>' + esc(b.name || uname(b.uid)) + '</td><td class="num">' + eur(b.paid) + '</td><td><small class="mut">' + esc(b.byName || '') + '</small></td></tr>') + '</div>';
   return h;
 }
 
@@ -656,6 +749,8 @@ const APPN = { sl: 'Strichliste', st: 'Stundentracker' };
 const seenOf = (app, id) => S.seen[app][id] || null;
 const isOn = (app, id) => { const x = seenOf(app, id); return !!(x && x.on && Date.now() - x.t < SEEN_TTL[app]); };
 const lastAny = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0);
+const pushOf = id => { const x = S.push[id]; return x && x.n > 0 ? x : null; };
+const pushCell = id => { const x = pushOf(id); return x ? '<span class="tag ok" title="seit ' + esc(dtt(x.t)) + '">🔔 ' + (x.n > 1 ? x.n + ' Geräte' : 'an') + '</span>' : '<span class="mut">–</span>'; };
 const onlineIds = () => userList().filter(u => isOn('sl', u.id) || isOn('st', u.id)).map(u => u.id);
 function ago(t) {
   if (!t) return 'nie';
@@ -724,7 +819,7 @@ function vOnline() {
   let h = '<h1>Online &amp; Versionen</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
   h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
-    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + '</div>';
+    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => pushOf(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push-Benachrichtigung (Strichliste)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
   h += versionsCard();
   if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
   const f = S.onF, q = S.onQ.trim().toLowerCase();
@@ -736,16 +831,18 @@ function vOnline() {
     if (f === '7') return l >= now - 7 * 864e5;
     if (f === '30') return l && l < now - 30 * 864e5;
     if (f === 'never') return !l;
+    if (f === 'push') return !!pushOf(u.id);
+    if (f === 'nopush') return status(u) === 'aktiv' && !pushOf(u.id);
     return true;
   }).sort((a, b) => (+(isOn('sl', b.id) || isOn('st', b.id)) - +(isOn('sl', a.id) || isOn('st', a.id))) || lastAny(b.id) - lastAny(a.id) || (a.name || '').localeCompare(b.name || '', 'de'));
   const o = (v, l) => '<option value="' + v + '"' + (f === v ? ' selected' : '') + '>' + l + '</option>';
-  h += '<div class="bar"><input type="search" id="onQ" placeholder="Name oder E-Mail" value="' + esc(S.onQ) + '" /><select id="onF">' + o('', 'Alle') + o('on', 'Jetzt online') + o('today', 'Heute aktiv') + o('7', 'Letzte 7 Tage') + o('30', 'Länger als 30 Tage weg') + o('never', 'Noch nie gesehen') + '</select><span class="mut">' + list.length + ' Personen</span></div>';
+  h += '<div class="bar"><input type="search" id="onQ" placeholder="Name oder E-Mail" value="' + esc(S.onQ) + '" /><select id="onF">' + o('', 'Alle') + o('on', 'Jetzt online') + o('today', 'Heute aktiv') + o('7', 'Letzte 7 Tage') + o('30', 'Länger als 30 Tage weg') + o('never', 'Noch nie gesehen') + o('push', 'Push aktiviert') + o('nopush', 'Push nicht aktiviert') + '</select><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
-  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>Zuletzt irgendwo</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>Zuletzt irgendwo</th><th>Push</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
   list.forEach(u => {
     const l = lastAny(u.id), login = Math.max((seenOf('sl', u.id) || {}).login || 0, (seenOf('st', u.id) || {}).login || 0);
     h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td>' +
-      '<td>' + (l ? '<span title="' + esc(new Date(l).toLocaleString('de-DE')) + '">' + ago(l) + '</span>' : '<span class="mut">nie</span>') + '</td><td><small>' + (login ? dtt(login) : '–') + '</small></td></tr>';
+      '<td>' + (l ? '<span title="' + esc(new Date(l).toLocaleString('de-DE')) + '">' + ago(l) + '</span>' : '<span class="mut">nie</span>') + '</td><td>' + pushCell(u.id) + '</td><td><small>' + (login ? dtt(login) : '–') + '</small></td></tr>';
   });
   return h + '</tbody></table></div>';
 }
@@ -772,13 +869,13 @@ function stdEvents() {
 }
 function vLog() {
   const f = S.logF, q = f.q.trim().toLowerCase();
-  const all = S.log.concat(stdEvents()).sort((a, b) => (b.t || 0) - (a.t || 0));
+  const all = S.log.concat(stdEvents(), kasseEvents()).sort((a, b) => (b.t || 0) - (a.t || 0));
   const list = all.filter(l => (!f.type || l.type === f.type) && (!q || ((l.who || '') + ' ' + (l.text || '')).toLowerCase().includes(q)));
-  let h = '<h1>Protokoll</h1><p class="sub mut">Änderungen aus Strichliste, Verwaltung und Stundentracker. Beim Stundentracker erscheinen neue Einträge, Genehmigungen, Ablehnungen, erstellte Einsätze, veröffentlichte Pläne, Anmeldungen, Erinnerungen und Rechnungen; gelöschte oder nachträglich geänderte Stundeneinträge tauchen dort nicht auf.</p>';
+  let h = '<h1>Protokoll</h1><p class="sub mut">Änderungen aus Strichliste, Verwaltung, Kasse und Stundentracker. Bei der Kasse erscheinen Zahlungen, Begleichungsanträge und Entscheidungen, Zahlungsaufforderungen (auch wann sie gelesen wurden), Rechnungen und Belege. Beim Stundentracker erscheinen neue Einträge, Genehmigungen, Ablehnungen, erstellte Einsätze, veröffentlichte Pläne, Anmeldungen, Erinnerungen und Rechnungen; gelöschte oder nachträglich geänderte Stundeneinträge tauchen dort nicht auf.</p>';
   h += '<div class="bar"><input type="search" id="lgQ" placeholder="Suchen" value="' + esc(f.q) + '" /><select id="lgT"><option value="">Alle Bereiche</option>' + Object.entries(LOGT).map(([k, l]) => '<option value="' + k + '"' + (k === f.type ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><span class="mut">' + list.length + ' Einträge</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Einträge.</div>';
   return h + '<div class="tw"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Bereich</th><th>Was</th></tr></thead><tbody>' +
-    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>';
+    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' ? ' y' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 
 /* Links */
@@ -820,7 +917,7 @@ function renderDrawer() {
   h += '<p>' + tagStatus(u) + (isMe(id) ? '<span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? '<span class="tag warn">Löschantrag seit ' + dt(u.delreq) + '</span>' : '') + '</p>';
   h += '<dl class="dl"><dt>E-Mail</dt><dd>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '–') + '</dd><dt>Nutzer-ID</dt><dd><code>' + esc(id) + '</code></dd><dt>Registriert</dt><dd>' + dt(u.t) + '</dd>' +
     '<dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
-  h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd></dl>';
+  h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
   h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
     '<dt>Insgesamt</dt><dd>' + (ms.stdAll != null ? nf(ms.stdAll) + ' h in ' + ms.stdN + ' Einträgen' : '…') + '</dd><dt>Rechnung ' + y + '</dt><dd>' + (inv ? esc(inv.nr || '') + ' · ' + eur(inv.betrag) + ' · ' + (inv.paid ? 'bezahlt' : 'offen') : '–') + '</dd></dl>';
@@ -884,6 +981,13 @@ document.addEventListener('click', async e => {
   if (a === 'fixRoles') return upd(id, { role: F.deleteField(), sr: F.deleteField() }, 'Beheben', uname(id) + ': Rollen entzogen (gesperrt/entfernt)');
   if (a === 'fixStd') return upd(id, { std: false }, 'Beheben', uname(id) + ': Stundentracker-Freigabe entzogen (entfernt)');
   if (a === 'reconRun') return reconCheck(false);
+  if (a === 'kasseCalc') return kasseCalc();
+  if (a === 'xlsKasse') return xls('Kasse', [
+    ['Zahlungen', S.pays.slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dtt(p.t), Name: p.name || uname(p.uid), Betrag: +p.amt || 0, 'Gebucht von': p.byName || '', Notiz: p.note || '' }))],
+    ['Offene Beträge', S.kasse ? kasseRows().map(r => ({ Name: r.name, Getränke: r.n, Kosten: r.cost, Bezahlt: r.paid, Offen: r.open })) : [{ Hinweis: 'Erst unter Kasse „Berechnen“ drücken' }]],
+    ['Anträge', S.payreq.map(q => ({ Datum: dtt(q.t), Name: q.name, Betrag: +q.amt || 0, Status: { open: 'offen', ok: 'bestätigt', no: 'abgelehnt' }[q.status] || q.status, 'Entschieden von': q.byName || '', Grund: q.reason || '' }))],
+    ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
+    ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
   if (a === 'force_sl' || a === 'force_st') return forceApp(a.slice(6));
   if (a === 'verReload') { S.liveVer = { sl: null, st: null }; render(); return loadLiveVersions(); }
   if (a === 'xlsRecon') return xls('Abgleich', [['Abgleich', S.days.filter(d => S.recon.list[d.id]).flatMap(d => S.recon.list[d.id].rows.map(x => ({ Datum: d.date, Ort: d.place || '', Getränk: x.name, Mitgenommen: x.l, Gebucht: x.u, 'Müsste übrig sein': x.sl, 'Übrig gezählt': x.c == null ? '' : x.c, Differenz: x.diff == null ? '' : x.diff, 'Wert fehlend': x.diff < 0 ? -x.diff * x.price : '' })))]]);
