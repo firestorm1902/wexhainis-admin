@@ -164,7 +164,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -699,6 +699,10 @@ function vKasse() {
 const PROJECT_ID = firebaseConfig.projectId;
 const QUOTA = { r: 50000, w: 20000, d: 20000 };
 const QN = { r: 'Lesen', w: 'Schreiben', d: 'Löschen' };
+// Blaze-Preise Firestore Standard, Standort europe-west3 (Frankfurt), USD je 100.000 Dokumente, über dem Freikontingent (Stand Preisseite 12/2026)
+const PRICE = { r: 0.039, w: 0.117, d: 0.013 };
+const usd = n => '$' + (+n || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.01 ? 4 : 2 });
+const costOf = x => { const o = {}; let sum = 0, gross = 0; ['r', 'w', 'd'].forEach(k => { const over = Math.max(0, x[k] - QUOTA[k]); o[k] = over * PRICE[k] / 1e5; sum += o[k]; gross += x[k] * PRICE[k] / 1e5; }); o.sum = sum; o.gross = gross; return o; };
 const METRICS = { r: ['document/read_ops_count', 'document/read_count'], w: ['document/write_ops_count', 'document/write_count'], d: ['document/delete_ops_count', 'document/delete_count'] };
 const U = { clientId: '', token: null, exp: 0, tc: null, busy: false, data: null, err: null, t: 0, metric: {} };
 try { const x = JSON.parse(sessionStorage.getItem('wsa_mon') || 'null'); if (x && x.exp > Date.now()) { U.token = x.token; U.exp = x.exp; } } catch (e) { }
@@ -794,6 +798,15 @@ function vUsage() {
   h += '<div class="card"><h2>Letzte Tage</h2><div class="tw"><table><thead><tr><th>Kontingent-Tag (ab ' + new Date(D.d0).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)</th><th class="num">Lesen</th><th class="num">Schreiben</th><th class="num">Löschen</th></tr></thead><tbody>' +
     ds.map(t => { const x = D.days[t], c = k => '<td class="num' + (x[k] >= QUOTA[k] * 0.8 ? ' warnTxt' : '') + '">' + nf(x[k]) + ' <small class="mut">' + Math.round(x[k] / QUOTA[k] * 100) + ' %</small></td>'; return '<tr><td>' + new Date(t + 12 * 3600e3).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (t === D.d0 ? ' <span class="tag y">heute</span>' : '') + '</td>' + c('r') + c('w') + c('d') + '</tr>'; }).join('') + '</tbody></table></div>' +
     '<small class="mut">Der älteste Tag kann unvollständig sein. Speicherplatz (1 GiB frei) zeigt die Firebase-Nutzungsseite.</small></div>';
+  // Kosten-Hochrechnung für den Blaze-Tarif
+  const full = ds.filter(t => t !== D.d0).slice(0, 6), avg = k => full.length ? full.reduce((a, t) => a + costOf(D.days[t])[k], 0) / full.length : 0;
+  const cT = costOf(D.today), max7 = Math.max(0, ...ds.map(t => Math.max(...['r', 'w', 'd'].map(k => D.days[t][k] / QUOTA[k]))));
+  h += '<div class="card"><h2>Kosten-Hochrechnung</h2><p class="mut" style="font-size:.88rem">Das Projekt läuft im kostenlosen <b>Spark-Tarif</b> – es fallen keine Kosten an; über dem Kontingent schlagen Zugriffe fehl. Hier steht, was dieselbe Nutzung im <b>Blaze-Tarif</b> (nutzungsabhängig) kosten würde. Preise für europe-west3 (Frankfurt), über dem täglichen Freikontingent: Lesen ' + usd(PRICE.r) + ', Schreiben ' + usd(PRICE.w) + ', Löschen ' + usd(PRICE.d) + ' je 100.000 Dokumente. Abgerechnet wird in Euro zum Tageskurs.</p>' +
+    '<div class="grid">' + kpi(usd(cT.sum), 'heute im Blaze-Tarif', 'usage', cT.sum > 0 ? 'warn' : 'ok') + kpi(usd(avg('sum') * 30), 'hochgerechnet pro Monat (Schnitt der letzten Tage)', 'usage', avg('sum') > 0 ? 'warn' : 'ok') +
+    kpi(usd(avg('gross') * 30), 'pro Monat ganz ohne Freikontingent', 'usage') + kpi(Math.round(max7 * 100) + ' %', 'höchste Auslastung eines Tages (7 Tage)', 'usage', max7 >= 0.8 ? 'warn' : '') + '</div>' +
+    '<div class="tw"><table><thead><tr><th>Kontingent-Tag</th><th class="num">Lesen</th><th class="num">Schreiben</th><th class="num">Löschen</th><th class="num">Kosten (Blaze)</th></tr></thead><tbody>' +
+    ds.map(t => { const c = costOf(D.days[t]), f = v => '<td class="num' + (v > 0 ? ' warnTxt' : ' mut') + '">' + usd(v) + '</td>'; return '<tr><td>' + new Date(t + 12 * 3600e3).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (t === D.d0 ? ' <span class="tag y">heute</span>' : '') + '</td>' + f(c.r) + f(c.w) + f(c.d) + '<td class="num"><b>' + usd(c.sum) + '</b></td></tr>'; }).join('') +
+    '</tbody></table></div><small class="mut">Ohne Speicher (bis 1 GiB frei) und Datenübertragung (bis 10 GiB/Monat frei). Quelle: Firestore-Preisseite von Google, Standort Frankfurt.</small></div>';
   return h;
 }
 
