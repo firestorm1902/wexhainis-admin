@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.14.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1088,17 +1088,41 @@ function vLog() {
 
 /* Links */
 function vLinks() {
-  const L = (u, t, d) => '<div class="todo"><div class="t"><a href="' + u + '" target="_blank" rel="noopener"><b>' + t + '</b></a><br><small class="mut">' + d + '</small></div></div>';
+  const L = (u, t, d) => '<div class="todo"><div class="t"><a href="' + u + '" target="_blank" rel="noopener"><b>' + t + '</b></a>' + (d ? '<br><small class="mut">' + d + '</small>' : '') + '</div></div>';
+  const GC = 'https://console.cloud.google.com/', P = '?project=' + firebaseConfig.projectId, GH = 'https://github.com/firestorm1902/';
+  const pdf = n => URL_SL + encodeURIComponent(n);
   return '<h1>Links &amp; Hilfe</h1><p class="sub mut">Alles, was nicht direkt hier geht.</p><div class="cols"><div class="card"><h2>Apps</h2>' +
-    L(URL_SL, 'Getränke-Strichliste', 'Tage, Getränke, Abgleich, Korrekturanträge, Easter Eggs, Backups') +
-    L(URL_ST, 'Wexhainer Stundentracker', 'Stunden, Erinnerungen, Rechnungen, individuelles Soll') +
+    L(URL_SL, 'Getränke-Strichliste', 'Tage, Getränke, Abgleich, Kasse, Bus-Check-in, Spiele, Backups') +
+    L(URL_SL + '?go=admin', 'Strichliste → Admin-Bereich', 'Direkt in die Verwaltung der Strichliste (z. B. Backup einspielen, Rechte der Getränke-Admins)') +
+    L(URL_ST, 'Wexhainer Stundentracker', 'Stunden, Einsätze, Erinnerungen, Rechnungen, individuelles Soll') +
+    L('https://firestorm1902.github.io/wexhainis-admin/', 'WexSuperAdmin', 'Diese Seite – Link zum Teilen oder Installieren') +
+    '<h2 style="margin-top:14px">Anleitungen (PDF)</h2>' +
+    L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Mitglieder.pdf'), 'Strichliste – Anleitung für Mitglieder', '') +
+    L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Getr#U00e4nke-Admins.pdf'), 'Strichliste – Anleitung für Getränke-Admins', '') +
+    L(pdf('Getr#U00e4nke-Strichliste #U2013 Vorstellung.pdf'), 'Strichliste – Vorstellung', '') +
+    L(pdf('Getr#U00e4nke-Strichliste #U2013 Vorstellung_2.pdf'), 'Strichliste – Vorstellung (2)', '') +
     '<h2 style="margin-top:14px">GitHub</h2>' +
-    L('https://github.com/firestorm1902/wexhainis-strichliste', 'Repo Strichliste', '') + L('https://github.com/firestorm1902/wexhainis-stundentracker', 'Repo Stundentracker', 'Enthält die aktuellen Firestore-Regeln für beide Apps') + L('https://github.com/firestorm1902/wexhainis-admin', 'Repo Verwaltung', 'Diese Seite') +
+    L(GH + 'wexhainis-strichliste', 'Repo Strichliste', 'Enthält auch die Server-Funktionen (functions/: Push, Backups) und storage.rules') +
+    L(GH + 'wexhainis-stundentracker', 'Repo Stundentracker', 'Maßgebliche firestore.rules für alle Apps') +
+    L(GH + 'wexhainis-admin', 'Repo WexSuperAdmin', 'Diese Seite') +
+    L(GH + 'wexhainis-strichliste/deployments', 'Veröffentlichungen (GitHub Pages)', 'Ob die letzte Version online ist – gleiche Seite gibt es für jedes Repo') +
     '</div><div class="card"><h2>Firebase-Konsole</h2>' +
     L(FC + 'authentication/users', 'Authentication → Nutzer', 'Logins löschen, Passwort-Reset senden, E-Mail prüfen') +
-    L(FC + 'firestore/databases/-default-/rules', 'Firestore → Regeln', 'Regeln aus dem Stundentracker-Repo komplett einfügen und veröffentlichen') +
+    L(FC + 'firestore/databases/-default-/security/rules', 'Firestore → Regeln', 'Vorher die veröffentlichten Regeln übernehmen, nur eigene Abschnitte ändern (maßgeblich: Stundentracker-Repo)') +
     L(FC + 'firestore/databases/-default-/data', 'Firestore → Daten', 'Rohdaten ansehen') +
-    L(FC + 'usage', 'Nutzung & Kontingente', 'Lese-/Schreibzugriffe im Blick behalten') +
+    L(FC + 'firestore/databases/-default-/indexes', 'Firestore → Indexe', 'Fehlende Indexe anlegen (Link steht sonst in der Browser-Konsole)') +
+    L(FC + 'storage/' + firebaseConfig.storageBucket + '/files/~2Fbackups', 'Storage → Backups', 'Backup-Dateien der Strichliste (auch hier unter „Backups“)') +
+    L(FC + 'storage/' + firebaseConfig.storageBucket + '/rules', 'Storage → Regeln', 'storage.rules aus dem Strichliste-Repo') +
+    L(FC + 'functions', 'Functions', 'Server-Funktionen: Push-Nachrichten, automatische Backups, „Jetzt Backup erstellen“') +
+    L(FC + 'functions/logs', 'Functions → Protokolle', 'Fehler der Server-Funktionen nachsehen') +
+    L(FC + 'usage', 'Nutzung & Kontingente', 'Lese-/Schreibzugriffe (auch hier unter „Nutzung“)') +
+    L(FC + 'settings/general', 'Projekteinstellungen', 'Web-App-Konfiguration, Tarif, Projekt-ID') +
+    '<h2 style="margin-top:14px">Google Cloud</h2>' +
+    L(GC + 'auth/clients' + P, 'Google Auth Platform → Clients', 'OAuth-Client „WexSuperAdmin“ für die Nutzungsanzeige') +
+    L(GC + 'auth/audience' + P, 'Google Auth Platform → Testnutzer', 'Wer sich bei „Mit Google verbinden“ anmelden darf') +
+    L(GC + 'cloudscheduler' + P, 'Cloud Scheduler', 'Zeitpläne der Server-Funktionen (Backup 3 Uhr, Erinnerungen)') +
+    L(GC + 'logs/query' + P, 'Logs Explorer', 'Alle Server-Protokolle, z. B. „Backup ok“') +
+    L(GC + 'billing/linkedaccount' + P, 'Abrechnung', 'Tarif, Kosten und Budget-Warnungen') +
     '<h2 style="margin-top:14px">Als App installieren</h2><p class="mut" style="font-size:.88rem"><b>Android/Chrome/Edge:</b> oben „App installieren“ oder im Browser-Menü „App installieren“.<br><b>iPhone/iPad:</b> in Safari Teilen → „Zum Home-Bildschirm“.</p>' +
     '<h2 style="margin-top:14px">Gut zu wissen</h2><p class="mut" style="font-size:.88rem">Diese Seite zeigt Profile aus der Sammlung <code>users</code>. Logins ohne Profil (z. B. abgebrochene Registrierungen) siehst du nur in der Firebase-Konsole unter Authentication.<br><br>App-Version: <b>' + APP_VERSION + '</b><br>Deine Nutzer-ID: <code>' + esc(S.user.uid) + '</code></p></div></div>';
 }
