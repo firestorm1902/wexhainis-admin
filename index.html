@@ -134,6 +134,7 @@ td select{padding:4px 6px;font-size:.85rem}
       <button data-v="hours">Pflichtstunden</button>
       <button data-v="inbox">Posteingang <span class="badge" id="nbInbox" hidden></span></button>
       <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
+      <button data-v="backups">Backups</button>
       <button data-v="usage">Nutzung <span class="badge" id="nbUsage" hidden></span></button>
       <button data-v="log">Protokoll</button>
       <button data-v="links">Links &amp; Hilfe</button>
@@ -164,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -235,7 +236,7 @@ const isMe = id => S.user && id === S.user.uid;
 async function boot() {
   const [appM, authM, fsM] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
   F = Object.assign({}, authM, fsM);
-  const app = appM.initializeApp(firebaseConfig);
+  const app = appM.initializeApp(firebaseConfig); S.app = app;
   auth = authM.getAuth(app); db = fsM.getFirestore(app);
   F.onAuthStateChanged(auth, async u => {
     Object.keys(unsub).forEach(stop);
@@ -276,6 +277,7 @@ function start() {
   unsub.belege = F.onSnapshot(c('belege'), s => { S.belege = docs(s); render(); }, e => console.warn('Belege', e));
   unsub.cfgApp = F.onSnapshot(F.doc(db, 'config', 'app'), s => { S.appCfg.sl = s.exists() ? s.data() : null; render(); }, e => console.warn('config/app', e));
   unsub.cfgUsage = F.onSnapshot(F.doc(db, 'config', 'usage'), s => { U.clientId = s.exists() ? (s.data().clientId || '') : ''; render(); }, e => console.warn('config/usage', e));
+  unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   loadLiveVersions();
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
@@ -376,7 +378,7 @@ function renderNow() {
   setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, usage: vUsage, log: vLog, links: vLinks }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, usage: vUsage, backups: vBackups, log: vLog, links: vLinks }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
@@ -810,6 +812,63 @@ function vUsage() {
   return h;
 }
 
+/* ---------- Backups der Strichliste (Firebase Storage, Ordner backups/) ----------
+   Der Server legt sie an: täglich 3 Uhr (strichliste-backup-DATUM.json) und bei Tagesende (tag-….json); je 30 bleiben.
+   Lesen darf nur der Super-Admin (Storage-Regeln). Einspielen geht in der Strichliste unter „Backup einspielen“. */
+const BK = { items: null, busy: false, err: null, cfg: null, st: null, t: 0 };
+async function bkStorage() {
+  if (!BK.st) { const m = await import(FB + 'firebase-storage.js'); BK.m = m; BK.st = m.getStorage(S.app); }
+  return BK.st;
+}
+async function backupList() {
+  if (BK.busy) return; BK.busy = true; BK.err = null; render();
+  try {
+    const st = await bkStorage(), m = BK.m, res = await m.listAll(m.ref(st, 'backups'));
+    const meta = await Promise.all(res.items.map(it => m.getMetadata(it).then(x => ({ path: it.fullPath, name: it.name, size: +x.size || 0, t: Date.parse(x.updated || x.timeCreated) || 0 })).catch(() => ({ path: it.fullPath, name: it.name, size: 0, t: 0 }))));
+    BK.items = meta.sort((a, b) => b.t - a.t); BK.t = Date.now();
+  } catch (e) {
+    console.warn('Backups', e);
+    BK.err = e.code === 'storage/unauthorized' ? 'Kein Zugriff auf den Storage. Sind die neuen Storage-Regeln (storage.rules) in Firebase unter Storage → Regeln veröffentlicht?' : (e.code || e.message);
+  }
+  BK.busy = false; render();
+}
+async function backupGet(path, how) {
+  const it = (BK.items || []).find(x => x.path === path); if (!it) return;
+  toast('Lade ' + it.name + ' …');
+  const st = await bkStorage(), m = BK.m, r = m.ref(st, path);
+  if (how === 'save') {
+    try {
+      const blob = await m.getBlob(r), url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = it.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return toast(it.name + ' heruntergeladen');
+    } catch (e) { console.warn('getBlob – weiter mit Download-Link', e); }
+  }
+  try { const url = await m.getDownloadURL(r); window.open(url, '_blank', 'noopener'); if (how === 'save') toast('Datei im neuen Tab geöffnet – dort speichern (Strg/Cmd + S)'); }
+  catch (e) { console.warn('getDownloadURL', e); toast('Download nicht möglich: ' + (e.code || e.message)); }
+}
+const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function bkKind(n) { return n.startsWith('strichliste-backup-') ? ['täglich', 'b'] : n.startsWith('tag-') ? ['Tagesende', 'y'] : ['sonstiges', '']; }
+function vBackups() {
+  if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
+  const c = BK.cfg;
+  let h = '<h1>Backups</h1><p class="sub mut">Backups der Strichliste im Firebase Storage. Der Server legt sie automatisch an – jede Nacht um 3 Uhr und sobald ein Tag beendet oder abgeschlossen wird (je die letzten 30). Profilbilder sind nicht enthalten. Wiederherstellen: Datei herunterladen und in der Strichliste unter „Backup einspielen“ auswählen.</p>';
+  h += '<div class="bar"><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a>' +
+    (c && c.t ? '<span class="mut">Letztes Backup: <b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' Buchungen' : '') + '</span>' : '') + '</div>';
+  if (BK.err) h += '<div class="err">' + esc(BK.err) + '</div>';
+  if (!BK.items) return h + (BK.err ? '' : '<div class="card empty">Backups werden geladen …</div>');
+  const daily = BK.items.filter(x => bkKind(x.name)[0] === 'täglich'), dayEnd = BK.items.filter(x => bkKind(x.name)[0] === 'Tagesende');
+  const newest = BK.items[0], age = newest ? (Date.now() - newest.t) / 864e5 : null;
+  h += '<div class="grid">' + kpi(BK.items.length, 'Backup-Dateien', 'backups') + kpi(daily.length, 'tägliche (3 Uhr)', 'backups') + kpi(dayEnd.length, 'bei Tagesende', 'backups') +
+    kpi(newest ? ago(newest.t) : '–', 'neuestes Backup', 'backups', age == null || age > 2 ? 'warn' : 'ok') + kpi(kb(BK.items.reduce((a, x) => a + x.size, 0)), 'Speicher gesamt', 'backups') + '</div>';
+  if (age != null && age > 2) h += '<div class="err">Das neueste Backup ist älter als 2 Tage – läuft die automatische Sicherung noch?</div>';
+  if (!BK.items.length) return h + '<div class="card empty">Noch keine Backups im Storage.</div>';
+  h += '<div class="tw"><table><thead><tr><th>Datei</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
+    BK.items.map(x => { const k = bkKind(x.name); return '<tr><td><b>' + esc(x.name) + '</b></td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
+      '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button></td></tr>'; }).join('') +
+    '</tbody></table></div><p class="mut" style="font-size:.85rem">Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
+  return h;
+}
+
 /* Pflichtstunden */
 function hoursRows() {
   const y = S.stdYear;
@@ -1111,6 +1170,9 @@ document.addEventListener('click', async e => {
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
     ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
   if (a === 'force_sl' || a === 'force_st') return forceApp(a.slice(6));
+  if (a === 'bkLoad') return backupList();
+  if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
+  if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'usConnect') return usageConnect();
   if (a === 'usLoad') return usageLoad();
   if (a === 'usSave') { const v = ($('usCid') || {}).value || ''; if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v.trim())) return toast('Das sieht nicht wie eine OAuth-Client-ID aus (…apps.googleusercontent.com).'); F.setDoc(F.doc(db, 'config', 'usage'), { clientId: v.trim(), t: Date.now(), by: S.me || '' }).then(() => { U.tc = null; toast('Client-ID gespeichert'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); return; }
