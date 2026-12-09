@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.14.1';
+const APP_VERSION = '1.15.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -694,7 +694,7 @@ function vKasse() {
   return h;
 }
 
-/* ---------- Nutzung / Kontingent (Firestore, kostenloser Spark-Tarif) ----------
+/* ---------- Nutzung / Kontingent / Kosten (Firestore + Storage, Blaze-Tarif mit Freikontingent) ----------
    Zahlen kommen aus Google Cloud Monitoring (nur lesen). Anmeldung mit dem Google-Konto des Projekts über
    Google Identity Services; das Zugriffstoken (ca. 1 Stunde) bleibt nur in diesem Browser-Tab.
    Kontingent je Tag: 50.000 Lesen, 20.000 Schreiben, 20.000 Löschen; Tageswechsel um Mitternacht pazifischer Zeit. */
@@ -703,6 +703,10 @@ const QUOTA = { r: 50000, w: 20000, d: 20000 };
 const QN = { r: 'Lesen', w: 'Schreiben', d: 'Löschen' };
 // Blaze-Preise Firestore Standard, Standort europe-west3 (Frankfurt), USD je 100.000 Dokumente, über dem Freikontingent (Stand Preisseite 12/2026)
 const PRICE = { r: 0.039, w: 0.117, d: 0.013 };
+// Cloud Storage, Region europe-west3, Klasse Standard (Preisseite 12/2026): Speicher je GiB und Monat (0,000031507 $/GiB-Stunde × 730),
+// Vorgänge Klasse A (Schreiben, Auflisten) und B (Lesen) je 1.000. Für europe-west3 gibt es kein Gratis-Kontingent.
+const SPRICE = { gb: 0.000031507 * 730, a: 0.005, b: 0.0004 };
+const opClass = m => /delete/i.test(m) ? 'free' : /(write|insert|list|compose|rewrite|copy|create|update|patch|setiam|lock|restore)/i.test(m) ? 'a' : 'b';
 const usd = n => '$' + (+n || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.01 ? 4 : 2 });
 const costOf = x => { const o = {}; let sum = 0, gross = 0; ['r', 'w', 'd'].forEach(k => { const over = Math.max(0, x[k] - QUOTA[k]); o[k] = over * PRICE[k] / 1e5; sum += o[k]; gross += x[k] * PRICE[k] / 1e5; }); o.sum = sum; o.gross = gross; return o; };
 const METRICS = { r: ['document/read_ops_count', 'document/read_count'], w: ['document/write_ops_count', 'document/write_count'], d: ['document/delete_ops_count', 'document/delete_count'] };
@@ -740,6 +744,25 @@ async function monSeries(type, start, end) {
   (j.timeSeries || []).forEach(ts => (ts.points || []).forEach(p => pts.push({ t: Date.parse(p.interval.endTime), v: +(p.value.int64Value || p.value.doubleValue || 0) })));
   return { found: !!(j.timeSeries || []).length, pts };
 }
+async function monQuery(filter, start, end, period, aligner, groupBy) {
+  const q = new URLSearchParams({ filter, 'interval.startTime': new Date(start).toISOString(), 'interval.endTime': new Date(end).toISOString(),
+    'aggregation.alignmentPeriod': period + 's', 'aggregation.perSeriesAligner': aligner, 'aggregation.crossSeriesReducer': 'REDUCE_SUM' });
+  (groupBy || []).forEach(g => q.append('aggregation.groupByFields', g));
+  const r = await fetch('https://monitoring.googleapis.com/v3/projects/' + PROJECT_ID + '/timeSeries?' + q, { headers: { Authorization: 'Bearer ' + U.token } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return j.timeSeries || [];
+}
+const tsVal = p => +(p.value.int64Value || p.value.doubleValue || 0);
+// Storage: Größe je Bucket (neuester Wert der letzten 3 Tage) und Vorgänge der letzten 30 Tage
+async function storageLoad(now) {
+  const sz = await monQuery('metric.type="storage.googleapis.com/storage/total_bytes"', now - 3 * 864e5, now, 3600, 'ALIGN_MEAN', ['resource.label.bucket_name']);
+  const buckets = {};
+  sz.forEach(ts => { const b = ts.resource.labels.bucket_name, pts = (ts.points || []).slice().sort((x, y) => Date.parse(y.interval.endTime) - Date.parse(x.interval.endTime)); if (pts[0]) buckets[b] = { bytes: tsVal(pts[0]), a: 0, b: 0 }; });
+  const rq = await monQuery('metric.type="storage.googleapis.com/api/request_count"', now - 30 * 864e5, now, 30 * 86400, 'ALIGN_SUM', ['resource.label.bucket_name', 'metric.label.method']);
+  rq.forEach(ts => { const b = ts.resource.labels.bucket_name, c = opClass(ts.metric.labels.method || ''); if (c === 'free') return; const n = (ts.points || []).reduce((a, p) => a + tsVal(p), 0); (buckets[b] = buckets[b] || { bytes: 0, a: 0, b: 0 })[c] += n; });
+  return buckets;
+}
 async function usageLoad(quiet) {
   if (!U.token || Date.now() >= U.exp) { U.token = null; if (!quiet) usageConnect(); return; }
   if (U.busy) return; U.busy = true; if (!quiet) render();
@@ -757,6 +780,7 @@ async function usageLoad(quiet) {
     ['r', 'w', 'd'].forEach(k => out[k].forEach(p => { const ds = quotaDayStart(p.t - 1); if (days[ds]) days[ds][k] += p.v; }));
     for (let h = 23; h >= 0; h--) { const e = now - h * 3600e3; const b = { t: e, r: 0, w: 0, d: 0 }; ['r', 'w', 'd'].forEach(k => out[k].forEach(p => { if (p.t > e - 3600e3 && p.t <= e) b[k] += p.v; })); hours.push(b); }
     U.data = { today: days[d0], days, d0, hours }; U.t = now; U.err = null;
+    try { U.storage = await storageLoad(now); U.storageErr = null; } catch (e) { console.warn('Storage-Nutzung', e); U.storageErr = e.message; }
   } catch (e) {
     console.warn('Nutzung', e);
     if (e.status === 401) { U.token = null; try { sessionStorage.removeItem('wsa_mon'); } catch (x) { } U.err = 'Anmeldung abgelaufen – bitte neu verbinden.'; }
@@ -773,7 +797,7 @@ function usageBars(T) {
 }
 function vUsage() {
   const reset = new Date(quotaDayStart(Date.now()) + 864e5);
-  let h = '<h1>Nutzung & Kontingent</h1><p class="sub mut">Firestore-Nutzung des Projekts <code>' + esc(PROJECT_ID) + '</code> im kostenlosen Tarif (Spark): pro Tag ' + nf(QUOTA.r) + ' Lese-, ' + nf(QUOTA.w) + ' Schreib- und ' + nf(QUOTA.d) + ' Löschvorgänge. Der Tag wird um Mitternacht pazifischer Zeit zurückgesetzt – nächstes Mal <b>' + reset.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr</b>. Die Zahlen kommen von Google mit einigen Minuten Verzögerung.</p>';
+  let h = '<h1>Nutzung & Kontingent</h1><p class="sub mut">Firestore-Nutzung des Projekts <code>' + esc(PROJECT_ID) + '</code> mit dem täglichen Freikontingent: pro Tag ' + nf(QUOTA.r) + ' Lese-, ' + nf(QUOTA.w) + ' Schreib- und ' + nf(QUOTA.d) + ' Löschvorgänge kostenlos, darüber wird abgerechnet (Blaze-Tarif). Der Tag wird um Mitternacht pazifischer Zeit zurückgesetzt – nächstes Mal <b>' + reset.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr</b>. Die Zahlen kommen von Google mit einigen Minuten Verzögerung.</p>';
   if (!U.clientId) {
     h += '<div class="card"><h2>Einmalig einrichten</h2><p>Die Nutzungszahlen liegen in Google Cloud Monitoring. Dafür braucht diese Seite eine Anmeldung mit dem Google-Konto, dem das Firebase-Projekt gehört (nur Leserecht).</p>' +
       '<ol style="padding-left:20px;line-height:1.6"><li><a href="https://console.cloud.google.com/apis/library/monitoring.googleapis.com?project=' + PROJECT_ID + '" target="_blank" rel="noopener">Cloud Monitoring API aktivieren</a></li>' +
@@ -789,7 +813,7 @@ function vUsage() {
   if (U.err) h += '<div class="err">' + esc(U.err) + '</div>';
   if (!U.data) return h + (on ? '<div class="card empty">' + (U.busy ? 'Zahlen werden geladen …' : 'Noch keine Zahlen.') + '</div>' : '');
   const D = U.data;
-  h += '<div class="card"><h2>Heute (Kontingent-Tag)</h2>' + usageBars(D.today) + (usageWarn() ? '<p class="warnTxt"><b>Achtung:</b> Über 80 % eines Tageskontingents. Ist es aufgebraucht, schlagen Zugriffe bis zum Zurücksetzen fehl.</p>' : '') + '</div>';
+  h += '<div class="card"><h2>Heute (Kontingent-Tag)</h2>' + usageBars(D.today) + (usageWarn() ? '<p class="warnTxt"><b>Achtung:</b> Über 80 % eines Tageskontingents. Alles darüber kostet Geld (siehe Kosten unten).</p>' : '') + '</div>';
   // Letzte 24 Stunden
   const max = Math.max(1, ...D.hours.map(x => x.r));
   h += '<div class="card"><h2>Lesevorgänge der letzten 24 Stunden</h2><div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:10px">' +
@@ -803,12 +827,27 @@ function vUsage() {
   // Kosten-Hochrechnung für den Blaze-Tarif
   const full = ds.filter(t => t !== D.d0).slice(0, 6), avg = k => full.length ? full.reduce((a, t) => a + costOf(D.days[t])[k], 0) / full.length : 0;
   const cT = costOf(D.today), max7 = Math.max(0, ...ds.map(t => Math.max(...['r', 'w', 'd'].map(k => D.days[t][k] / QUOTA[k]))));
-  h += '<div class="card"><h2>Kosten-Hochrechnung</h2><p class="mut" style="font-size:.88rem">Das Projekt läuft im kostenlosen <b>Spark-Tarif</b> – es fallen keine Kosten an; über dem Kontingent schlagen Zugriffe fehl. Hier steht, was dieselbe Nutzung im <b>Blaze-Tarif</b> (nutzungsabhängig) kosten würde. Preise für europe-west3 (Frankfurt), über dem täglichen Freikontingent: Lesen ' + usd(PRICE.r) + ', Schreiben ' + usd(PRICE.w) + ', Löschen ' + usd(PRICE.d) + ' je 100.000 Dokumente. Abgerechnet wird in Euro zum Tageskurs.</p>' +
-    '<div class="grid">' + kpi(usd(cT.sum), 'heute im Blaze-Tarif', 'usage', cT.sum > 0 ? 'warn' : 'ok') + kpi(usd(avg('sum') * 30), 'hochgerechnet pro Monat (Schnitt der letzten Tage)', 'usage', avg('sum') > 0 ? 'warn' : 'ok') +
+  h += '<div class="card"><h2>Kosten Firestore</h2><p class="mut" style="font-size:.88rem">Das Projekt läuft im <b>Blaze-Tarif</b> (nutzungsabhängig, Rechnungskonto in EUR). Das tägliche Freikontingent gilt weiter; erst darüber wird abgerechnet. Preise für europe-west3 (Frankfurt): Lesen ' + usd(PRICE.r) + ', Schreiben ' + usd(PRICE.w) + ', Löschen ' + usd(PRICE.d) + ' je 100.000 Dokumente. Abgerechnet wird in Euro zum Tageskurs.</p>' +
+    '<div class="grid">' + kpi(usd(cT.sum), 'heute (über dem Freikontingent)', 'usage', cT.sum > 0 ? 'warn' : 'ok') + kpi(usd(avg('sum') * 30), 'hochgerechnet pro Monat (Schnitt der letzten Tage)', 'usage', avg('sum') > 0 ? 'warn' : 'ok') +
     kpi(usd(avg('gross') * 30), 'pro Monat ganz ohne Freikontingent', 'usage') + kpi(Math.round(max7 * 100) + ' %', 'höchste Auslastung eines Tages (7 Tage)', 'usage', max7 >= 0.8 ? 'warn' : '') + '</div>' +
-    '<div class="tw"><table><thead><tr><th>Kontingent-Tag</th><th class="num">Lesen</th><th class="num">Schreiben</th><th class="num">Löschen</th><th class="num">Kosten (Blaze)</th></tr></thead><tbody>' +
+    '<div class="tw"><table><thead><tr><th>Kontingent-Tag</th><th class="num">Lesen</th><th class="num">Schreiben</th><th class="num">Löschen</th><th class="num">Kosten</th></tr></thead><tbody>' +
     ds.map(t => { const c = costOf(D.days[t]), f = v => '<td class="num' + (v > 0 ? ' warnTxt' : ' mut') + '">' + usd(v) + '</td>'; return '<tr><td>' + new Date(t + 12 * 3600e3).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (t === D.d0 ? ' <span class="tag y">heute</span>' : '') + '</td>' + f(c.r) + f(c.w) + f(c.d) + '<td class="num"><b>' + usd(c.sum) + '</b></td></tr>'; }).join('') +
-    '</tbody></table></div><small class="mut">Ohne Speicher (bis 1 GiB frei) und Datenübertragung (bis 10 GiB/Monat frei). Quelle: Firestore-Preisseite von Google, Standort Frankfurt.</small></div>';
+    '</tbody></table></div><small class="mut">Ohne Firestore-Speicher (bis 1 GiB frei) und Datenübertragung (bis 10 GiB/Monat frei). Quelle: Firestore-Preisseite von Google, Standort Frankfurt.</small></div>';
+  // Kosten Cloud Storage
+  h += '<div class="card"><h2>Kosten Storage</h2><p class="mut" style="font-size:.88rem">Cloud Storage in europe-west3 (Klasse Standard): ' + usd(SPRICE.gb) + ' je GiB und Monat, ' + usd(SPRICE.a) + ' je 1.000 Schreib-/Auflist-Vorgänge (Klasse A), ' + usd(SPRICE.b) + ' je 1.000 Lese-Vorgänge (Klasse B); Löschen kostet nichts. In dieser Region gibt es <b>kein</b> Gratis-Kontingent. Die Größe meldet Google etwa einmal am Tag.</p>';
+  if (U.storageErr) h += '<div class="err">Storage-Zahlen nicht abrufbar: ' + esc(U.storageErr) + '</div>';
+  else if (U.storage) {
+    const B = Object.entries(U.storage).map(([n, x]) => ({ n, x, gb: x.bytes / 1073741824, cs: x.bytes / 1073741824 * SPRICE.gb, co: x.a / 1000 * SPRICE.a + x.b / 1000 * SPRICE.b })).sort((a, b) => b.x.bytes - a.x.bytes);
+    const label = n => n.endsWith('.firebasestorage.app') ? 'Backups & Dateien' : n.startsWith('gcf-v2-sources') ? 'Server-Funktionen (Quellcode)' : n.startsWith('gcf-v2-uploads') ? 'Server-Funktionen (Uploads)' : 'sonstiges';
+    const tGB = B.reduce((a, b) => a + b.gb, 0), tS = B.reduce((a, b) => a + b.cs, 0), tO = B.reduce((a, b) => a + b.co, 0);
+    h += '<div class="grid">' + kpi(tGB < 1 ? nf(Math.round(tGB * 1024)) + ' MB' : nf(Math.round(tGB * 100) / 100) + ' GB', 'belegt (alle Buckets)', 'usage') + kpi(usd(tS), 'Speicher pro Monat', 'usage', tS >= 0.01 ? 'warn' : 'ok') +
+      kpi(usd(tO), 'Vorgänge (letzte 30 Tage)', 'usage', tO >= 0.01 ? 'warn' : 'ok') + kpi(usd(tS + tO), 'Storage gesamt pro Monat (ca.)', 'usage', tS + tO >= 0.01 ? 'warn' : 'ok') + '</div>';
+    h += B.length ? '<div class="tw"><table><thead><tr><th>Bucket</th><th class="num">Größe</th><th class="num">Speicher/Monat</th><th class="num">Vorgänge A / B (30 Tage)</th><th class="num">Vorgänge</th></tr></thead><tbody>' +
+      B.map(b => '<tr><td><b>' + label(b.n) + '</b><br><small class="mut">' + esc(b.n) + '</small></td><td class="num">' + (b.gb < 1 ? nf(Math.round(b.gb * 1024 * 10) / 10) + ' MB' : nf(Math.round(b.gb * 100) / 100) + ' GB') + '</td><td class="num">' + usd(b.cs) + '</td><td class="num">' + nf(b.x.a) + ' / ' + nf(b.x.b) + '</td><td class="num">' + usd(b.co) + '</td></tr>').join('') +
+      '</tbody></table></div>' : '<div class="empty">Noch keine Storage-Messwerte (Google meldet die Größe mit bis zu einem Tag Verzögerung).</div>';
+    h += '<small class="mut">Ohne Datenübertragung beim Herunterladen (wenige Cent je GB). Abgerechnet wird in Euro zum Tageskurs; die tatsächliche Rechnung steht unter „Abrechnung“ in der Google Cloud Console.</small>';
+  } else h += '<div class="empty">Wird mit den Nutzungszahlen geladen …</div>';
+  h += '</div>';
   return h;
 }
 
