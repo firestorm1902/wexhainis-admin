@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.16.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -887,18 +887,20 @@ async function backupDelete(paths) {
   BK.sel.clear(); BK.items = null; backupList();
 }
 async function backupGet(path, how) {
+  // Nur der geschützte Download: Datei mit Anmeldung (Storage-Regeln) holen. Keine öffentlichen Download-Links (getDownloadURL),
+  // denn die funktionieren für jeden, der den Link hat, bis das Zugriffstoken widerrufen wird.
   const it = (BK.items || []).find(x => x.path === path); if (!it) return;
   toast('Lade ' + it.name + ' …');
-  const st = await bkStorage(), m = BK.m, r = m.ref(st, path);
-  if (how === 'save') {
-    try {
-      const blob = await m.getBlob(r), url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = it.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-      return toast(it.name + ' heruntergeladen');
-    } catch (e) { console.warn('getBlob – weiter mit Download-Link', e); }
+  try {
+    const st = await bkStorage(), m = BK.m, blob = await m.getBlob(m.ref(st, path));
+    const url = URL.createObjectURL(new Blob([blob], { type: 'application/json' }));
+    if (how === 'open') { window.open(url, '_blank', 'noopener'); }
+    else { const a = document.createElement('a'); a.href = url; a.download = it.name; document.body.append(a); a.click(); a.remove(); toast(it.name + ' heruntergeladen'); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    console.warn('Backup-Download', e);
+    toast('Download nicht möglich: ' + (e.code === 'storage/unauthorized' ? 'kein Zugriff (Storage-Regeln)' : (e.code || e.message)) + ' – Details in der Browser-Konsole');
   }
-  try { const url = await m.getDownloadURL(r); window.open(url, '_blank', 'noopener'); if (how === 'save') toast('Datei im neuen Tab geöffnet – dort speichern (Strg/Cmd + S)'); }
-  catch (e) { console.warn('getDownloadURL', e); toast('Download nicht möglich: ' + (e.code || e.message)); }
 }
 const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 function bkKind(n) { return n.startsWith('strichliste-backup-') ? ['täglich', 'b'] : n.startsWith('tag-') ? ['Tagesende', 'y'] : n.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', '']; }
