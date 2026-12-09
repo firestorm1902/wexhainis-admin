@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.16.1';
+const APP_VERSION = '1.16.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -857,7 +857,7 @@ function vUsage() {
    Lesen darf nur der Super-Admin (Storage-Regeln). Einspielen geht in der Strichliste unter „Backup einspielen“. */
 const BK = { items: null, busy: false, err: null, cfg: null, st: null, t: 0, sel: new Set() };
 async function bkStorage() {
-  if (!BK.st) { const m = await import(FB + 'firebase-storage.js'); BK.m = m; BK.st = m.getStorage(S.app); }
+  if (!BK.st) { const m = await import(FB + 'firebase-storage.js'); BK.m = m; BK.st = m.getStorage(S.app); BK.st.maxOperationRetryTime = 20000; }
   return BK.st;
 }
 async function backupList() {
