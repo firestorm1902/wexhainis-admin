@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.16.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -270,7 +270,7 @@ function start() {
   // Kasse der Strichliste (Kassenwart): Zahlungen, Begleichungsanträge, Zahlungsaufforderungen, Rechnungen, Belege
   // Push (Strichliste): wer hat auf wie vielen Geräten Benachrichtigungen aktiviert (pushTokens/{uid}: tokens, t)
   unsub.push = F.onSnapshot(c('pushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0 }; }); S.push = o; S.pushErr = null; render(); }, e => { console.warn('Push', e); S.pushErr = e.code || e.message; render(); });
-  unsub.pays = F.onSnapshot(c('pays'), s => { S.pays = docs(s); render(); }, e => console.warn('Zahlungen', e));
+  unsub.pays = F.onSnapshot(c('pays'), s => { S.paysAll = docs(s); S.pays = S.paysAll.filter(p => !p.storno); render(); } /* stornierte Zahlungen zählen nicht mit (S.pays), bleiben aber in S.paysAll sichtbar */, e => console.warn('Zahlungen', e));
   unsub.payreq = F.onSnapshot(c('payreq'), s => { S.payreq = docs(s); render(); }, e => console.warn('Begleichungsanträge', e));
   unsub.payask = F.onSnapshot(c('payask'), s => { S.payask = docs(s); render(); }, e => console.warn('Zahlungsaufforderungen', e));
   unsub.rechn = F.onSnapshot(c('rechnungen'), s => { S.rechn = docs(s); render(); }, e => console.warn('Rechnungen', e));
@@ -320,7 +320,7 @@ async function loadCounts() {
 
 /* ---------- Schreiben ---------- */
 function logEv(text) {
-  F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: S.me || '', type: 'person', text: ('[Verwaltung] ' + text).slice(0, 300), day: null })
+  F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'person', text: ('[Verwaltung] ' + text).slice(0, 300) })
     .catch(e => console.warn('Protokoll', e));
 }
 async function upd(id, data, what, logText) {
@@ -649,6 +649,7 @@ function kasseDrawer(id) {
 }
 function kasseEvents() {
   const ev = [], nm = (n, u) => n || uname(u);
+  (S.paysAll || S.pays).filter(p => p.storno).forEach(p => ev.push({ t: p.stornoAt || p.t, uid: p.stornoBy, who: nm(p.stornoByName, p.stornoBy), type: 'kasse', text: 'storniert Zahlung ' + eur(p.amt) + ' von ' + nm(p.name, p.uid) + ' – ' + (p.stornoReason || '') }));
   S.pays.forEach(p => { if (p.t) ev.push({ t: p.t, uid: p.by, who: nm(p.byName, p.by), type: 'kasse', text: 'bucht Zahlung ' + eur(p.amt) + ' von ' + nm(p.name, p.uid) + (p.note ? ' – ' + p.note : '') }); });
   S.payreq.forEach(q => {
     if (q.t) ev.push({ t: q.t, uid: q.uid, who: nm(q.name, q.uid), type: 'kasse', text: 'beantragt Begleichung ' + eur(q.amt) + (q.full ? ' (ganzer offener Betrag)' : '') });
@@ -687,7 +688,7 @@ function vKasse() {
   h += '<div class="card"><h2>Offene Begleichungsanträge</h2>' + (pr.length ? pr.map(q => '<div class="todo"><div class="t"><button class="nm" data-open="' + q.uid + '">' + esc(q.name) + '</button> möchte <b>' + eur(q.amt) + '</b> begleichen' + (q.full ? ' (ganzer offener Betrag)' : '') + ' <span class="mut">· ' + dtt(q.t) + (q.note ? ' · „' + esc(q.note) + '“' : '') + '</span></div></div>').join('') + '<p style="margin-top:8px"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort wird die Zahlung gebucht und der Beleg nummeriert.</small></p>' : '<div class="empty">Keine offenen Anträge.</div>') + '</div>';
   // Letzte Zahlungen, Rechnungen, Belege
   const list = (title, arr, row) => '<div class="card"><h2>' + title + '</h2>' + (arr.length ? '<div class="tw"><table><tbody>' + arr.map(row).join('') + '</tbody></table></div>' : '<div class="empty">Noch keine.</div>') + '</div>';
-  h += '<div class="cols">' + list('Letzte Zahlungen', S.pays.slice().sort((a, b) => b.t - a.t).slice(0, 15), p => '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></td></tr>') +
+  h += '<div class="cols">' + list('Letzte Zahlungen', (S.paysAll || S.pays).slice().sort((a, b) => b.t - a.t).slice(0, 15), p => p.storno ? '<tr style="opacity:.7"><td><small>' + dtt(p.t) + '</small></td><td><s>' + esc(p.name || uname(p.uid)) + '</s></td><td class="num"><s>' + eur(p.amt) + '</s></td><td><small class="mut">storniert von ' + esc(p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + esc(p.stornoReason || '') + '</small></td></tr>' : '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + '</small></td></tr>') +
     list('Zahlungsaufforderungen', S.payask.slice().sort((a, b) => b.t - a.t).slice(0, 15), a => '<tr><td><small>' + dt(a.t) + '</small></td><td>' + esc(a.name || uname(a.uid)) + '</td><td class="num">' + eur(a.amt) + '</td><td><span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen ' + dt(a.readAt) : 'ungelesen') + '</span></td></tr>') + '</div>';
   h += '<div class="cols">' + list('Rechnungen', S.rechn.slice().sort((a, b) => b.t - a.t).slice(0, 15), i => '<tr><td><b>' + esc(i.nr) + '</b><br><small class="mut">' + dt(i.t) + '</small></td><td>' + esc(i.name || uname(i.uid)) + '</td><td class="num">' + eur(i.sum) + '</td><td><span class="tag ' + (i.paid ? 'ok' : 'warn') + '">' + (i.paid ? 'bezahlt' : 'offen ' + eur(i.open)) + '</span></td></tr>') +
     list('Zahlungsbelege', S.belege.slice().sort((a, b) => b.t - a.t).slice(0, 15), b => '<tr><td><b>' + esc(b.nr) + '</b><br><small class="mut">' + dt(b.t) + '</small></td><td>' + esc(b.name || uname(b.uid)) + '</td><td class="num">' + eur(b.paid) + '</td><td><small class="mut">' + esc(b.byName || '') + '</small></td></tr>') + '</div>';
@@ -1032,7 +1033,7 @@ async function forceApp(a) {
   if (a === 'sl') {
     if (!lv || lv === '?') return toast('Die aktuelle Version der Strichliste konnte nicht gelesen werden – bitte „Neu prüfen“.');
     if (!await ask('Strichliste: alle Handys mit einer älteren Version als ' + lv + ' aktualisieren?\nDie Apps laden neu, sobald dort gerade niemand etwas macht (höchstens 3 Versuche je Handy).', 'Update erzwingen')) return;
-    try { await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: S.me || '', type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus', day: null }).catch(() => { }); toast('Update an alle Strichlisten ausgelöst'); }
+    try { await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus' }).catch(() => { }); toast('Update an alle Strichlisten ausgelöst'); }
     catch (e) { toast('Fehler: ' + (e.code || e.message)); }
   } else {
     if (!await ask('Stundentracker: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
@@ -1254,7 +1255,7 @@ document.addEventListener('click', async e => {
   if (a === 'reconRun') return reconCheck(false);
   if (a === 'kasseCalc') return kasseCalc();
   if (a === 'xlsKasse') return xls('Kasse', [
-    ['Zahlungen', S.pays.slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dtt(p.t), Name: p.name || uname(p.uid), Betrag: +p.amt || 0, 'Gebucht von': p.byName || '', Notiz: p.note || '' }))],
+    ['Zahlungen', (S.paysAll || S.pays).slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dtt(p.t), Name: p.name || uname(p.uid), Betrag: +p.amt || 0, 'Gebucht von': p.byName || '', Notiz: p.note || '', Status: p.storno ? 'STORNIERT von ' + (p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + (p.stornoReason || '') : '' }))],
     ['Offene Beträge', S.kasse ? kasseRows().map(r => ({ Name: r.name, Getränke: r.n, Kosten: r.cost, Bezahlt: r.paid, Offen: r.open })) : [{ Hinweis: 'Erst unter Kasse „Berechnen“ drücken' }]],
     ['Anträge', S.payreq.map(q => ({ Datum: dtt(q.t), Name: q.name, Betrag: +q.amt || 0, Status: { open: 'offen', ok: 'bestätigt', no: 'abgelehnt' }[q.status] || q.status, 'Entschieden von': q.byName || '', Grund: q.reason || '' }))],
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
