@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.14.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -815,7 +815,7 @@ function vUsage() {
 /* ---------- Backups der Strichliste (Firebase Storage, Ordner backups/) ----------
    Der Server legt sie an: täglich 3 Uhr (strichliste-backup-DATUM.json) und bei Tagesende (tag-….json); je 30 bleiben.
    Lesen darf nur der Super-Admin (Storage-Regeln). Einspielen geht in der Strichliste unter „Backup einspielen“. */
-const BK = { items: null, busy: false, err: null, cfg: null, st: null, t: 0 };
+const BK = { items: null, busy: false, err: null, cfg: null, st: null, t: 0, sel: new Set() };
 async function bkStorage() {
   if (!BK.st) { const m = await import(FB + 'firebase-storage.js'); BK.m = m; BK.st = m.getStorage(S.app); }
   return BK.st;
@@ -832,6 +832,20 @@ async function backupList() {
   }
   BK.busy = false; render();
 }
+async function backupDelete(paths) {
+  const items = (BK.items || []).filter(x => paths.includes(x.path)); if (!items.length) return;
+  const newest = BK.items[0], hitNewest = items.some(x => x === newest);
+  const left = BK.items.length - items.length;
+  const txt = (items.length === 1 ? 'Backup „' + items[0].name + '“' : items.length + ' Backups') + ' endgültig löschen?\n\nGelöschte Backups lassen sich nicht wiederherstellen.' +
+    (hitNewest ? '\n\n⚠ Darunter ist das NEUESTE Backup.' : '') + (left === 0 ? '\n\n⚠ Danach gibt es KEIN Backup mehr im Storage.' : '\n\nEs bleiben ' + left + ' Backups.');
+  const r = await dialog(txt + '\n\nZum Bestätigen LÖSCHEN eingeben:', ['Endgültig löschen', 'Abbrechen'], { input: '', placeholder: 'LÖSCHEN', danger: true });
+  if (r.i !== 0) return; if ((r.v || '').trim().toUpperCase() !== 'LÖSCHEN') return toast('Nicht bestätigt – nichts gelöscht.');
+  const st = await bkStorage(), m = BK.m; let ok = 0, fail = 0;
+  for (const it of items) { try { await m.deleteObject(m.ref(st, it.path)); ok++; } catch (e) { console.warn('Backup löschen', it.path, e); fail++; } }
+  if (ok) logEv('löscht ' + (ok === 1 ? 'das Backup ' + items[0].name : ok + ' Backups') + ' im Storage');
+  toast(ok + ' gelöscht' + (fail ? ', ' + fail + ' fehlgeschlagen (Storage-Regeln veröffentlicht?)' : ''));
+  BK.sel.clear(); BK.items = null; backupList();
+}
 async function backupGet(path, how) {
   const it = (BK.items || []).find(x => x.path === path); if (!it) return;
   toast('Lade ' + it.name + ' …');
@@ -847,25 +861,38 @@ async function backupGet(path, how) {
   catch (e) { console.warn('getDownloadURL', e); toast('Download nicht möglich: ' + (e.code || e.message)); }
 }
 const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-function bkKind(n) { return n.startsWith('strichliste-backup-') ? ['täglich', 'b'] : n.startsWith('tag-') ? ['Tagesende', 'y'] : ['sonstiges', '']; }
+function bkKind(n) { return n.startsWith('strichliste-backup-') ? ['täglich', 'b'] : n.startsWith('tag-') ? ['Tagesende', 'y'] : n.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', '']; }
+// Backup sofort auf dem Server anlegen (Funktion serverBackup der Strichliste, prüft das Anmelde-Token auf Super-Admin)
+async function backupNow() {
+  if (BK.making) return; BK.making = true; render();
+  try {
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/serverBackup', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
+    logEv('legt ein Backup auf dem Server an (' + j.file + ')'); toast('Backup erstellt: ' + j.file);
+    BK.items = null; BK.making = false; return backupList();
+  } catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
+  BK.making = false; render();
+}
 function vBackups() {
   if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
   const c = BK.cfg;
-  let h = '<h1>Backups</h1><p class="sub mut">Backups der Strichliste im Firebase Storage. Der Server legt sie automatisch an – jede Nacht um 3 Uhr und sobald ein Tag beendet oder abgeschlossen wird (je die letzten 30). Profilbilder sind nicht enthalten. Wiederherstellen: Datei herunterladen und in der Strichliste unter „Backup einspielen“ auswählen.</p>';
-  h += '<div class="bar"><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a>' +
+  let h = '<h1>Backups</h1><p class="sub mut">Backups der Strichliste im Firebase Storage. Der Server legt sie automatisch an – jede Nacht um 3 Uhr und sobald ein Tag beendet oder abgeschlossen wird – und auf Knopfdruck (hier oder in der Strichliste); je Art bleiben die letzten 30. Profilbilder sind nicht enthalten. Wiederherstellen: Datei herunterladen und in der Strichliste unter „Backup einspielen“ auswählen. Nicht mehr benötigte Backups kannst du hier endgültig löschen.</p>';
+  h += '<div class="bar"><button class="btn pri" data-a="bkNow"' + (BK.making ? ' disabled' : '') + '>' + (BK.making ? 'Sichere …' : '💾 Jetzt Backup erstellen') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a>' +
     (c && c.t ? '<span class="mut">Letztes Backup: <b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' Buchungen' : '') + '</span>' : '') + '</div>';
   if (BK.err) h += '<div class="err">' + esc(BK.err) + '</div>';
   if (!BK.items) return h + (BK.err ? '' : '<div class="card empty">Backups werden geladen …</div>');
   const daily = BK.items.filter(x => bkKind(x.name)[0] === 'täglich'), dayEnd = BK.items.filter(x => bkKind(x.name)[0] === 'Tagesende');
   const newest = BK.items[0], age = newest ? (Date.now() - newest.t) / 864e5 : null;
-  h += '<div class="grid">' + kpi(BK.items.length, 'Backup-Dateien', 'backups') + kpi(daily.length, 'tägliche (3 Uhr)', 'backups') + kpi(dayEnd.length, 'bei Tagesende', 'backups') +
+  h += '<div class="grid">' + kpi(BK.items.length, 'Backup-Dateien', 'backups') + kpi(daily.length, 'tägliche (3 Uhr)', 'backups') + kpi(dayEnd.length, 'bei Tagesende', 'backups') + kpi(BK.items.filter(x => bkKind(x.name)[0] === 'manuell').length, 'manuell', 'backups') +
     kpi(newest ? ago(newest.t) : '–', 'neuestes Backup', 'backups', age == null || age > 2 ? 'warn' : 'ok') + kpi(kb(BK.items.reduce((a, x) => a + x.size, 0)), 'Speicher gesamt', 'backups') + '</div>';
   if (age != null && age > 2) h += '<div class="err">Das neueste Backup ist älter als 2 Tage – läuft die automatische Sicherung noch?</div>';
   if (!BK.items.length) return h + '<div class="card empty">Noch keine Backups im Storage.</div>';
-  h += '<div class="tw"><table><thead><tr><th>Datei</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
-    BK.items.map(x => { const k = bkKind(x.name); return '<tr><td><b>' + esc(x.name) + '</b></td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
-      '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button></td></tr>'; }).join('') +
-    '</tbody></table></div><p class="mut" style="font-size:.85rem">Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
+  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (BK.items.length && BK.items.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
+    BK.items.map(x => { const k = bkKind(x.name); return '<tr><td><input type="checkbox" data-bksel="' + esc(x.path) + '"' + (BK.sel.has(x.path) ? ' checked' : '') + ' /></td><td><b>' + esc(x.name) + '</b>' + (x === BK.items[0] ? ' <span class="tag ok">neuestes</span>' : '') + '</td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
+      '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button> <button class="btn dng" data-a="bkDel" data-p="' + esc(x.path) + '" title="Endgültig löschen">🗑</button></td></tr>'; }).join('') +
+    '</tbody></table></div>' + (BK.sel.size ? '<div class="sel-bar"><b>' + BK.sel.size + ' ausgewählt</b> (' + kb(BK.items.filter(x => BK.sel.has(x.path)).reduce((a, x) => a + x.size, 0)) + ')<button class="btn" data-a="bkDelSel">🗑 Endgültig löschen</button><button class="btn" data-a="bkSelClear">Auswahl aufheben</button></div>' : '') + '<p class="mut" style="font-size:.85rem">Löschen ist endgültig. Der Server behält ohnehin nur je die letzten 30 täglichen und 30 Tagesende-Backups. Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
   return h;
 }
 
@@ -1172,6 +1199,10 @@ document.addEventListener('click', async e => {
   if (a === 'force_sl' || a === 'force_st') return forceApp(a.slice(6));
   if (a === 'bkLoad') return backupList();
   if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
+  if (a === 'bkDel') return backupDelete([b.dataset.p]);
+  if (a === 'bkNow') return backupNow();
+  if (a === 'bkDelSel') return backupDelete([...BK.sel]);
+  if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'usConnect') return usageConnect();
   if (a === 'usLoad') return usageLoad();
@@ -1235,6 +1266,8 @@ document.addEventListener('change', e => {
   if (t.id === 'hY') { S.stdYear = t.value; listenStd(); return render(); }
   if (t.id === 'hF') { S.hoursF = t.value; return render(); }
   if (t.id === 'rcF') { S.reconF = t.value; return render(); }
+  if (t.dataset.bksel) { t.checked ? BK.sel.add(t.dataset.bksel) : BK.sel.delete(t.dataset.bksel); return render(); }
+  if (t.id === 'bkAll') { (BK.items || []).forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
   if (t.id === 'onF') { S.onF = t.value; return render(); }
   if (t.id === 'iF') { S.inboxF = t.value; return render(); }
   if (t.id === 'lgT') { S.logF.type = t.value; return render(); }
