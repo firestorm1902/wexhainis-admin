@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.16.2';
+const APP_VERSION = '1.16.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -864,7 +864,7 @@ async function backupList() {
   if (BK.busy) return; BK.busy = true; BK.err = null; render();
   try {
     const st = await bkStorage(), m = BK.m, res = await m.listAll(m.ref(st, 'backups'));
-    const meta = await Promise.all(res.items.map(it => m.getMetadata(it).then(x => ({ path: it.fullPath, name: it.name, size: +x.size || 0, t: Date.parse(x.updated || x.timeCreated) || 0 })).catch(() => ({ path: it.fullPath, name: it.name, size: 0, t: 0 }))));
+    const meta = await Promise.all(res.items.map(it => m.getMetadata(it).then(x => ({ path: it.fullPath, name: it.name, size: +x.size || 0, t: Date.parse(x.timeCreated || x.updated) || 0 })).catch(() => ({ path: it.fullPath, name: it.name, size: 0, t: 0 }))));
     BK.items = meta.sort((a, b) => b.t - a.t); BK.t = Date.now();
   } catch (e) {
     console.warn('Backups', e);
