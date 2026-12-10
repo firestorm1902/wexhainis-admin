@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.18.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -209,7 +209,7 @@ const S = {
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
   stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
-  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, stdLog: [], einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
+  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
 let F = {}, db, auth;
 const unsub = {};
@@ -278,6 +278,10 @@ function start() {
   unsub.cfgApp = F.onSnapshot(F.doc(db, 'config', 'app'), s => { S.appCfg.sl = s.exists() ? s.data() : null; render(); }, e => console.warn('config/app', e));
   unsub.cfgUsage = F.onSnapshot(F.doc(db, 'config', 'usage'), s => { U.clientId = s.exists() ? (s.data().clientId || '') : ''; render(); }, e => console.warn('config/usage', e));
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
+  // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
+  unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
+  unsub.stdlogs = F.onSnapshot(F.query(c('stdlog'), F.orderBy('t', 'desc'), F.limit(400)), s => { S.stdlogs = docs(s); render(); }, e => console.warn('stdlog', e));
+  unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0 }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   loadLiveVersions();
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
@@ -903,38 +907,48 @@ async function backupGet(path, how) {
   }
 }
 const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-function bkKind(n) { return n.startsWith('strichliste-backup-') ? ['täglich', 'b'] : n.startsWith('tag-') ? ['Tagesende', 'y'] : n.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', '']; }
+// App: Strichliste (strichliste-backup-, tag-, manuell-) oder WexStunden (wexstunden-backup-, wexstunden-einsatz-, wexstunden-manuell-)
+const bkApp = n => n.startsWith('wexstunden-') ? 'std' : 'sl';
+const BKAPP = { sl: 'Strichliste', std: 'WexStunden' };
+function bkKind(n) {
+  const m = n.replace(/^wexstunden-/, '');
+  return m.startsWith('strichliste-backup-') || m.startsWith('backup-') ? ['täglich', 'b'] : m.startsWith('tag-') ? ['Tagesende', 'y'] : m.startsWith('einsatz-') ? ['Einsatz', 'y'] : m.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', ''];
+}
+const bkView = () => (BK.items || []).filter(x => (!BK.app || bkApp(x.name) === BK.app) && (!BK.kind || bkKind(x.name)[0] === BK.kind));
 // Backup sofort auf dem Server anlegen (Funktion serverBackup der Strichliste, prüft das Anmelde-Token auf Super-Admin)
-async function backupNow() {
-  if (BK.making) return; BK.making = true; render();
+async function backupNow(app) {
+  if (BK.making) return; BK.making = app || 'sl'; render();
   try {
-    const tok = await auth.currentUser.getIdToken();
-    const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/serverBackup', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
+    const tok = await auth.currentUser.getIdToken(), fn = app === 'std' ? 'stdServerBackup' : 'serverBackup';
+    const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/' + fn, { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
-    logEv('legt ein Backup auf dem Server an (' + j.file + ')'); toast('Backup erstellt: ' + j.file);
+    logEv('legt ein Backup (' + BKAPP[app === 'std' ? 'std' : 'sl'] + ') auf dem Server an (' + j.file + ')'); toast('Backup erstellt: ' + j.file);
     BK.items = null; BK.making = false; return backupList();
   } catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
   BK.making = false; render();
 }
 function vBackups() {
   if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
-  const c = BK.cfg;
-  let h = '<h1>Backups</h1><p class="sub mut">Backups der Strichliste im Firebase Storage. Der Server legt sie automatisch an – jede Nacht um 3 Uhr und sobald ein Tag beendet oder abgeschlossen wird – und auf Knopfdruck (hier oder in der Strichliste); je Art bleiben die letzten 30. Profilbilder sind nicht enthalten. Wiederherstellen: Datei herunterladen und in der Strichliste unter „Backup einspielen“ auswählen. Nicht mehr benötigte Backups kannst du hier endgültig löschen.</p>';
-  h += '<div class="bar"><button class="btn pri" data-a="bkNow"' + (BK.making ? ' disabled' : '') + '>' + (BK.making ? 'Sichere …' : '💾 Jetzt Backup erstellen') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a>' +
-    (c && c.t ? '<span class="mut">Letztes Backup: <b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' Buchungen' : '') + '</span>' : '') + '</div>';
+  const last = (c, unit) => c && c.t ? '<b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' ' + unit : '') : 'noch keins';
+  let h = '<h1>Backups</h1><p class="sub mut">Backups von Strichliste und WexStunden im Firebase Storage. Der Server legt sie automatisch an – Strichliste jede Nacht um 3 Uhr und bei Tagesende, WexStunden um 3:30 Uhr und nach jeder Einsatz-Abrechnung – und auf Knopfdruck (hier oder in der App); je Art bleiben die letzten 30. Wiederherstellen: Datei herunterladen und in der jeweiligen App unter „Backup einspielen“ auswählen.</p>';
+  h += '<div class="bar"><button class="btn pri" data-a="bkNow" data-app="sl"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'sl' ? 'Sichere …' : '💾 Strichliste sichern') + '</button><button class="btn pri" data-a="bkNow" data-app="std"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'std' ? 'Sichere …' : '💾 WexStunden sichern') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button></div>';
+  h += '<p class="mut" style="margin:-4px 0 10px">Letztes Backup Strichliste: ' + last(BK.cfg, 'Buchungen') + '<br>Letztes Backup WexStunden: ' + last(BK.stdCfg, 'Stunden-Einträge') + '</p>';
   if (BK.err) h += '<div class="err">' + esc(BK.err) + '</div>';
   if (!BK.items) return h + (BK.err ? '' : '<div class="card empty">Backups werden geladen …</div>');
-  const daily = BK.items.filter(x => bkKind(x.name)[0] === 'täglich'), dayEnd = BK.items.filter(x => bkKind(x.name)[0] === 'Tagesende');
-  const newest = BK.items[0], age = newest ? (Date.now() - newest.t) / 864e5 : null;
-  h += '<div class="grid">' + kpi(BK.items.length, 'Backup-Dateien', 'backups') + kpi(daily.length, 'tägliche (3 Uhr)', 'backups') + kpi(dayEnd.length, 'bei Tagesende', 'backups') + kpi(BK.items.filter(x => bkKind(x.name)[0] === 'manuell').length, 'manuell', 'backups') +
-    kpi(newest ? ago(newest.t) : '–', 'neuestes Backup', 'backups', age == null || age > 2 ? 'warn' : 'ok') + kpi(kb(BK.items.reduce((a, x) => a + x.size, 0)), 'Speicher gesamt', 'backups') + '</div>';
-  if (age != null && age > 2) h += '<div class="err">Das neueste Backup ist älter als 2 Tage – läuft die automatische Sicherung noch?</div>';
-  if (!BK.items.length) return h + '<div class="card empty">Noch keine Backups im Storage.</div>';
-  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (BK.items.length && BK.items.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
-    BK.items.map(x => { const k = bkKind(x.name); return '<tr><td><input type="checkbox" data-bksel="' + esc(x.path) + '"' + (BK.sel.has(x.path) ? ' checked' : '') + ' /></td><td><b>' + esc(x.name) + '</b>' + (x === BK.items[0] ? ' <span class="tag ok">neuestes</span>' : '') + '</td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
+  ['sl', 'std'].forEach(a => { const n = BK.items.find(x => bkApp(x.name) === a); if (!n || Date.now() - n.t > 2 * 864e5) h += '<div class="err">' + BKAPP[a] + ': ' + (n ? 'das neueste Backup ist älter als 2 Tage' : 'noch kein Backup im Storage') + ' – läuft die automatische Sicherung?</div>'; });
+  const L = bkView(), newest = L[0], age = newest ? (Date.now() - newest.t) / 864e5 : null, kc = k => L.filter(x => bkKind(x.name)[0] === k).length;
+  h += '<div class="grid">' + kpi(L.length, 'Backup-Dateien', 'backups') + kpi(kc('täglich'), 'tägliche (nachts)', 'backups') + kpi(kc('Tagesende') + kc('Einsatz'), 'Tagesende / Einsatz', 'backups') + kpi(kc('manuell'), 'manuell', 'backups') +
+    kpi(newest ? ago(newest.t) : '–', 'neuestes Backup', 'backups', age == null || age > 2 ? 'warn' : 'ok') + kpi(kb(L.reduce((a, x) => a + x.size, 0)), 'Speicher', 'backups') + '</div>';
+  const o = (cur, v, l) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
+  const na = a => BK.items.filter(x => bkApp(x.name) === a).length;
+  h += '<div class="bar"><select id="bkApp">' + o(BK.app || '', '', 'Alle Apps (' + BK.items.length + ')') + o(BK.app || '', 'sl', 'Strichliste (' + na('sl') + ')') + o(BK.app || '', 'std', 'WexStunden (' + na('std') + ')') + '</select>' +
+    '<select id="bkKindF">' + o(BK.kind || '', '', 'Alle Arten') + ['täglich', 'Tagesende', 'Einsatz', 'manuell', 'sonstiges'].map(k => o(BK.kind || '', k, k)).join('') + '</select><span class="mut">' + L.length + ' Dateien</span></div>';
+  if (!L.length) return h + '<div class="card empty">' + (BK.items.length ? 'Keine Backups für diesen Filter.' : 'Noch keine Backups im Storage.') + '</div>';
+  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (L.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>App</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
+    L.map(x => { const k = bkKind(x.name), a = bkApp(x.name); return '<tr><td><input type="checkbox" data-bksel="' + esc(x.path) + '"' + (BK.sel.has(x.path) ? ' checked' : '') + ' /></td><td><b>' + esc(x.name) + '</b>' + (x === BK.items.find(y => bkApp(y.name) === a) ? ' <span class="tag ok">neuestes</span>' : '') + '</td><td><span class="tag' + (a === 'std' ? ' b' : '') + '">' + BKAPP[a] + '</span></td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
       '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button> <button class="btn dng" data-a="bkDel" data-p="' + esc(x.path) + '" title="Endgültig löschen">🗑</button></td></tr>'; }).join('') +
-    '</tbody></table></div>' + (BK.sel.size ? '<div class="sel-bar"><b>' + BK.sel.size + ' ausgewählt</b> (' + kb(BK.items.filter(x => BK.sel.has(x.path)).reduce((a, x) => a + x.size, 0)) + ')<button class="btn" data-a="bkDelSel">🗑 Endgültig löschen</button><button class="btn" data-a="bkSelClear">Auswahl aufheben</button></div>' : '') + '<p class="mut" style="font-size:.85rem">Löschen ist endgültig. Der Server behält ohnehin nur je die letzten 30 täglichen und 30 Tagesende-Backups. Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
+    '</tbody></table></div>' + (BK.sel.size ? '<div class="sel-bar"><b>' + BK.sel.size + ' ausgewählt</b> (' + kb(BK.items.filter(x => BK.sel.has(x.path)).reduce((a, x) => a + x.size, 0)) + ')<button class="btn" data-a="bkDelSel">🗑 Endgültig löschen</button><button class="btn" data-a="bkSelClear">Auswahl aufheben</button></div>' : '') + '<p class="mut" style="font-size:.85rem">Löschen ist endgültig. Der Server behält ohnehin je App und Art nur die letzten 30. Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Stunden, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
   return h;
 }
 
@@ -1000,7 +1014,10 @@ const seenOf = (app, id) => S.seen[app][id] || null;
 const isOn = (app, id) => { const x = seenOf(app, id); return !!(x && x.on && Date.now() - x.t < SEEN_TTL[app]); };
 const lastAny = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0);
 const pushOf = id => { const x = S.push[id]; return x && x.n > 0 ? x : null; };
-const pushCell = id => { const x = pushOf(id); return x ? '<span class="tag ok" title="seit ' + esc(dtt(x.t)) + '">🔔 ' + (x.n > 1 ? x.n + ' Geräte' : 'an') + '</span>' : '<span class="mut">–</span>'; };
+const stdPushOf = id => { const x = (S.stdPush || {})[id]; return x && x.n > 0 ? x : null; };
+const anyPush = id => !!(pushOf(id) || stdPushOf(id));
+const pushTag = (x, app) => '<span class="tag ok" title="' + app + ' · seit ' + esc(dtt(x.t)) + '">🔔 ' + app + (x.n > 1 ? ' (' + x.n + ')' : '') + '</span>';
+const pushCell = id => { const a = pushOf(id), b = stdPushOf(id); return a || b ? (a ? pushTag(a, 'SL') : '') + (b ? pushTag(b, 'WS') : '') : '<span class="mut">–</span>'; };
 const onlineIds = () => userList().filter(u => isOn('sl', u.id) || isOn('st', u.id)).map(u => u.id);
 function ago(t) {
   if (!t) return 'nie';
@@ -1069,7 +1086,7 @@ function vOnline() {
   let h = '<h1>Online &amp; Versionen</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
   h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
-    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => pushOf(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push-Benachrichtigung (Strichliste)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
+    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Strichliste, WS = WexStunden)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
   h += versionsCard();
   if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
   const f = S.onF, q = S.onQ.trim().toLowerCase();
@@ -1081,8 +1098,8 @@ function vOnline() {
     if (f === '7') return l >= now - 7 * 864e5;
     if (f === '30') return l && l < now - 30 * 864e5;
     if (f === 'never') return !l;
-    if (f === 'push') return !!pushOf(u.id);
-    if (f === 'nopush') return status(u) === 'aktiv' && !pushOf(u.id);
+    if (f === 'push') return anyPush(u.id);
+    if (f === 'nopush') return status(u) === 'aktiv' && !anyPush(u.id);
     return true;
   }).sort((a, b) => (+(isOn('sl', b.id) || isOn('st', b.id)) - +(isOn('sl', a.id) || isOn('st', a.id))) || lastAny(b.id) - lastAny(a.id) || (a.name || '').localeCompare(b.name || '', 'de'));
   const o = (v, l) => '<option value="' + v + '"' + (f === v ? ' selected' : '') + '>' + l + '</option>';
@@ -1098,7 +1115,14 @@ function vOnline() {
 }
 
 /* Ereignisse aus dem Stundentracker: Einträge, Genehmigungen, Erinnerungen, Rechnungen */
+// Ab WexStunden 1.21.0 (10.12.2026, 19:23) schreibt die App ein eigenes Protokoll (stdlog). Davor werden Ereignisse aus den Daten abgeleitet.
+const STDLOG_START = Date.parse('2026-12-10T18:23:00Z');
+const STDLT = { stunden: 'Stunden', genehmigung: 'Genehmigung', rechte: 'Rechte', pflicht: 'Pflichtstunden', einsatz: 'Einsätze', einstellung: 'Einstellungen', nachricht: 'Nachrichten', konto: 'Konto' };
 function stdEvents() {
+  const own = (S.stdlogs || []).map(l => ({ t: l.t, uid: l.uid, who: l.who || uname(l.uid), type: 'stunden', text: (STDLT[l.type] ? STDLT[l.type] + ': ' : '') + (l.text || '') }));
+  return own.concat(stdDerived().filter(e => (e.t || 0) < STDLOG_START));
+}
+function stdDerived() {
   const ev = [], h = n => nf(n) + ' h', d = x => x ? x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) : '';
   S.stdLog.forEach(e => {
     if (e.t) ev.push({ t: e.t, uid: e.uid, who: e.name || uname(e.uid), type: 'stunden', text: 'trägt ' + h(e.stunden) + ' ein (' + d(e.datum) + (e.taetigkeit ? ', ' + e.taetigkeit : '') + ')' + (e.status === 'offen' ? ' – wartet auf Genehmigung' : '') });
@@ -1193,7 +1217,7 @@ function renderDrawer() {
     '<dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
   h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
-  h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
+  h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
     '<dt>Insgesamt</dt><dd>' + (ms.stdAll != null ? nf(ms.stdAll) + ' h in ' + ms.stdN + ' Einträgen' : '…') + '</dd><dt>Rechnung ' + y + '</dt><dd>' + (inv ? esc(inv.nr || '') + ' · ' + eur(inv.betrag) + ' · ' + (inv.paid ? 'bezahlt' : 'offen') : '–') + '</dd></dl>';
   if (ms.last && ms.last.length) h += '<small class="mut">Letzte Einträge: ' + ms.last.map(e => esc(e.datum.slice(8, 10) + '.' + e.datum.slice(5, 7) + '.' + e.datum.slice(2, 4)) + ' ' + nf(e.stunden) + ' h ' + esc(e.taetigkeit || '')).join(' · ') + '</small>';
   h += '<h3>Aktionen</h3><div class="acts">';
@@ -1266,7 +1290,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkLoad') return backupList();
   if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
   if (a === 'bkDel') return backupDelete([b.dataset.p]);
-  if (a === 'bkNow') return backupNow();
+  if (a === 'bkNow') return backupNow(b.dataset.app);
   if (a === 'bkDelSel') return backupDelete([...BK.sel]);
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
@@ -1333,7 +1357,9 @@ document.addEventListener('change', e => {
   if (t.id === 'hF') { S.hoursF = t.value; return render(); }
   if (t.id === 'rcF') { S.reconF = t.value; return render(); }
   if (t.dataset.bksel) { t.checked ? BK.sel.add(t.dataset.bksel) : BK.sel.delete(t.dataset.bksel); return render(); }
-  if (t.id === 'bkAll') { (BK.items || []).forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
+  if (t.id === 'bkAll') { bkView().forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
+  if (t.id === 'bkApp') { BK.app = t.value; return render(); }
+  if (t.id === 'bkKindF') { BK.kind = t.value; return render(); }
   if (t.id === 'onF') { S.onF = t.value; return render(); }
   if (t.id === 'iF') { S.inboxF = t.value; return render(); }
   if (t.id === 'lgT') { S.logF.type = t.value; return render(); }
