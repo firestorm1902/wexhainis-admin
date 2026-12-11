@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.20.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -209,11 +209,19 @@ const S = {
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
   stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
-  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
+  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, logLim: 400, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
 let F = {}, db, auth;
 const unsub = {};
 const stop = k => { if (unsub[k]) { unsub[k](); delete unsub[k]; } };
+// Protokolle (log = Strichliste/Verwaltung/Erinnerungen/Backups, stdlog = WexStunden): die neuesten S.logLim Einträge je Sammlung,
+// „Ältere laden“ erhöht das Limit um 400 und lädt neu
+function subLogs() {
+  const c = n => F.collection(db, n), docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+  stop('log'); stop('stdlogs');
+  unsub.log = F.onSnapshot(F.query(c('log'), F.orderBy('t', 'desc'), F.limit(S.logLim)), s => { S.log = docs(s); S.logMore = false; render(); }, e => { console.warn('Protokoll', e); S.logMore = false; render(); });
+  unsub.stdlogs = F.onSnapshot(F.query(c('stdlog'), F.orderBy('t', 'desc'), F.limit(S.logLim)), s => { S.stdlogs = docs(s); render(); }, e => console.warn('stdlog', e));
+}
 
 const ROLE = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand', kasse: 'Kassenwart' };
 const SR = { '': '–', vorstand: 'Vorstand', admin: 'Stunden-Admin' };
@@ -260,7 +268,7 @@ function start() {
   unsub.groups = F.onSnapshot(F.doc(db, 'config', 'groups'), s => { const d = s.exists() ? s.data() : null; S.groups = d && Array.isArray(d.list) ? d.list : []; render(); }, fail('Gruppen'));
   unsub.msgs = F.onSnapshot(F.query(c('msgs'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.msgs = docs(s); render(); }, fail('Posteingang'));
   unsub.reqs = F.onSnapshot(F.query(c('reqs'), F.where('status', '==', 'open')), s => { S.reqs = docs(s); render(); }, fail('Anträge'));
-  unsub.log = F.onSnapshot(F.query(c('log'), F.orderBy('t', 'desc'), F.limit(400)), s => { S.log = docs(s); render(); }, fail('Protokoll'));
+  subLogs();
   // Stundentracker schreibt kein eigenes Protokoll: Ereignisse werden aus den Stundeneinträgen abgeleitet
   unsub.stdLog = F.onSnapshot(F.query(c('stunden'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.stdLog = docs(s); render(); }, fail('Stunden-Protokoll'));
   unsub.einsLog = F.onSnapshot(F.query(c('einsaetze'), F.orderBy('t', 'desc'), F.limit(100)), s => { S.einsLog = docs(s); render(); }, e => console.warn('Einsätze', e));
@@ -280,7 +288,6 @@ function start() {
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
-  unsub.stdlogs = F.onSnapshot(F.query(c('stdlog'), F.orderBy('t', 'desc'), F.limit(400)), s => { S.stdlogs = docs(s); render(); }, e => console.warn('stdlog', e));
   unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0 }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   loadLiveVersions();
@@ -1149,7 +1156,13 @@ function vLog() {
   h += '<div class="bar"><input type="search" id="lgQ" placeholder="Suchen" value="' + esc(f.q) + '" /><select id="lgT"><option value="">Alle Bereiche</option>' + Object.entries(LOGT).map(([k, l]) => '<option value="' + k + '"' + (k === f.type ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><span class="mut">' + list.length + ' Einträge</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Einträge.</div>';
   return h + '<div class="tw"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Bereich</th><th>Was</th></tr></thead><tbody>' +
-    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.type !== 'push' && l.type !== 'backup' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' || l.type === 'push' ? ' y' : l.type === 'backup' ? ' ok' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>';
+    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.type !== 'push' && l.type !== 'backup' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' || l.type === 'push' ? ' y' : l.type === 'backup' ? ' ok' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>' + logMoreBar(all);
+}
+
+function logMoreBar(all) {
+  const more = S.log.length >= S.logLim || (S.stdlogs || []).length >= S.logLim, oldest = all.length ? all[all.length - 1].t : 0;
+  return '<div class="bar" style="justify-content:center;margin-top:10px"><span class="mut">' + nf(all.length) + ' Einträge geladen' + (oldest ? ', ältester vom ' + dt(oldest) : '') + '</span>' +
+    (more ? '<button class="btn" data-a="logMore"' + (S.logMore ? ' disabled' : '') + '>' + (S.logMore ? 'Lädt …' : '⬇ Ältere laden (+400)') + '</button>' : '<span class="mut">· alles geladen</span>') + '</div>';
 }
 
 /* Links */
@@ -1288,6 +1301,7 @@ document.addEventListener('click', async e => {
     ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
   if (a === 'force_sl' || a === 'force_st') return forceApp(a.slice(6));
   if (a === 'bkLoad') return backupList();
+  if (a === 'logMore') { S.logLim += 400; S.logMore = true; render(); return subLogs(); }
   if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
   if (a === 'bkDel') return backupDelete([b.dataset.p]);
   if (a === 'bkNow') return backupNow(b.dataset.app);
