@@ -165,7 +165,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.19.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -218,7 +218,7 @@ const stop = k => { if (unsub[k]) { unsub[k](); delete unsub[k]; } };
 const ROLE = { '': 'Mitglied', admin: 'Getränke-Admin', vorstand: 'Vorstand', kasse: 'Kassenwart' };
 const SR = { '': '–', vorstand: 'Vorstand', admin: 'Stunden-Admin' };
 const STATUS = { aktiv: 'aktiv', wartend: 'wartet', gesperrt: 'gesperrt', entfernt: 'entfernt' };
-const LOGT = { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', system: 'System', stunden: 'Stundentracker', kasse: 'Kasse', push: 'Erinnerungen' };
+const LOGT = { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', system: 'System', stunden: 'Stundentracker', kasse: 'Kasse', push: 'Erinnerungen', backup: 'Backups' };
 const DEFAULT_GROUPS = [{ id: 'wefzg', name: 'Wilde Wefzg' }, { id: 'wache', name: 'Wespenwache' }, { id: 'glauer', name: 'Gloggenglauer' }, { id: 'goischd', name: 'Hofgoischd' }, { id: 'hexe', name: 'Taubentalhexe' }];
 const CFG_DEF = { soll: 6, rate: 0, days: 14 };
 
@@ -923,7 +923,7 @@ async function backupNow(app) {
     const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/' + fn, { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
-    logEv('legt ein Backup (' + BKAPP[app === 'std' ? 'std' : 'sl'] + ') auf dem Server an (' + j.file + ')'); toast('Backup erstellt: ' + j.file);
+    /* Protokolleintrag schreibt der Server selbst (log, Typ backup) */ toast('Backup erstellt: ' + j.file);
     BK.items = null; BK.making = false; return backupList();
   } catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
   BK.making = false; render();
@@ -1149,7 +1149,7 @@ function vLog() {
   h += '<div class="bar"><input type="search" id="lgQ" placeholder="Suchen" value="' + esc(f.q) + '" /><select id="lgT"><option value="">Alle Bereiche</option>' + Object.entries(LOGT).map(([k, l]) => '<option value="' + k + '"' + (k === f.type ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><span class="mut">' + list.length + ' Einträge</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Einträge.</div>';
   return h + '<div class="tw"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Bereich</th><th>Was</th></tr></thead><tbody>' +
-    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.type !== 'push' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' || l.type === 'push' ? ' y' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>';
+    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.type !== 'push' && l.type !== 'backup' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' || l.type === 'push' ? ' y' : l.type === 'backup' ? ' ok' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 
 /* Links */
