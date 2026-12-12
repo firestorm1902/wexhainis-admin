@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.22.0';
+const APP_VERSION = '1.23.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -210,7 +210,7 @@ const S = {
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
   stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
-  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { type: '', q: '' }, logLim: 400, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
+  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 400, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
 let F = {}, db, auth;
 const unsub = {};
@@ -1142,37 +1142,52 @@ function vOnline() {
 const STDLOG_START = Date.parse('2026-12-10T18:23:00Z');
 const STDLT = { stunden: 'Stunden', genehmigung: 'Genehmigung', rechte: 'Rechte', pflicht: 'Pflichtstunden', einsatz: 'Einsätze', einstellung: 'Einstellungen', nachricht: 'Nachrichten', konto: 'Konto' };
 function stdEvents() {
-  const own = (S.stdlogs || []).map(l => ({ t: l.t, uid: l.uid, who: l.who || uname(l.uid), type: 'stunden', text: (STDLT[l.type] ? STDLT[l.type] + ': ' : '') + (l.text || '') }));
+  const own = (S.stdlogs || []).map(l => ({ t: l.t, uid: l.uid, who: l.who || uname(l.uid), type: 'stunden', cat: STDLT[l.type] ? l.type : 'stunden', text: l.text || '' }));
   return own.concat(stdDerived().filter(e => (e.t || 0) < STDLOG_START));
 }
 function stdDerived() {
   const ev = [], h = n => nf(n) + ' h', d = x => x ? x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) : '';
   S.stdLog.forEach(e => {
-    if (e.t) ev.push({ t: e.t, uid: e.uid, who: e.name || uname(e.uid), type: 'stunden', text: 'trägt ' + h(e.stunden) + ' ein (' + d(e.datum) + (e.taetigkeit ? ', ' + e.taetigkeit : '') + ')' + (e.status === 'offen' ? ' – wartet auf Genehmigung' : '') });
-    if (e.okAt && e.status && e.status !== 'offen') ev.push({ t: e.okAt, uid: e.okBy, who: e.okByName || uname(e.okBy), type: 'stunden', text: (e.status === 'ok' ? 'genehmigt ' : 'lehnt ab: ') + h(e.stunden) + ' von ' + (e.name || uname(e.uid)) + ' (' + d(e.datum) + ')' + (e.grund ? ' – ' + e.grund : '') });
+    if (e.t) ev.push({ t: e.t, uid: e.uid, who: e.name || uname(e.uid), type: 'stunden', cat: 'stunden', text: 'trägt ' + h(e.stunden) + ' ein (' + d(e.datum) + (e.taetigkeit ? ', ' + e.taetigkeit : '') + ')' + (e.status === 'offen' ? ' – wartet auf Genehmigung' : '') });
+    if (e.okAt && e.status && e.status !== 'offen') ev.push({ t: e.okAt, uid: e.okBy, who: e.okByName || uname(e.okBy), type: 'stunden', cat: 'genehmigung', text: (e.status === 'ok' ? 'genehmigt ' : 'lehnt ab: ') + h(e.stunden) + ' von ' + (e.name || uname(e.uid)) + ' (' + d(e.datum) + ')' + (e.grund ? ' – ' + e.grund : '') });
   });
   const eTitle = id => { const e = S.einsLog.find(x => x.id === id); return e ? '„' + e.title + '“' : 'einen Einsatz'; };
   S.einsLog.forEach(e => {
-    if (e.t) ev.push({ t: e.t, uid: e.by, who: e.byName || uname(e.by), type: 'stunden', text: 'erstellt Einsatz „' + e.title + '“ (' + d(e.date) + (e.place ? ', ' + e.place : '') + ')' });
-    if (e.planPub && e.planAt) ev.push({ t: e.planAt, uid: null, who: e.planBy || '–', type: 'stunden', text: 'veröffentlicht den Plan für „' + e.title + '“ (' + d(e.date) + ')' });
+    if (e.t) ev.push({ t: e.t, uid: e.by, who: e.byName || uname(e.by), type: 'stunden', cat: 'einsatz', text: 'erstellt Einsatz „' + e.title + '“ (' + d(e.date) + (e.place ? ', ' + e.place : '') + ')' });
+    if (e.planPub && e.planAt) ev.push({ t: e.planAt, uid: null, who: e.planBy || '–', type: 'stunden', cat: 'einsatz', text: 'veröffentlicht den Plan für „' + e.title + '“ (' + d(e.date) + ')' });
   });
-  S.meldLog.forEach(m => { if (m.t) ev.push({ t: m.t, uid: m.uid, who: m.name || uname(m.uid), type: 'stunden', text: 'meldet sich für ' + eTitle(m.eid) + ' an' + (m.note ? ' – „' + String(m.note).slice(0, 80) + '“' : '') }); });
-  S.rem.forEach(r => { if (r.t) ev.push({ t: r.t, uid: r.by, who: r.byName || uname(r.by), type: 'stunden', text: 'erinnert ' + (r.name || uname(r.uid)) + ' an die Pflichtstunden ' + (r.year || '') }); });
+  S.meldLog.forEach(m => { if (m.t) ev.push({ t: m.t, uid: m.uid, who: m.name || uname(m.uid), type: 'stunden', cat: 'einsatz', text: 'meldet sich für ' + eTitle(m.eid) + ' an' + (m.note ? ' – „' + String(m.note).slice(0, 80) + '“' : '') }); });
+  S.rem.forEach(r => { if (r.t) ev.push({ t: r.t, uid: r.by, who: r.byName || uname(r.by), type: 'stunden', cat: 'pflicht', text: 'erinnert ' + (r.name || uname(r.uid)) + ' an die Pflichtstunden ' + (r.year || '') }); });
   S.inv.forEach(i => {
-    if (i.t) ev.push({ t: i.t, uid: i.by, who: i.byName || uname(i.by), type: 'stunden', text: 'erstellt Rechnung ' + (i.nr || '') + ' für ' + (i.name || uname(i.uid)) + ' (' + eur(i.betrag) + ', ' + (i.year || '') + ')' });
-    if (i.paid && i.paidAt) ev.push({ t: new Date(i.paidAt + 'T12:00:00').getTime(), uid: null, who: '–', type: 'stunden', text: 'Rechnung ' + (i.nr || '') + ' von ' + (i.name || uname(i.uid)) + ' als bezahlt markiert' });
+    if (i.t) ev.push({ t: i.t, uid: i.by, who: i.byName || uname(i.by), type: 'stunden', cat: 'pflicht', text: 'erstellt Rechnung ' + (i.nr || '') + ' für ' + (i.name || uname(i.uid)) + ' (' + eur(i.betrag) + ', ' + (i.year || '') + ')' });
+    if (i.paid && i.paidAt) ev.push({ t: new Date(i.paidAt + 'T12:00:00').getTime(), uid: null, who: '–', type: 'stunden', cat: 'pflicht', text: 'Rechnung ' + (i.nr || '') + ' von ' + (i.name || uname(i.uid)) + ' als bezahlt markiert' });
   });
   return ev;
 }
+// Protokoll: jede Zeile gehört zu einer App (sl = Strichliste inkl. Verwaltung und Kasse, std = WexStunden) und einem Bereich
+const LOGAPP = { sl: 'Strichliste', std: 'WexStunden' };
+const LOGCAT = {
+  sl: { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', kasse: 'Kasse', push: 'Erinnerungen', backup: 'Backups', system: 'System' },
+  std: { stunden: 'Stunden', genehmigung: 'Genehmigungen', einsatz: 'Einsätze', pflicht: 'Pflichtstunden & Rechnungen', rechte: 'Rechte', nachricht: 'Nachrichten', einstellung: 'Einstellungen', konto: 'Konto', backup: 'Backups' }
+};
+function logAll() {
+  const sl = S.log.map(l => l.type === 'backup' && /WexStunden/.test(l.text || '') ? { ...l, app: 'std', cat: 'backup' } : { ...l, app: 'sl', cat: l.type || 'system' });
+  return sl.concat(stdEvents().map(l => ({ ...l, app: 'std', cat: l.cat || 'stunden' })), kasseEvents().map(l => ({ ...l, app: 'sl', cat: 'kasse' }))).sort((a, b) => (b.t || 0) - (a.t || 0));
+}
 function vLog() {
-  const f = S.logF, q = f.q.trim().toLowerCase();
-  const all = S.log.concat(stdEvents(), kasseEvents()).sort((a, b) => (b.t || 0) - (a.t || 0));
-  const list = all.filter(l => (!f.type || l.type === f.type) && (!q || ((l.who || '') + ' ' + (l.text || '')).toLowerCase().includes(q)));
-  let h = '<h1>Protokoll</h1><p class="sub mut">Änderungen aus Strichliste, Verwaltung, Kasse und Stundentracker. Bei der Kasse erscheinen Zahlungen, Begleichungsanträge und Entscheidungen, Zahlungsaufforderungen (auch wann sie gelesen wurden), Rechnungen und Belege. Beim Stundentracker erscheinen neue Einträge, Genehmigungen, Ablehnungen, erstellte Einsätze, veröffentlichte Pläne, Anmeldungen, Erinnerungen und Rechnungen; gelöschte oder nachträglich geänderte Stundeneinträge tauchen dort nicht auf.</p>';
-  h += '<div class="bar"><input type="search" id="lgQ" placeholder="Suchen" value="' + esc(f.q) + '" /><select id="lgT"><option value="">Alle Bereiche</option>' + Object.entries(LOGT).map(([k, l]) => '<option value="' + k + '"' + (k === f.type ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><span class="mut">' + list.length + ' Einträge</span></div>';
-  if (!list.length) return h + '<div class="card empty">Keine Einträge.</div>';
+  const f = S.logF, q = f.q.trim().toLowerCase(), all = logAll();
+  const inApp = all.filter(l => !f.app || l.app === f.app);
+  const list = inApp.filter(l => (!f.type || l.cat === f.type) && (!q || ((l.who || '') + ' ' + (l.text || '')).toLowerCase().includes(q)));
+  const cnt = (a, c) => all.filter(l => (!a || l.app === a) && (!c || l.cat === c)).length;
+  let h = '<h1>Protokoll</h1><p class="sub mut">Erst die App wählen (Strichliste mit Verwaltung und Kasse, oder WexStunden), dann den Bereich darin. Backups und Erinnerungen schreibt der Server. Vor WexStunden 1.21.0 (10.12.2026) werden Stunden-Ereignisse aus den Daten abgeleitet.</p>';
+  const o = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
+  h += '<div class="bar"><select id="lgA">' + o('', 'Alle Apps (' + nf(all.length) + ')', f.app || '') + Object.entries(LOGAPP).map(([k, l]) => o(k, l + ' (' + nf(cnt(k)) + ')', f.app || '')).join('') + '</select>';
+  if (f.app) h += '<select id="lgT">' + o('', 'Alle Bereiche', f.type || '') + Object.entries(LOGCAT[f.app]).map(([k, l]) => o(k, l + ' (' + nf(cnt(f.app, k)) + ')', f.type || '')).join('') + '</select>';
+  h += '<input type="search" id="lgQ" placeholder="Suchen" value="' + esc(f.q) + '" /><span class="mut">' + nf(list.length) + ' Einträge</span></div>';
+  if (!list.length) return h + '<div class="card empty">Keine Einträge.</div>' + logMoreBar(all);
   return h + '<div class="tw"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Bereich</th><th>Was</th></tr></thead><tbody>' +
-    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.type !== 'push' && l.type !== 'backup' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' || l.type === 'push' ? ' y' : l.type === 'backup' ? ' ok' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>' + logMoreBar(all);
+    list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.cat !== 'push' && l.cat !== 'backup' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) +
+      '</td><td style="white-space:nowrap">' + (f.app ? '' : '<span class="tag' + (l.app === 'std' ? ' b' : ' y') + '">' + (l.app === 'std' ? 'WS' : 'SL') + '</span> ') + '<span class="tag' + (l.cat === 'backup' ? ' ok' : l.cat === 'push' ? ' warn' : '') + '">' + esc((LOGCAT[l.app] || {})[l.cat] || l.cat) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>' + logMoreBar(all);
 }
 
 /* Server-Protokoll (Cloud Logging der Server-Funktionen) – mit derselben Google-Anmeldung wie „Nutzung“ */
@@ -1443,6 +1458,7 @@ document.addEventListener('change', e => {
   if (t.id === 'onF') { S.onF = t.value; return render(); }
   if (t.id === 'iF') { S.inboxF = t.value; return render(); }
   if (t.id === 'lgT') { S.logF.type = t.value; return render(); }
+  if (t.id === 'lgA') { S.logF.app = t.value; S.logF.type = ''; return render(); }
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'mfQ') { S.mf.q = e.target.value; render(); }
