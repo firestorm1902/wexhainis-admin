@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.21.0';
+const APP_VERSION = '1.22.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -415,6 +415,7 @@ function vHome() {
   const missing = stdU.filter(u => istFor(u.id) < sollFor(u.id, y)).length;
   const openInv = S.inv.filter(i => !i.paid && String(i.year) === y);
   let h = '<h1>Übersicht</h1><p class="sub mut">Beide Apps auf einen Blick – Klick auf eine Kachel öffnet den Bereich.</p>';
+  h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making ? 'Sichere …' : '💾 Alles sichern') + '</button><span class="mut">Backup von Strichliste und WexStunden auf dem Server</span></div>';
   h += '<h3>Konten</h3><div class="grid">' + kpi(c('aktiv'), 'aktive Mitglieder', 'members:aktiv', 'ok') + kpi(c('wartend'), 'warten auf Freischaltung', 'members:wartend', c('wartend') ? 'warn' : '') +
     kpi(c('gesperrt'), 'gesperrt', 'members:gesperrt') + kpi(c('entfernt'), 'entfernt', 'members:entfernt') +
     kpi(users.filter(u => u.delreq && !u.deleted).length, 'Löschanträge', 'members:delreq', users.some(u => u.delreq && !u.deleted) ? 'warn' : '') + '</div>';
@@ -928,23 +929,33 @@ function bkKind(n) {
 }
 const bkView = () => (BK.items || []).filter(x => (!BK.app || bkApp(x.name) === BK.app) && (!BK.kind || bkKind(x.name)[0] === BK.kind));
 // Backup sofort auf dem Server anlegen (Funktion serverBackup der Strichliste, prüft das Anmelde-Token auf Super-Admin)
+// Ein Backup auf dem Server anlegen (Protokolleintrag und Push schreibt der Server selbst)
+async function serverBackupCall(app) {
+  const tok = await auth.currentUser.getIdToken(), fn = app === 'std' ? 'stdServerBackup' : 'serverBackup';
+  const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/' + fn, { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
+  return j.file;
+}
 async function backupNow(app) {
   if (BK.making) return; BK.making = app || 'sl'; render();
-  try {
-    const tok = await auth.currentUser.getIdToken(), fn = app === 'std' ? 'stdServerBackup' : 'serverBackup';
-    const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/' + fn, { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
-    /* Protokolleintrag schreibt der Server selbst (log, Typ backup) */ toast('Backup erstellt: ' + j.file);
-    BK.items = null; BK.making = false; return backupList();
-  } catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
+  try { const f = await serverBackupCall(app); toast('Backup erstellt: ' + f); BK.items = null; BK.making = false; return backupList(); }
+  catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
   BK.making = false; render();
+}
+// Alle Apps auf einmal sichern (nacheinander, damit sich die Server-Funktionen nicht in die Quere kommen)
+async function backupAll() {
+  if (BK.making) return; BK.making = 'all'; render();
+  const ok = [], bad = [];
+  for (const a of ['sl', 'std']) { try { await serverBackupCall(a); ok.push(BKAPP[a]); } catch (e) { console.warn('backupAll', a, e); bad.push(BKAPP[a] + ' (' + e.message + ')'); } }
+  toast((ok.length ? '✅ Gesichert: ' + ok.join(', ') : '') + (bad.length ? (ok.length ? ' · ' : '') + '⚠️ Fehlgeschlagen: ' + bad.join(', ') : ''));
+  BK.making = false; BK.items = null; return backupList();
 }
 function vBackups() {
   if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
   const last = (c, unit) => c && c.t ? '<b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' ' + unit : '') : 'noch keins';
   let h = '<h1>Backups</h1><p class="sub mut">Backups von Strichliste und WexStunden im Firebase Storage. Der Server legt sie automatisch an – Strichliste jede Nacht um 3 Uhr und bei Tagesende, WexStunden um 3:30 Uhr und nach jeder Einsatz-Abrechnung – und auf Knopfdruck (hier oder in der App); je Art bleiben die letzten 30. Wiederherstellen: Datei herunterladen und in der jeweiligen App unter „Backup einspielen“ auswählen.</p>';
-  h += '<div class="bar"><button class="btn pri" data-a="bkNow" data-app="sl"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'sl' ? 'Sichere …' : '💾 Strichliste sichern') + '</button><button class="btn pri" data-a="bkNow" data-app="std"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'std' ? 'Sichere …' : '💾 WexStunden sichern') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button></div>';
+  h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'all' ? 'Sichere alles …' : '💾 Alles sichern') + '</button><button class="btn" data-a="bkNow" data-app="sl"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'sl' ? 'Sichere …' : 'Nur Strichliste') + '</button><button class="btn" data-a="bkNow" data-app="std"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'std' ? 'Sichere …' : 'Nur WexStunden') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button></div>';
   h += '<p class="mut" style="margin:-4px 0 10px">Letztes Backup Strichliste: ' + last(BK.cfg, 'Buchungen') + '<br>Letztes Backup WexStunden: ' + last(BK.stdCfg, 'Stunden-Einträge') + '</p>';
   if (BK.err) h += '<div class="err">' + esc(BK.err) + '</div>';
   if (!BK.items) return h + (BK.err ? '' : '<div class="card empty">Backups werden geladen …</div>');
@@ -1354,6 +1365,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
   if (a === 'bkDel') return backupDelete([b.dataset.p]);
   if (a === 'bkNow') return backupNow(b.dataset.app);
+  if (a === 'bkAll') return backupAll();
   if (a === 'bkDelSel') return backupDelete([...BK.sel]);
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
