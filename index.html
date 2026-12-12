@@ -137,6 +137,7 @@ td select{padding:4px 6px;font-size:.85rem}
       <button data-v="backups">Backups</button>
       <button data-v="usage">Nutzung <span class="badge" id="nbUsage" hidden></span></button>
       <button data-v="log">Protokoll</button>
+      <button data-v="slog">Server-Protokoll</button>
       <button data-v="links">Links &amp; Hilfe</button>
     </aside>
     <main id="main"></main>
@@ -165,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.21.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -389,7 +390,7 @@ function renderNow() {
   setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, usage: vUsage, backups: vBackups, log: vLog, links: vLinks }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
@@ -723,7 +724,10 @@ const usd = n => '$' + (+n || 0).toLocaleString('de-DE', { minimumFractionDigits
 const costOf = x => { const o = {}; let sum = 0, gross = 0; ['r', 'w', 'd'].forEach(k => { const over = Math.max(0, x[k] - QUOTA[k]); o[k] = over * PRICE[k] / 1e5; sum += o[k]; gross += x[k] * PRICE[k] / 1e5; }); o.sum = sum; o.gross = gross; return o; };
 const METRICS = { r: ['document/read_ops_count', 'document/read_count'], w: ['document/write_ops_count', 'document/write_count'], d: ['document/delete_ops_count', 'document/delete_count'] };
 const U = { clientId: '', token: null, exp: 0, tc: null, busy: false, data: null, err: null, t: 0, metric: {} };
-try { const x = JSON.parse(sessionStorage.getItem('wsa_mon') || 'null'); if (x && x.exp > Date.now()) { U.token = x.token; U.exp = x.exp; } } catch (e) { }
+try { const x = JSON.parse(sessionStorage.getItem('wsa_mon') || 'null'); if (x && x.exp > Date.now()) { U.token = x.token; U.exp = x.exp; U.scope = x.scope || ''; } } catch (e) { }
+// Eine Google-Anmeldung für Nutzung (Cloud Monitoring) und Server-Protokoll (Cloud Logging), beides nur lesend
+const OAUTH_SCOPES = 'https://www.googleapis.com/auth/monitoring.read https://www.googleapis.com/auth/logging.read';
+const hasLogScope = () => !!U.token && U.exp > Date.now() && /logging\.read/.test(U.scope || '');
 // Beginn des Kontingent-Tages: 0 Uhr in Los Angeles (berücksichtigt Sommerzeit)
 function laOffsetMin(d) { const t = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'shortOffset' }).formatToParts(d).find(x => x.type === 'timeZoneName').value; const m = /GMT([+-]\d+)(?::(\d+))?/.exec(t); return m ? (+m[1]) * 60 + (m[1].startsWith('-') ? -1 : 1) * (+m[2] || 0) : -480; }
 function quotaDayStart(ts) {
@@ -732,19 +736,20 @@ function quotaDayStart(ts) {
   const start = Date.UTC(la.getUTCFullYear(), la.getUTCMonth(), la.getUTCDate()) - off * 60000;
   return start;
 }
-function usageConnect() {
+function usageConnect(after) {
+  U.after = after || 'usage';
   if (!U.clientId) return toast('Zuerst die OAuth-Client-ID eintragen.');
   if (!window.google || !google.accounts || !google.accounts.oauth2) return toast('Google-Anmeldung wird noch geladen – gleich nochmal versuchen.');
   if (!U.tc || U.tcId !== U.clientId) {
     U.tcId = U.clientId;
-    U.tc = google.accounts.oauth2.initTokenClient({ client_id: U.clientId, scope: 'https://www.googleapis.com/auth/monitoring.read', callback: r => {
-      if (r.error) { U.err = 'Google-Anmeldung: ' + r.error; return render(); }
-      U.token = r.access_token; U.exp = Date.now() + ((+r.expires_in || 3600) - 60) * 1000; U.err = null;
-      try { sessionStorage.setItem('wsa_mon', JSON.stringify({ token: U.token, exp: U.exp })); } catch (e) { }
-      usageLoad();
-    }, error_callback: e => { U.err = 'Google-Anmeldung abgebrochen (' + (e && e.type || 'Fehler') + ')'; render(); } });
+    U.tc = google.accounts.oauth2.initTokenClient({ client_id: U.clientId, scope: OAUTH_SCOPES, callback: r => {
+      if (r.error) { U.err = SL.err = 'Google-Anmeldung: ' + r.error; return render(); }
+      U.token = r.access_token; U.exp = Date.now() + ((+r.expires_in || 3600) - 60) * 1000; U.scope = r.scope || OAUTH_SCOPES; U.err = SL.err = null;
+      try { sessionStorage.setItem('wsa_mon', JSON.stringify({ token: U.token, exp: U.exp, scope: U.scope })); } catch (e) { }
+      if (U.after === 'slog') slogLoad(); else usageLoad();
+    }, error_callback: e => { U.err = SL.err = 'Google-Anmeldung abgebrochen (' + (e && e.type || 'Fehler') + ')'; render(); } });
   }
-  U.tc.requestAccessToken({ prompt: U.token ? '' : 'consent' });
+  U.tc.requestAccessToken({ prompt: U.token && hasLogScope() ? '' : 'consent' });
 }
 async function monSeries(type, start, end) {
   const q = new URLSearchParams({ filter: 'metric.type="firestore.googleapis.com/' + type + '"', 'interval.startTime': new Date(start).toISOString(), 'interval.endTime': new Date(end).toISOString(),
@@ -1159,6 +1164,50 @@ function vLog() {
     list.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td>' + (S.users[l.uid] && l.type !== 'push' && l.type !== 'backup' ? '<button class="nm" data-open="' + l.uid + '">' + esc(l.who) + '</button>' : esc(l.who)) + '</td><td><span class="tag' + (l.type === 'stunden' ? ' b' : l.type === 'kasse' || l.type === 'push' ? ' y' : l.type === 'backup' ? ' ok' : '') + '">' + esc(LOGT[l.type] || l.type) + '</span></td><td>' + esc(l.text) + '</td></tr>').join('') + '</tbody></table></div>' + logMoreBar(all);
 }
 
+/* Server-Protokoll (Cloud Logging der Server-Funktionen) – mit derselben Google-Anmeldung wie „Nutzung“ */
+const SL = { preset: 'wichtig', days: 1, q: '', items: null, next: null, busy: false, err: null, t: 0 };
+const SLP = {
+  wichtig: ['Backups, Push, Erinnerungen', 'textPayload:("Backup ok" OR "Backup fehlgeschlagen" OR "backup push" OR "WexStunden-Backup" OR "Erinnerungen" OR "dnd-end" OR "Download-Token")'],
+  fehler: ['Fehler & Warnungen', 'severity>=WARNING'],
+  alle: ['Alle Meldungen der Funktionen', '(textPayload:* OR jsonPayload.message:*)'],
+  start: ['Starts & Deploys', '(textPayload:"Starting new instance" OR protoPayload.methodName:("UpdateFunction" OR "CreateFunction" OR "ReplaceInternal"))']
+};
+function slogFilter() {
+  const since = new Date(Date.now() - SL.days * 864e5).toISOString(), q = SL.q.trim().replace(/["\\]/g, '');
+  return 'timestamp>="' + since + '" AND (resource.type="cloud_run_revision" OR resource.type="cloud_function" OR resource.type="audited_resource") AND ' + SLP[SL.preset][1] + (q ? ' AND "' + q + '"' : '');
+}
+async function slogLoad(more) {
+  if (!hasLogScope()) return usageConnect('slog');
+  SL.busy = true; SL.err = null; render();
+  try {
+    const body = { resourceNames: ['projects/' + PROJECT_ID], filter: slogFilter(), orderBy: 'timestamp desc', pageSize: 150 };
+    if (more && SL.next) body.pageToken = SL.next;
+    const r = await fetch('https://logging.googleapis.com/v2/entries:list', { method: 'POST', headers: { Authorization: 'Bearer ' + U.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 || r.status === 403) { U.token = null; U.scope = ''; SL.busy = false; SL.err = 'Google-Anmeldung abgelaufen oder ohne Protokoll-Recht – bitte neu verbinden.'; return render(); }
+    if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+    const rows = (j.entries || []).map(e => ({ t: Date.parse(e.timestamp), sev: e.severity || 'DEFAULT', fn: (e.resource && e.resource.labels && (e.resource.labels.service_name || e.resource.labels.function_name)) || (e.protoPayload && e.protoPayload.resourceName || '').split('/').pop() || '',
+      text: e.textPayload || (e.jsonPayload && (e.jsonPayload.message || JSON.stringify(e.jsonPayload))) || (e.protoPayload && ((e.protoPayload.methodName || '').split('.').pop() + (e.protoPayload.status && e.protoPayload.status.message ? ' – ' + e.protoPayload.status.message : ''))) || (e.httpRequest ? e.httpRequest.requestMethod + ' ' + e.httpRequest.status : '') }));
+    SL.items = more ? (SL.items || []).concat(rows) : rows; SL.next = j.nextPageToken || null; SL.t = Date.now();
+  } catch (e) { SL.err = 'Protokoll konnte nicht geladen werden: ' + (e.message || e); }
+  SL.busy = false; render();
+}
+function vSlog() {
+  let h = '<h1>Server-Protokoll</h1><p class="sub mut">Meldungen der Server-Funktionen (Cloud Functions: Backups, Push, Erinnerungen …) direkt aus Google Cloud Logging – nur lesend, mit derselben Google-Anmeldung wie unter „Nutzung“. Daten bleiben bei Google; nichts wird gespeichert.</p>';
+  if (!U.clientId) return h + '<div class="card empty">Zuerst unter <b>Nutzung</b> die OAuth-Client-ID eintragen.</div>';
+  const o = (cur, v, l) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + l + '</option>';
+  h += '<div class="bar"><select id="slP">' + Object.entries(SLP).map(([k, v]) => o(SL.preset, k, v[0])).join('') + '</select><select id="slD">' + [[1, 'letzte 24 Stunden'], [3, 'letzte 3 Tage'], [7, 'letzte 7 Tage'], [30, 'letzte 30 Tage']].map(x => o(SL.days, x[0], x[1])).join('') + '</select>' +
+    '<input type="search" id="slQ" placeholder="Suchen (z. B. backup push)" value="' + esc(SL.q) + '" /><button class="btn pri" data-a="slLoad"' + (SL.busy ? ' disabled' : '') + '>' + (SL.busy ? 'Lädt …' : hasLogScope() ? 'Laden' : 'Mit Google verbinden') + '</button></div>';
+  if (SL.err) h += '<div class="err">' + esc(SL.err) + '</div>';
+  if (!SL.items) return h + (SL.busy ? '' : '<div class="card empty">' + (hasLogScope() ? 'Auf „Laden“ tippen.' : 'Einmal mit Google verbinden (Recht „Protokolle lesen“ wird zusätzlich abgefragt).') + '</div>');
+  if (!SL.items.length) return h + '<div class="card empty">Keine Einträge für diesen Filter.</div>';
+  const sev = v => v === 'ERROR' || v === 'CRITICAL' || v === 'ALERT' || v === 'EMERGENCY' ? ' warn' : v === 'WARNING' ? ' y' : v === 'NOTICE' || v === 'INFO' ? ' b' : '';
+  h += '<div class="tw"><table><thead><tr><th>Zeit</th><th>Funktion</th><th>Stufe</th><th>Meldung</th></tr></thead><tbody>' + SL.items.map(l => '<tr><td style="white-space:nowrap"><small>' + dtt(l.t) + '</small></td><td><small>' + esc(l.fn) + '</small></td><td><span class="tag' + sev(l.sev) + '">' + esc(l.sev === 'DEFAULT' ? '–' : l.sev) + '</span></td><td style="word-break:break-word"><small>' + esc(String(l.text).slice(0, 1500)) + '</small></td></tr>').join('') + '</tbody></table></div>';
+  h += '<div class="bar" style="justify-content:center;margin-top:10px"><span class="mut">' + nf(SL.items.length) + ' Einträge · Stand ' + dtt(SL.t) + '</span>' + (SL.next ? '<button class="btn" data-a="slMore"' + (SL.busy ? ' disabled' : '') + '>⬇ Ältere laden</button>' : '<span class="mut">· alles im Zeitraum geladen</span>') + '</div>';
+  h += '<p class="mut" style="font-size:.85rem">„backup push“ zeigt je Backup: <b>an</b> Empfänger, <b>gesendet</b> an Geräte, <b>zurueck</b> (Nicht stören), <b>ok</b> zugestellt an Google, <b>fehler</b> (z. B. registration-token-not-registered = veraltete Push-Kennung, wird automatisch entfernt).</p>';
+  return h;
+}
+
 function logMoreBar(all) {
   const more = S.log.length >= S.logLim || (S.stdlogs || []).length >= S.logLim, oldest = all.length ? all[all.length - 1].t : 0;
   return '<div class="bar" style="justify-content:center;margin-top:10px"><span class="mut">' + nf(all.length) + ' Einträge geladen' + (oldest ? ', ältester vom ' + dt(oldest) : '') + '</span>' +
@@ -1309,6 +1358,8 @@ document.addEventListener('click', async e => {
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'usConnect') return usageConnect();
+  if (a === 'slLoad') return slogLoad();
+  if (a === 'slMore') return slogLoad(true);
   if (a === 'usLoad') return usageLoad();
   if (a === 'usSave') { const v = ($('usCid') || {}).value || ''; if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v.trim())) return toast('Das sieht nicht wie eine OAuth-Client-ID aus (…apps.googleusercontent.com).'); F.setDoc(F.doc(db, 'config', 'usage'), { clientId: v.trim(), t: Date.now(), by: S.me || '' }).then(() => { U.tc = null; toast('Client-ID gespeichert'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); return; }
   if (a === 'usForget') { U.token = null; U.exp = 0; U.data = null; try { sessionStorage.removeItem('wsa_mon'); } catch (e) { } return render(); }
@@ -1373,6 +1424,9 @@ document.addEventListener('change', e => {
   if (t.dataset.bksel) { t.checked ? BK.sel.add(t.dataset.bksel) : BK.sel.delete(t.dataset.bksel); return render(); }
   if (t.id === 'bkAll') { bkView().forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
   if (t.id === 'bkApp') { BK.app = t.value; return render(); }
+  if (t.id === 'slP') { SL.preset = t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
+  if (t.id === 'slD') { SL.days = +t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
+  if (t.id === 'slQ') { SL.q = t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
   if (t.id === 'bkKindF') { BK.kind = t.value; return render(); }
   if (t.id === 'onF') { S.onF = t.value; return render(); }
   if (t.id === 'iF') { S.inboxF = t.value; return render(); }
