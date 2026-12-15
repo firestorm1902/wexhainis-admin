@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.26.7';
+const APP_VERSION = '1.26.8';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -360,11 +360,17 @@ async function pushTestRun(uid, btn) {
 }
 const pushDevKey = tok => String(tok).slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
 // Geräteliste einer Person: je App die gespeicherten Push-Geräte mit Bezeichnung und Anmeldezeit (ältere Einträge ohne Angaben)
+// Push-Fehlersuche: Abo-Fingerabdruck und Vergleich beim Öffnen der App
+function pushEvTxt(d) {
+  if (!d.e && !(d.ev && d.ev.length)) return '';
+  const nm = v => v === '-' ? 'kein Abo' : v === '?' ? 'unbekannt' : esc(v);
+  return '<div class="mut" style="font-size:12px">Abo ' + nm(d.e || '?') + (d.ev || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + (v.s ? 'Kennung vom Server verworfen, ' : '') + (!v.a ? 'kein früherer Abo-Wert zum Vergleich' : v.a === v.b ? 'Abo-Adresse beim Öffnen unverändert (' + nm(v.b) + ')' : 'Abo-Adresse beim Öffnen neu (' + nm(v.a) + ' → ' + nm(v.b) + ')')).join('') + '</div>';
+}
 function pushDevList(id) {
   const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]]];
   return apps.map(([k, name, x]) => {
     const keys = x && x.keys ? x.keys : [];
-    let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) + (d.sc && d.sc.length ? ' · System hat das Push-Abo gewechselt: ' + d.sc.map(x => esc(dtt(x))).join(', ') : '') : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
+    let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) + (d.sc && d.sc.length ? ' · System hat das Push-Abo gewechselt: ' + d.sc.map(x => esc(dtt(x))).join(', ') : '') + pushEvTxt(d) : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
     return h;
   }).join('');
 }
