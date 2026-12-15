@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.28.1';
+const APP_VERSION = '1.28.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -409,6 +409,18 @@ async function upd(id, data, what, logText) {
   try { await F.updateDoc(F.doc(db, 'users', id), data); if (logText) logEv(logText); return true; }
   catch (e) { console.error(what, e); toast('Fehler bei „' + what + '“: ' + (e.code || e.message)); return false; }
 }
+// Push-Einträge (Mein Konto, Push-Gesundheit) direkt vom Server neu laden, falls die Live-Anzeige hängt
+async function pushRefresh(id) {
+  try {
+    const shape = x => ({ n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} });
+    const [a, b, c] = await Promise.all([F.getDocFromServer(F.doc(db, 'pushTokens', id)), F.getDocFromServer(F.doc(db, 'stdPushTokens', id)), F.getDocFromServer(F.doc(db, 'config', 'pushstats')).catch(() => null)]);
+    S.push = Object.assign({}, S.push); S.stdPush = Object.assign({}, S.stdPush);
+    if (a.exists()) S.push[id] = shape(a.data()); else delete S.push[id];
+    if (b.exists()) S.stdPush[id] = shape(b.data()); else delete S.stdPush[id];
+    if (c && c.exists()) S.pushStats = c.data();
+    render(); toast('Aktualisiert · ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  } catch (e) { console.warn('pushRefresh', e); toast('Aktualisieren nicht möglich: ' + (e.code || e.message)); }
+}
 const A = {
   approve: (id, std) => upd(id, std ? { pending: false, std: true } : { pending: false }, 'Freischalten', 'schaltet ' + uname(id) + ' frei' + (std ? ' (inkl. Stundentracker)' : '')).then(ok => ok && toast(uname(id) + ' freigeschaltet')),
   reject: async id => { if (await ask('Anmeldung von „' + uname(id) + '“ ablehnen?', 'Ablehnen', true)) upd(id, { pending: false, deleted: true, blocked: true }, 'Ablehnen', 'lehnt die Anmeldung von ' + uname(id) + ' ab'); },
@@ -507,7 +519,7 @@ function vHome() {
   { const me = S.user ? S.user.uid : '', mu = (S.users || {})[me] || {};
     const noDev = ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
     h += '<h3>Mein Konto</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.</div></div>' : '') + '<dl class="dl"><dt>Name</dt><dd>' + esc(mu.name || S.me || '–') + '</dd><dt>E-Mail</dt><dd>' + esc((S.user && S.user.email) || mu.email || '–') + '</dd><dt>Rolle</dt><dd>technischer Admin (Super-Admin)</dd><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
-      '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn dng" data-a="out">Abmelden</button></div></div>'; }
+      '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button><button class="btn dng" data-a="out">Abmelden</button></div></div>'; }
 
   // Push-Gesundheit: Wie viele Pushes kamen an, wie viele Kennungen waren ungültig (je App und Gerätetyp, letzte 7 Tage)
   { const days = (S.pushStats && S.pushStats.days) || {}, ks = Object.keys(days).sort().slice(-7), ag = {};
@@ -1549,6 +1561,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
   if (a === 'out') return F.signOut(auth);
+  if (a === 'pushRefresh') return pushRefresh(id);
   if (a === 'pushDevDel') return pushDevRemove(b.dataset.id, b.dataset.app, b.dataset.k);
   if (a === 'pushDevAll') return pushDevRemove(b.dataset.id, b.dataset.app, '');
   if (a === 'usConnect') return usageConnect();
