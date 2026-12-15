@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.26.0';
+const APP_VERSION = '1.26.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1145,10 +1145,10 @@ function pushTestCard() {
   h += '<p class="mut" style="font-size:.85rem">Der Server schickt dir zu diesen Zeiten eine Test-Benachrichtigung – so siehst du, ob Push auf deinem Handy ankommt. „Nicht stören“ gilt dafür nicht. Ergebnis im Protokoll (System) und im Server-Protokoll („test push“).</p>';
   h += '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" id="ptOn"' + (d.on ? ' checked' : '') + ' /> Geplante Test-Push aktiv</label>';
   h += '<div style="margin:8px 0"><b>Uhrzeiten</b><div class="bar" style="margin-top:4px">' + d.times.map((t, i) => '<span class="tag">' + esc(t) + ' <button class="nm" data-a="ptDel" data-i="' + i + '" title="Entfernen">✕</button></span>').join('') +
-    '<input type="time" id="ptT" step="300" style="width:auto" /><button class="btn" data-a="ptAdd">+ Uhrzeit</button></div></div>';
+    '<select id="ptH" style="width:auto" aria-label="Stunde">' + Array.from({ length: 24 }, (_, i) => { const v = String(i).padStart(2, '0'); return '<option' + (v === (S.ptSel || {}).h ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select> : <select id="ptM" style="width:auto" aria-label="Minute">' + Array.from({ length: 12 }, (_, i) => { const v = String(i * 5).padStart(2, '0'); return '<option' + (v === (S.ptSel || {}).m ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select> Uhr <button class="btn" data-a="ptAdd">+ Uhrzeit</button></div>' + (d.times.length ? '' : '<div class="mut" style="font-size:.85rem;margin-top:4px">Noch keine Uhrzeit – Stunde und Minute wählen und „+ Uhrzeit“ tippen. Es können mehrere eingetragen werden.</div>') + '</div>';
   h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
   h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> WexGetränke (Strichliste)</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label></div></div>';
-  h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr' : 'keine geplante Test-Push') + '</span>') + '</div>';
+  h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'std' ? 'WexStunden' : 'WexGetränke')).join(' + ')) : 'keine geplante Test-Push') + '</span>') + '</div>';
   if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(l.text.replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '</p>';
   return h + '</div>';
 }
@@ -1475,7 +1475,7 @@ document.addEventListener('click', async e => {
   if (a === 'ptSave') return ptSave();
   if (a === 'ptReset') { S.ptEdit = null; return render(); }
   if (a === 'ptDel') { const d = ptDraft(); d.times.splice(+b.dataset.i, 1); d.dirty = true; return render(); }
-  if (a === 'ptAdd') { const v = (document.getElementById('ptT') || {}).value || '', d = ptDraft(); if (!/^\d{2}:\d{2}$/.test(v)) return toast('Bitte eine Uhrzeit wählen'); if (!d.times.includes(v)) d.times.push(v); d.times.sort(); d.dirty = true; return render(); }
+  if (a === 'ptAdd') { const hh = (document.getElementById('ptH') || {}).value, mm = (document.getElementById('ptM') || {}).value, v = hh && mm ? hh + ':' + mm : '', d = ptDraft(); S.ptSel = { h: hh, m: mm }; if (!/^\d{2}:\d{2}$/.test(v)) return toast('Bitte eine Uhrzeit wählen'); if (!d.times.includes(v)) d.times.push(v); d.times.sort(); d.dirty = true; return render(); }
   if (a === 'bkDelSel') return backupDelete([...BK.sel]);
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
