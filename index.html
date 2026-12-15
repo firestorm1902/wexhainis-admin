@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.26.9';
+const APP_VERSION = '1.27.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -447,6 +447,7 @@ function renderNow() {
   setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
+  const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
@@ -1462,6 +1463,24 @@ $('bOut').onclick = $('bDeniedOut').onclick = () => F.signOut(auth);
 $('shade').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
 $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
+// Wischen auf dem Handy: nach links = nächster Menüpunkt, nach rechts = vorheriger (nicht in Tabellen, Eingaben oder der Menüleiste selbst)
+(function () {
+  let x0 = 0, y0 = 0, t0 = 0, ok = false;
+  const scrollsX = el => { for (; el && el !== document.body; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return true; } return false; };
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0], el = e.target;
+    ok = e.touches.length === 1 && !!S.user && !el.closest('#nav, #drawer, #modal, input, textarea, select, [contenteditable]') && !scrollsX(el);
+    x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    const views = [...document.querySelectorAll('#nav button[data-v]')].filter(b => b.offsetParent !== null).map(b => b.dataset.v.split(':')[0]);
+    const i = views.indexOf(S.view); if (i < 0) return;
+    const n = views[i + (dx < 0 ? 1 : -1)]; if (n) go(n);
+  }, { passive: true });
+})();
 function go(v) {
   const [view, arg] = v.split(':');
   if (view === 'members') { S.mf = { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }; if (arg === 'std') S.mf.std = 'yes'; else if (arg) S.mf.status = arg; if (arg === 'aktiv') S.mf.status = 'aktiv'; }
