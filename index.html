@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.26.6';
+const APP_VERSION = '1.26.7';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -288,6 +288,7 @@ function start() {
   unsub.cfgUsage = F.onSnapshot(F.doc(db, 'config', 'usage'), s => { U.clientId = s.exists() ? (s.data().clientId || '') : ''; render(); }, e => console.warn('config/usage', e));
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
+  unsub.cfgPushStats = F.onSnapshot(F.doc(db, 'config', 'pushstats'), s => { S.pushStats = s.exists() ? s.data() : {}; render(); }, e => console.warn('config/pushstats', e));
   unsub.cfgPushTest = F.onSnapshot(F.doc(db, 'config', 'pushtest'), s => { S.pushTest = s.exists() ? s.data() : {}; if (!(S.ptEdit && S.ptEdit.dirty)) { S.ptEdit = null; render(); } }, e => console.warn('config/pushtest', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
   unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
@@ -484,6 +485,18 @@ function vHome() {
     const noDev = ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
     h += '<h3>Mein Konto</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.</div></div>' : '') + '<dl class="dl"><dt>Name</dt><dd>' + esc(mu.name || S.me || '–') + '</dd><dt>E-Mail</dt><dd>' + esc((S.user && S.user.email) || mu.email || '–') + '</dd><dt>Rolle</dt><dd>technischer Admin (Super-Admin)</dd><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
       '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn dng" data-a="out">Abmelden</button></div></div>'; }
+
+  // Push-Gesundheit: Wie viele Pushes kamen an, wie viele Kennungen waren ungültig (je App und Gerätetyp, letzte 7 Tage)
+  { const days = (S.pushStats && S.pushStats.days) || {}, ks = Object.keys(days).sort().slice(-7), ag = {};
+    ks.forEach(d => ['sl', 'std'].forEach(a => Object.entries((days[d] || {})[a] || {}).forEach(([lab, c]) => { const k = (a === 'std' ? 'WexStunden' : 'Strichliste') + ' · ' + lab, x = ag[k] = ag[k] || { ok: 0, st: 0 }; x.ok += +(c && c.ok) || 0; x.st += +(c && c.stale) || 0; })));
+    const rows = Object.entries(ag).sort((a, b) => (b[1].ok + b[1].st) - (a[1].ok + a[1].st));
+    const tot = rows.reduce((t, r) => ({ ok: t.ok + r[1].ok, st: t.st + r[1].st }), { ok: 0, st: 0 });
+    const nodev = (store, f) => { const L = users.filter(f); return L.filter(u => !(((store || {})[u.id] || { keys: [] }).keys || []).length).length + ' von ' + L.length; };
+    h += '<h3>Push-Gesundheit <span class="mut" style="font-weight:400;font-size:.8em">letzte ' + (ks.length || 0) + ' Tage</span></h3><div class="card">' +
+      '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Strichliste: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · WexStunden: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
+      '<dt>Pushes gesamt</dt><dd>' + nf(tot.ok) + ' zugestellt · ' + nf(tot.st) + ' ungültig' + (tot.ok + tot.st ? ' (' + Math.round(100 * tot.st / (tot.ok + tot.st)) + ' %)' : '') + '</dd></dl>' +
+      (rows.length ? rows.map(([k, c]) => '<div class="todo"><div class="t">' + esc(k) + ': <b>' + nf(c.ok) + '</b> zugestellt, <b>' + nf(c.st) + '</b> ungültig' + (c.ok + c.st ? ' (' + Math.round(100 * c.st / (c.ok + c.st)) + ' %)' : '') + '</div></div>').join('') : '<div class="empty">Noch keine Messwerte – sie füllen sich mit jedem gesendeten Push.</div>') +
+      '<small class="mut">„Ungültig“ heißt: Google kennt die Kennung nicht mehr (z. B. nach einem Neustart); sie wird entfernt, bis die App wieder geöffnet wird. Gezählt wird ab jetzt.</small></div>'; }
 
   // Aufgaben
   const todos = [];
