@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.25.1';
+const APP_VERSION = '1.26.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -288,6 +288,7 @@ function start() {
   unsub.cfgUsage = F.onSnapshot(F.doc(db, 'config', 'usage'), s => { U.clientId = s.exists() ? (s.data().clientId || '') : ''; render(); }, e => console.warn('config/usage', e));
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
+  unsub.cfgPushTest = F.onSnapshot(F.doc(db, 'config', 'pushtest'), s => { S.pushTest = s.exists() ? s.data() : {}; if (!(S.ptEdit && S.ptEdit.dirty)) { S.ptEdit = null; render(); } }, e => console.warn('config/pushtest', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
   unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
@@ -1131,6 +1132,44 @@ async function forceApp(a) {
     catch (e) { toast('Fehler: ' + (e.code || e.message)); }
   }
 }
+/* ---------- Test-Push (Server schickt zu festen Zeiten eine Test-Benachrichtigung an den Super-Admin) ---------- */
+const PT_DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+function ptDraft() {
+  if (!S.ptEdit) { const c = S.pushTest || {}; S.ptEdit = { on: !!c.on, times: (c.times || []).slice(), days: (c.days && c.days.length ? c.days : [1, 2, 3, 4, 5, 6, 7]).map(Number), apps: (c.apps && c.apps.length ? c.apps : ['sl', 'std']).slice(), dirty: false }; }
+  return S.ptEdit;
+}
+function pushTestCard() {
+  const c = S.pushTest || {}, d = ptDraft();
+  const last = S.log.filter(l => l.type === 'system' && /^🔔 Test-Push/.test(l.text || '')).slice(0, 5);
+  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">🔔 Test-Push</h2><button class="btn" data-a="ptNow"' + (S.ptBusy ? ' disabled' : '') + '>' + (S.ptBusy ? 'Wird gesendet …' : 'Jetzt senden') + '</button></div>';
+  h += '<p class="mut" style="font-size:.85rem">Der Server schickt dir zu diesen Zeiten eine Test-Benachrichtigung – so siehst du, ob Push auf deinem Handy ankommt. „Nicht stören“ gilt dafür nicht. Ergebnis im Protokoll (System) und im Server-Protokoll („test push“).</p>';
+  h += '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" id="ptOn"' + (d.on ? ' checked' : '') + ' /> Geplante Test-Push aktiv</label>';
+  h += '<div style="margin:8px 0"><b>Uhrzeiten</b><div class="bar" style="margin-top:4px">' + d.times.map((t, i) => '<span class="tag">' + esc(t) + ' <button class="nm" data-a="ptDel" data-i="' + i + '" title="Entfernen">✕</button></span>').join('') +
+    '<input type="time" id="ptT" step="300" style="width:auto" /><button class="btn" data-a="ptAdd">+ Uhrzeit</button></div></div>';
+  h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
+  h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> WexGetränke (Strichliste)</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label></div></div>';
+  h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr' : 'keine geplante Test-Push') + '</span>') + '</div>';
+  if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(l.text.replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '</p>';
+  return h + '</div>';
+}
+async function ptSave() {
+  const d = ptDraft();
+  if (!d.apps.length) return toast('Mindestens eine App wählen');
+  if (!d.days.length) return toast('Mindestens einen Wochentag wählen');
+  try {
+    await F.setDoc(F.doc(db, 'config', 'pushtest'), { on: d.on, times: d.times.slice().sort(), days: d.days.slice().sort(), apps: d.apps, by: (S.me || '').slice(0, 40), t: Date.now() }, { merge: true });
+    logEv('stellt den Test-Push ein: ' + (d.on && d.times.length ? d.times.slice().sort().join(', ') + ' Uhr, ' + d.days.slice().sort().map(n => PT_DAYS[n - 1]).join('/') : 'aus'));
+    S.ptEdit = null; toast('Test-Push gespeichert');
+  } catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+  render();
+}
+async function ptNow() {
+  const d = ptDraft(); S.ptBusy = true; render();
+  try { await F.setDoc(F.doc(db, 'config', 'pushtest'), { apps: d.apps.length ? d.apps : ['sl', 'std'], now: Date.now() }, { merge: true }); toast('Test-Push angefordert – kommt in wenigen Sekunden'); }
+  catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+  setTimeout(() => { S.ptBusy = false; render(); }, 8000);
+}
+
 function versionsCard() {
   const users = userList().filter(u => !u.deleted), wk = Date.now() - 7 * 864e5;
   let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Versionen &amp; Update erzwingen</h2><button class="btn" data-a="verReload">Neu prüfen</button></div>';
@@ -1158,6 +1197,7 @@ function vOnline() {
   h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
     kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Strichliste, WS = WexStunden)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
+  h += pushTestCard();
   h += versionsCard();
   if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + ['sl', 'st'].filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
   const f = S.onF, q = S.onQ.trim().toLowerCase();
@@ -1431,6 +1471,11 @@ document.addEventListener('click', async e => {
   if (a === 'bkDel') return backupDelete([b.dataset.p]);
   if (a === 'bkNow') return backupNow(b.dataset.app);
   if (a === 'bkAll') return backupAll();
+  if (a === 'ptNow') return ptNow();
+  if (a === 'ptSave') return ptSave();
+  if (a === 'ptReset') { S.ptEdit = null; return render(); }
+  if (a === 'ptDel') { const d = ptDraft(); d.times.splice(+b.dataset.i, 1); d.dirty = true; return render(); }
+  if (a === 'ptAdd') { const v = (document.getElementById('ptT') || {}).value || '', d = ptDraft(); if (!/^\d{2}:\d{2}$/.test(v)) return toast('Bitte eine Uhrzeit wählen'); if (!d.times.includes(v)) d.times.push(v); d.times.sort(); d.dirty = true; return render(); }
   if (a === 'bkDelSel') return backupDelete([...BK.sel]);
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
@@ -1504,6 +1549,9 @@ document.addEventListener('change', e => {
   if (t.dataset.bksel) { t.checked ? BK.sel.add(t.dataset.bksel) : BK.sel.delete(t.dataset.bksel); return render(); }
   if (t.id === 'bkAll') { bkView().forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
   if (t.id === 'bkApp') { BK.app = t.value; return render(); }
+  if (t.id === 'ptOn') { const d = ptDraft(); d.on = t.checked; d.dirty = true; return render(); }
+  if (t.dataset && t.dataset.ptday) { const d = ptDraft(), n = +t.dataset.ptday; d.days = t.checked ? [...new Set(d.days.concat(n))] : d.days.filter(x => x !== n); d.dirty = true; return render(); }
+  if (t.dataset && t.dataset.ptapp) { const d = ptDraft(), a = t.dataset.ptapp; d.apps = t.checked ? [...new Set(d.apps.concat(a))] : d.apps.filter(x => x !== a); d.dirty = true; return render(); }
   if (t.id === 'slP') { SL.preset = t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
   if (t.id === 'slD') { SL.days = +t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
   if (t.id === 'slQ') { SL.q = t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
