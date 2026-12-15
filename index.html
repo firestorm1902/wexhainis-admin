@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.27.0';
+const APP_VERSION = '1.28.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -210,13 +210,23 @@ const S = {
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
   stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
-  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 400, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
+  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 100, logHome: [], stdlogHome: [], msgsNew: [], msgsAll: false, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
 let F = {}, db, auth;
 const unsub = {};
 const stop = k => { if (unsub[k]) { unsub[k](); delete unsub[k]; } };
 // Protokolle (log = Strichliste/Verwaltung/Erinnerungen/Backups, stdlog = WexStunden): die neuesten S.logLim Einträge je Sammlung,
-// „Ältere laden“ erhöht das Limit um 400 und lädt neu
+// „Ältere laden“ erhöht das Limit um 400 und lädt neu. Geladen wird erst, wenn Protokoll oder Personenkarte geöffnet werden (needLogs).
+function needLogs() { if (!unsub.log && S.user) { subLogs(); subOldStd(); } }
+// Vor WexStunden 1.21.0 gab es kein stdlog: Ereignisse davor werden aus Stunden, Einsätzen und Meldungen abgeleitet (ändert sich nicht mehr)
+function subOldStd() {
+  const c = n => F.collection(db, n), docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+  unsub.stdLog = F.onSnapshot(F.query(c('stunden'), F.where('t', '<', STDLOG_START), F.orderBy('t', 'desc'), F.limit(300)), s => { S.stdLog = docs(s); render(); }, e => console.warn('Stunden-Protokoll', e));
+  unsub.einsLog = F.onSnapshot(F.query(c('einsaetze'), F.orderBy('t', 'desc'), F.limit(100)), s => { S.einsLog = docs(s); render(); }, e => console.warn('Einsätze', e));
+  unsub.meldLog = F.onSnapshot(F.query(c('einsatzMeld'), F.where('t', '<', STDLOG_START), F.orderBy('t', 'desc'), F.limit(300)), s => { S.meldLog = docs(s); render(); }, e => console.warn('Einsatz-Meldungen', e));
+}
+// Posteingang: ungelesene immer (klein), alle erst im Posteingang oder in der Personenkarte
+function needMsgs() { if (!unsub.msgs && S.user) { const c = n => F.collection(db, n); unsub.msgs = F.onSnapshot(F.query(c('msgs'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.msgs = s.docs.map(d => ({ id: d.id, ...d.data() })); S.msgsAll = true; render(); }, e => console.warn('Posteingang', e)); } }
 function subLogs() {
   const c = n => F.collection(db, n), docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
   stop('log'); stop('stdlogs');
@@ -246,7 +256,10 @@ async function boot() {
   const [appM, authM, fsM] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
   F = Object.assign({}, authM, fsM);
   const app = appM.initializeApp(firebaseConfig); S.app = app;
-  auth = authM.getAuth(app); db = fsM.getFirestore(app);
+  auth = authM.getAuth(app);
+  // Zwischenspeicher im Browser (IndexedDB): beim Wiederöffnen werden nur Änderungen vom Server geladen (spart Lesevorgänge)
+  try { db = fsM.initializeFirestore(app, { localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }) }); }
+  catch (e) { console.warn('Firestore-Cache nicht verfügbar', e); db = fsM.getFirestore(app); }
   F.onAuthStateChanged(auth, async u => {
     Object.keys(unsub).forEach(stop);
     S.user = u; S.isSuper = false;
@@ -267,12 +280,13 @@ function start() {
   const c = n => F.collection(db, n);
   unsub.users = F.onSnapshot(c('users'), s => { S.users = {}; s.docs.forEach(d => { S.users[d.id] = d.data(); }); const me = S.users[S.user.uid]; S.me = (me && me.name) || S.user.email; render(); }, fail('Mitglieder'));
   unsub.groups = F.onSnapshot(F.doc(db, 'config', 'groups'), s => { const d = s.exists() ? s.data() : null; S.groups = d && Array.isArray(d.list) ? d.list : []; render(); }, fail('Gruppen'));
-  unsub.msgs = F.onSnapshot(F.query(c('msgs'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.msgs = docs(s); render(); }, fail('Posteingang'));
+  unsub.msgsNew = F.onSnapshot(F.query(c('msgs'), F.where('read', '==', false)), s => { S.msgsNew = docs(s).sort((a, b) => (b.t || 0) - (a.t || 0)); render(); }, fail('Posteingang'));
+  // Übersicht „Letzte Aktivität“: nur die neuesten 8 je Protokoll
+  unsub.logHome = F.onSnapshot(F.query(c('log'), F.orderBy('t', 'desc'), F.limit(8)), s => { S.logHome = docs(s); render(); }, e => console.warn('Protokoll (Übersicht)', e));
+  unsub.stdlogHome = F.onSnapshot(F.query(c('stdlog'), F.orderBy('t', 'desc'), F.limit(8)), s => { S.stdlogHome = docs(s); render(); }, e => console.warn('stdlog (Übersicht)', e));
   unsub.reqs = F.onSnapshot(F.query(c('reqs'), F.where('status', '==', 'open')), s => { S.reqs = docs(s); render(); }, fail('Anträge'));
-  subLogs();
+
   // Stundentracker schreibt kein eigenes Protokoll: Ereignisse werden aus den Stundeneinträgen abgeleitet
-  unsub.stdLog = F.onSnapshot(F.query(c('stunden'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.stdLog = docs(s); render(); }, fail('Stunden-Protokoll'));
-  unsub.einsLog = F.onSnapshot(F.query(c('einsaetze'), F.orderBy('t', 'desc'), F.limit(100)), s => { S.einsLog = docs(s); render(); }, e => console.warn('Einsätze', e));
   // Online-Status: beide Apps schreiben je Mitglied ein Dokument (Uhrzeit vom Server)
   const seenMap = snap => { const o = {}; snap.docs.forEach(d => { const x = d.data(); o[d.id] = { t: x.open && x.open.toMillis ? x.open.toMillis() : (+x.open || 0), on: x.on === true, login: +x.login || 0, v: x.v || '' }; }); return o; };
   // App-Update erzwingen: Strichliste liest config/app, Stundentracker config/stdapp
@@ -296,7 +310,6 @@ function start() {
   loadLiveVersions();
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
   unsub.stdseen = F.onSnapshot(c('stdseen'), s => { S.seen.st = seenMap(s); render(); }, e => console.warn('Online Stundentracker', e));
-  unsub.meldLog = F.onSnapshot(F.query(c('einsatzMeld'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.meldLog = docs(s); render(); }, e => console.warn('Einsatz-Meldungen', e));
   unsub.cfg = F.onSnapshot(F.doc(db, 'stdcfg', 'main'), s => { S.cfg = s.exists() ? s.data() : {}; render(); }, fail('Stunden-Einstellungen'));
   unsub.soll = F.onSnapshot(c('stdsoll'), s => { S.soll = docs(s); render(); }, fail('Soll'));
   unsub.inv = F.onSnapshot(c('stdinv'), s => { S.inv = docs(s); render(); }, fail('Rechnungen'));
@@ -432,11 +445,13 @@ const A = {
 /* ---------- Rendering ---------- */
 function renderNow() {
   if (!S.isSuper) return;
+  if (S.view === 'log') needLogs();
+  if (S.view === 'inbox') needMsgs();
   $('who').textContent = S.me;
   const users = userList();
   const pend = users.filter(u => status(u) === 'wartend').length;
   const delr = users.filter(u => u.delreq && !u.deleted).length;
-  const unread = S.msgs.filter(m => !m.read).length;
+  const unread = S.msgsNew.length;
   const warn = warnings().length;
   setBadge('nbHome', pend + delr + S.reqs.length);
   setBadge('nbMembers', pend);
@@ -514,7 +529,7 @@ function vHome() {
   users.filter(u => u.delreq && !u.deleted).forEach(u => todos.push(
     '<div class="todo"><div class="t"><b>Löschantrag:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button> <span class="mut">seit ' + dt(u.delreq) + '</span></div>' +
     '<a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste mit Buchungen löschen</a><button class="btn dng" data-a="remove" data-id="' + u.id + '">Nur Konto entfernen</button></div>'));
-  S.msgs.filter(m => !m.read).slice(0, 5).forEach(m => todos.push(
+  S.msgsNew.slice(0, 5).forEach(m => todos.push(
     '<div class="todo"><div class="t"><b>' + kindIcon(m.kind) + ' Nachricht</b> von ' + esc(m.name) + ': <span class="mut">' + esc(String(m.text || '').slice(0, 90)) + '</span></div><button class="btn" data-go="inbox">Öffnen</button></div>'));
   { const pr = S.payreq.filter(q => q.status === 'open'); if (pr.length) todos.push('<div class="todo"><div class="t"><b>' + pr.length + ' Begleichungsantrag/-anträge</b> offen (' + eur(pr.reduce((a, q) => a + (+q.amt || 0), 0)) + ')</div><button class="btn" data-go="kasse">Kasse</button></div>'); }
   if (S.reqs.length) todos.push('<div class="todo"><div class="t"><b>' + S.reqs.length + ' Korrekturantrag/-anträge</b> in der Strichliste offen</div><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Zur Strichliste</a></div>');
@@ -522,7 +537,7 @@ function vHome() {
   h += '<div class="card" style="margin-top:6px"><h2>Zu erledigen</h2>' + (todos.length ? todos.join('') : '<div class="empty">Alles erledigt 🎉</div>') + '</div>';
 
   // Letzte Aktivität
-  h += '<div class="card"><h2>Letzte Aktivität</h2>' + (S.log.concat(stdEvents(), kasseEvents()).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 8).map(l => '<div class="todo"><div class="t"><span class="mut">' + dtt(l.t) + '</span> · <b>' + esc(l.who) + '</b> ' + esc(l.text) + '</div></div>').join('') || '<div class="empty">Noch keine Einträge.</div>') +
+  h += '<div class="card"><h2>Letzte Aktivität</h2>' + ((S.log.length ? S.log : S.logHome).concat((S.stdlogs && S.stdlogs.length ? S.stdlogs : S.stdlogHome).map(l => ({ t: l.t, uid: l.uid, who: l.who || uname(l.uid), type: 'stunden', text: l.text || '' })), kasseEvents()).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 8).map(l => '<div class="todo"><div class="t"><span class="mut">' + dtt(l.t) + '</span> · <b>' + esc(l.who) + '</b> ' + esc(l.text) + '</div></div>').join('') || '<div class="empty">Noch keine Einträge.</div>') +
     '<button class="btn" data-go="log" style="margin-top:8px">Ganzes Protokoll</button></div>';
   return h;
 }
@@ -1167,7 +1182,7 @@ function ptDraft() {
 }
 function pushTestCard() {
   const c = S.pushTest || {}, d = ptDraft();
-  const last = S.log.filter(l => l.type === 'system' && /^🔔 Test-Push/.test(l.text || '')).slice(0, 5);
+  const last = ((S.pushTest || {}).last || []).slice(0, 5); // vom Server in config/pushtest.last geschrieben
   let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">🔔 Test-Push</h2><button class="btn" data-a="ptNow"' + (S.ptBusy ? ' disabled' : '') + '>' + (S.ptBusy ? 'Wird gesendet …' : 'Jetzt senden') + '</button></div>';
   h += '<p class="mut" style="font-size:.85rem">Der Server schickt dir zu diesen Zeiten eine Test-Benachrichtigung – so siehst du, ob Push auf deinem Handy ankommt. „Nicht stören“ gilt dafür nicht. Ergebnis im Protokoll (System) und im Server-Protokoll („test push“).</p>';
   h += '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" id="ptOn"' + (d.on ? ' checked' : '') + ' /> Geplante Test-Push aktiv</label>';
@@ -1176,7 +1191,7 @@ function pushTestCard() {
   h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
   h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> WexGetränke (Strichliste)</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label></div></div>';
   h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'std' ? 'WexStunden' : 'WexGetränke')).join(' + ')) : 'keine geplante Test-Push') + (c.tick ? ' · Server zuletzt geprüft: ' + esc(dtt(c.tick)) : ' · Server noch nie geprüft') + '</span>') + '</div>';
-  if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(l.text.replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '</p>';
+  if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '</p>';
   return h + '</div>';
 }
 async function ptSave() {
@@ -1397,7 +1412,7 @@ function vLinks() {
 }
 
 /* Detail-Ansicht */
-function openDrawer(id) { S.drawer = id; $('drawer').hidden = false; $('shade').hidden = false; renderDrawer(); loadMemberStats(id); }
+function openDrawer(id) { needLogs(); needMsgs(); S.drawer = id; $('drawer').hidden = false; $('shade').hidden = false; renderDrawer(); loadMemberStats(id); }
 function closeDrawer() { S.drawer = null; $('drawer').hidden = true; $('shade').hidden = true; }
 async function loadMemberStats(id) {
   if (S.memberStats[id] && Date.now() - S.memberStats[id].at < 60000) return;
@@ -1554,7 +1569,7 @@ async function bulk(a) {
   catch (e) { toast('Fehler: ' + (e.code || e.message)); }
 }
 async function msgAct(a, id) {
-  const m = S.msgs.find(x => x.id === id); if (!m) return;
+  const m = S.msgs.find(x => x.id === id) || S.msgsNew.find(x => x.id === id); if (!m) return;
   const u = d => F.updateDoc(F.doc(db, 'msgs', id), d).catch(e => toast('Fehler: ' + (e.code || e.message)));
   if (a === 'read') u({ read: true }); if (a === 'unread') u({ read: false });
   if (a === 'done') u({ status: 'done', read: true }); if (a === 'reopen') u({ status: 'open' });
