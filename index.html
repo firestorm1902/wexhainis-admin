@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.28.0';
+const APP_VERSION = '1.28.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1099,13 +1099,21 @@ function vHours() {
 }
 
 /* Posteingang */
+// Ergebnis der Push zu einer Nachricht: je App (SL = Strichliste, WS = WexStunden). „angenommen“ = Google hat den Push entgegengenommen, nicht: das Handy hat ihn angezeigt.
+function pushStTxt(x, who) {
+  const L = { sl: 'SL', std: 'WS' }, k = Object.keys(x || {}).filter(a => L[a]);
+  if (!k.length) return '';
+  return '<small class="mut" title="angenommen = Google hat den Push entgegengenommen; ob das Handy ihn angezeigt hat, erfährt der Server nicht">' + who + ': ' + k.map(a => { const s = x[a]; return L[a] + ' ' + (s.g ? s.ok + ' von ' + s.g + ' Gerät' + (s.g > 1 ? 'en' : '') + ' angenommen' + (s.bad ? ', ' + s.bad + ' ungültig' : '') : s.h ? 'zurückgehalten (Nicht stören)' : '<b>kein Push-Gerät</b>'); }).join(' · ') + '</small>';
+}
+const msgPushApp = m => /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
+const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = a === 'std' ? 'WexStunden' : 'der Strichliste'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
 function vInbox() {
   const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' : m.status === 'done'));
   let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus beiden Apps. Antworten sieht das Mitglied in der App.</p>';
   h += '<div class="bar"><select id="iF"><option value="open"' + (f === 'open' ? ' selected' : '') + '>Offen</option><option value="done"' + (f === 'done' ? ' selected' : '') + '>Erledigt</option><option value="all"' + (f === 'all' ? ' selected' : '') + '>Alle</option></select><span class="mut">' + list.length + ' Nachrichten</span></div>';
-  h += list.map(m => '<div class="card msg' + (m.read ? '' : ' new') + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + kindIcon(m.kind) + ' ' + esc(m.name) + '</b> <span class="mut">' + esc(m.email) + '</span></div><small class="mut">' + dtt(m.t) + (m.status === 'done' ? ' · erledigt' : '') + '</small></div>' +
-    '<p>' + esc(m.text) + '</p>' + (m.info ? '<small class="mut">' + esc(m.info) + '</small>' : '') +
-    (m.reply ? '<div class="reply"><b>Antwort ' + esc(m.replyBy || '') + ' · ' + dtt(m.replyAt) + ':</b>\n' + esc(m.reply) + '</div>' : '') +
+  h += list.map(m => '<div class="card msg' + (m.read ? '' : ' new') + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + kindIcon(m.kind) + ' ' + esc(m.name) + '</b> <span class="mut">' + esc(m.email) + '</span> <small class="mut">Push:</small> ' + pushCell(m.uid) + '</div><small class="mut">' + dtt(m.t) + (m.status === 'done' ? ' · erledigt' : '') + '</small></div>' +
+    '<p>' + esc(m.text) + '</p>' + (m.info ? '<small class="mut">' + esc(m.info) + '</small>' : '') + (m.pushSt ? '<div>' + pushStTxt(m.pushSt, 'Push an dich') + '</div>' : '') +
+    (m.reply ? '<div class="reply"><b>Antwort ' + esc(m.replyBy || '') + ' · ' + dtt(m.replyAt) + ':</b>\n' + esc(m.reply) + '</div>' + (m.replySt ? '<div>' + pushStTxt(m.replySt, 'Push an ' + esc(m.name)) + '</div>' : '') : '') +
     '<div class="acts"><button class="btn" data-m="reply" data-id="' + m.id + '">' + (m.reply ? 'Antwort ändern' : 'Antworten') + '</button>' +
     (m.read ? '<button class="btn" data-m="unread" data-id="' + m.id + '">Ungelesen</button>' : '<button class="btn" data-m="read" data-id="' + m.id + '">Gelesen</button>') +
     (m.status === 'done' ? '<button class="btn" data-m="reopen" data-id="' + m.id + '">Wieder öffnen</button>' : '<button class="btn pri" data-m="done" data-id="' + m.id + '">Erledigt</button>') +
@@ -1574,7 +1582,7 @@ async function msgAct(a, id) {
   if (a === 'read') u({ read: true }); if (a === 'unread') u({ read: false });
   if (a === 'done') u({ status: 'done', read: true }); if (a === 'reopen') u({ status: 'open' });
   if (a === 'reply') {
-    const r = await dialog('Antwort an ' + m.name + ' (erscheint in der App):', ['Senden', 'Abbrechen'], { input: m.reply || '', textarea: true });
+    const r = await dialog('Antwort an ' + m.name + ' (erscheint in der App). ' + msgPushHint(m), ['Senden', 'Abbrechen'], { input: m.reply || '', textarea: true });
     if (r.i !== 0) return; const t = (r.v || '').trim().slice(0, 1000); if (!t) return toast('Bitte eine Antwort schreiben.');
     await u({ reply: t, replyAt: Date.now(), replyBy: S.me, read: true }); logEv('antwortet ' + m.name + ' im Posteingang'); toast('Antwort gespeichert');
   }
