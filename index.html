@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.26.2';
+const APP_VERSION = '1.26.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -351,7 +351,7 @@ async function pushTestRun(uid, btn) {
       if (r.fehler && r.fehler.some(c => /^intern/.test(c))) return app + ': Fehler im Server (' + r.fehler[0] + ')';
       const stale = (r.fehler || []).filter(c => /not-registered|invalid-registration/.test(c)).length, other = (r.fehler || []).filter(c => !/not-registered|invalid-registration/.test(c));
       if (!r.gesendet && !r.zurueck) return app + ': keine Push-Kennung gespeichert – die Person muss die App öffnen (und Benachrichtigungen erlauben)';
-      return app + ': ' + (r.gesendet || 0) + ' Gerät(e) angeschrieben, ' + (r.ok || 0) + ' zugestellt' + (stale ? ', ' + stale + ' veraltet (entfernt)' : '') + (r.zurueck ? ', ' + r.zurueck + ' wegen „Nicht stören“ zurückgehalten' : '') + (other.length ? ', Fehler: ' + other.join(', ') : '');
+      return app + ': ' + (r.gesendet || 0) + ' Gerät(e) angeschrieben, ' + (r.ok || 0) + ' zugestellt' + (stale ? ', ' + stale + ' veraltet (entfernt' + (r.alt && r.alt.length ? ': ' + r.alt.join('; ') : '') + ')' : '') + (r.zurueck ? ', ' + r.zurueck + ' wegen „Nicht stören“ zurückgehalten' : '') + (other.length ? ', Fehler: ' + other.join(', ') : '');
     };
     await dialog('Test-Push an ' + nm + ' – ' + line('Strichliste', res && res.sl) + '. ' + line('WexStunden', res && res.std) + '.', ['OK']);
   } catch (e) { console.warn('pushtest', e); toast('Test-Push nicht möglich'); }
