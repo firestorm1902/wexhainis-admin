@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.24.0';
+const APP_VERSION = '1.25.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -278,7 +278,7 @@ function start() {
   // App-Update erzwingen: Strichliste liest config/app, Stundentracker config/stdapp
   // Kasse der Strichliste (Kassenwart): Zahlungen, Begleichungsanträge, Zahlungsaufforderungen, Rechnungen, Belege
   // Push (Strichliste): wer hat auf wie vielen Geräten Benachrichtigungen aktiviert (pushTokens/{uid}: tokens, t)
-  unsub.push = F.onSnapshot(c('pushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0 }; }); S.push = o; S.pushErr = null; render(); }, e => { console.warn('Push', e); S.pushErr = e.code || e.message; render(); });
+  unsub.push = F.onSnapshot(c('pushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.push = o; S.pushErr = null; render(); }, e => { console.warn('Push', e); S.pushErr = e.code || e.message; render(); });
   unsub.pays = F.onSnapshot(c('pays'), s => { S.paysAll = docs(s); S.pays = S.paysAll.filter(p => !p.storno); render(); } /* stornierte Zahlungen zählen nicht mit (S.pays), bleiben aber in S.paysAll sichtbar */, e => console.warn('Zahlungen', e));
   unsub.payreq = F.onSnapshot(c('payreq'), s => { S.payreq = docs(s); render(); }, e => console.warn('Begleichungsanträge', e));
   unsub.payask = F.onSnapshot(c('payask'), s => { S.payask = docs(s); render(); }, e => console.warn('Zahlungsaufforderungen', e));
@@ -289,7 +289,7 @@ function start() {
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
-  unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0 }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
+  unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   loadLiveVersions();
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
@@ -355,6 +355,29 @@ async function pushTestRun(uid, btn) {
     await dialog('Test-Push an ' + nm + ' – ' + line('Strichliste', res && res.sl) + '. ' + line('WexStunden', res && res.std) + '.', ['OK']);
   } catch (e) { console.warn('pushtest', e); toast('Test-Push nicht möglich'); }
   if (btn) btn.disabled = false;
+}
+const pushDevKey = tok => String(tok).slice(-16).replace(/[^A-Za-z0-9_-]/g, '_');
+// Geräteliste einer Person: je App die gespeicherten Push-Geräte mit Bezeichnung und Anmeldezeit (ältere Einträge ohne Angaben)
+function pushDevList(id) {
+  const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]]];
+  return apps.map(([k, name, x]) => {
+    const keys = x && x.keys ? x.keys : [];
+    let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
+    return h;
+  }).join('');
+}
+async function pushDevRemove(id, app, key) {
+  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : 'pushTokens', appName = app === 'std' ? 'WexStunden' : 'Strichliste';
+  if (!await ask(key ? 'Dieses Gerät von ' + nm + ' (' + appName + ') aus der Push-Liste entfernen? Es bekommt dann keine Benachrichtigungen mehr, bis die App dort wieder geöffnet wird.' : 'Alle Push-Geräte von ' + nm + ' (' + appName + ') entfernen?', 'Entfernen', true)) return;
+  try {
+    const ref = F.doc(db, col, id), snap = await F.getDoc(ref); if (!snap.exists()) return toast('Keine Geräte gespeichert');
+    const x = snap.data(), toks = Array.isArray(x.tokens) ? x.tokens : [], devs = Object.assign({}, x.devs || {});
+    const keep = key ? toks.filter(t => pushDevKey(t) !== key) : [];
+    if (key) delete devs[key]; else Object.keys(devs).forEach(k => delete devs[k]);
+    await F.setDoc(ref, { tokens: keep, t: +x.t || Date.now(), devs });
+    logEv((key ? 'entfernt ein Push-Gerät von ' : 'entfernt alle Push-Geräte von ') + nm + ' (' + appName + ')');
+    toast(key ? 'Gerät entfernt' : 'Alle Geräte entfernt');
+  } catch (e) { console.warn('pushdev', e); toast('Entfernen nicht möglich'); }
 }
 function logEv(text) {
   F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'person', text: ('[Verwaltung] ' + text).slice(0, 300) })
@@ -1333,6 +1356,7 @@ function renderDrawer() {
   h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
     '<dt>Insgesamt</dt><dd>' + (ms.stdAll != null ? nf(ms.stdAll) + ' h in ' + ms.stdN + ' Einträgen' : '…') + '</dd><dt>Rechnung ' + y + '</dt><dd>' + (inv ? esc(inv.nr || '') + ' · ' + eur(inv.betrag) + ' · ' + (inv.paid ? 'bezahlt' : 'offen') : '–') + '</dd></dl>';
   if (ms.last && ms.last.length) h += '<small class="mut">Letzte Einträge: ' + ms.last.map(e => esc(e.datum.slice(8, 10) + '.' + e.datum.slice(5, 7) + '.' + e.datum.slice(2, 4)) + ' ' + nf(e.stunden) + ' h ' + esc(e.taetigkeit || '')).join(' · ') + '</small>';
+  h += '<h3>Push-Geräte</h3><dl class="dl">' + pushDevList(id) + '</dl>';
   h += '<h3>Aktionen</h3><div class="acts">';
   if (s === 'wartend') h += '<button class="btn pri" data-a="approve" data-id="' + id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + id + '">Freischalten + Stundentracker</button><button class="btn dng" data-a="reject" data-id="' + id + '">Ablehnen</button>';
   h += '<button class="btn" data-a="pushTest" data-id="' + id + '">🔔 Test-Push senden</button>';
@@ -1411,6 +1435,8 @@ document.addEventListener('click', async e => {
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
+  if (a === 'pushDevDel') return pushDevRemove(b.dataset.id, b.dataset.app, b.dataset.k);
+  if (a === 'pushDevAll') return pushDevRemove(b.dataset.id, b.dataset.app, '');
   if (a === 'usConnect') return usageConnect();
   if (a === 'slLoad') return slogLoad();
   if (a === 'slMore') return slogLoad(true);
