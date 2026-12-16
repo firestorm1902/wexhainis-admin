@@ -166,7 +166,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.28.5';
+const APP_VERSION = '1.28.6';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1213,10 +1213,14 @@ function pushTestCard() {
   h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'std' ? 'WexStunden' : 'WexGetränke')).join(' + ')) : 'keine geplante Test-Push') + (c.tick ? ' · Server zuletzt geprüft: ' + esc(dtt(c.tick)) : ' · Server noch nie geprüft') + '</span>') + '</div>';
   if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '</p>';
   const pr = c.probe || {}, on = !!(pr.on && Date.now() < (pr.until || 0));
-  h += '<div style="margin-top:12px;border-top:1px solid var(--line,#333);padding-top:10px"><b>🔬 Messung (alle 5 Min.)</b><p class="mut" style="font-size:.85rem">Der Server schickt 3 Stunden lang alle 5 Minuten einen Push an die Strichliste und merkt sich, wann die Kennung ungültig wird. Alle Apps auf dem Handy wegwischen, dann abwarten.</p><div class="bar">' +
+  h += '<div style="margin-top:12px;border-top:1px solid var(--line,#333);padding-top:10px"><b>🔬 Messung (alle 5 Min.)</b><p class="mut" style="font-size:.85rem">Der Server schickt 3 Stunden lang alle 5 Minuten einen Push an jedes Strichliste-Gerät von dir (Chrome, Edge, Firefox … gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen (Strichliste), dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
     (on ? '<button class="btn" data-a="probeOff">Messung beenden</button><span class="mut">läuft bis ' + dtt(pr.until) + '</span>' : '<button class="btn pri" data-a="probeOn">Messung starten (3 Std.)</button>') + '</div>';
-  const pl = (pr.log || []).slice(0, 12);
-  if (pl.length) h += '<p class="mut" style="font-size:.85rem">' + pl.map(l => '<small>' + dtt(l.t) + ' – ' + (l.n ? l.ok + ' von ' + l.n + ' zugestellt' + (l.alt ? ' · ungültig: ' + esc(l.alt) : '') : 'kein Gerät angemeldet') + '</small>').join('<br>') + '</p>';
+  const pd = Object.entries(pr.dev || {}).sort((x, y) => (x[1].first || 0) - (y[1].first || 0));
+  if (pr.start) h += '<p class="mut" style="font-size:.85rem">Gestartet ' + dtt(pr.start) + '. Jedes Abo wird einzeln ausgewertet; wer sich neu anmeldet, erscheint als neue Zeile.</p>';
+  if (pd.length) h += pd.map(([k, v]) => '<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--line,#333);border-radius:8px"><b>' + esc(v.n || k) + '</b> <span class="mut">· Abo ' + esc(k.slice(0, 6)) + (v.t0 ? ' · angemeldet ' + dtt(v.t0) : '') + '</span><br>' +
+    (v.lost ? '<span style="color:#ff7b6b">❌ verloren ' + dtt(v.lost) + '</span> <span class="mut">(' + esc(v.why || '') + ')' + (v.ok ? ' · letzte Zustellung ' + dtt(v.ok) : ' · nie zugestellt') + (v.t0 ? ' · ' + Math.round((v.lost - v.t0) / 60000) + ' Min nach der Anmeldung' : '') + '</span>'
+      : '✅ läuft <span class="mut">· zuletzt zugestellt ' + (v.ok ? dtt(v.ok) : '–') + ' · ' + (v.cnt || 0) + ' Pushes' + (v.err ? ' · Fehler: ' + esc(v.err) : '') + '</span>') + '</div>').join('');
+  else if (on) h += '<p class="mut" style="font-size:.85rem">Warte auf den ersten Durchlauf (alle 5 Minuten) …</p>';
   h += '</div>';
   return h + '</div>';
 }
@@ -1233,7 +1237,9 @@ async function ptSave() {
 }
 async function probeSet(on) {
   try {
-    await F.setDoc(F.doc(db, 'config', 'pushtest'), { probe: on ? { on: true, until: Date.now() + 3 * 3600000, log: [], start: Date.now() } : { on: false } }, { merge: true });
+    const ref = F.doc(db, 'config', 'pushtest');
+    if (on) await F.updateDoc(ref, { probe: { on: true, until: Date.now() + 3 * 3600000, start: Date.now(), dev: {} } });
+    else await F.updateDoc(ref, { 'probe.on': false });
     toast(on ? 'Messung läuft 3 Stunden' : 'Messung beendet');
   } catch (e) { toast('Fehler: ' + (e.code || e.message)); }
 }
