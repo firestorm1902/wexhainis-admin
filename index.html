@@ -124,7 +124,7 @@ html.lowered body{padding-top:42vh}
   html.nmenu .ngh{display:none}
   html.nmenu aside button{width:auto;flex:none;white-space:nowrap;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:20px;margin:0;background:var(--bg)}
   html.nmenu aside button.gh{display:none}
-  html.nmenu aside button.on{border-color:var(--wy)}
+  html.nmenu aside button.on{border-color:var(--wy);background:var(--bg);color:var(--ink)}
   html.nmenu #navb{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
   html.nmenu #navb button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--mu);font:inherit;font-size:.66rem;font-weight:600;padding:8px 0 7px;position:relative;cursor:pointer;min-width:0}
   html.nmenu #navb button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -144,7 +144,7 @@ html.nmenu .tag::before{content:'';display:inline-block;width:.5em;height:.5em;b
   html.nmenu aside{flex-direction:column;overflow:visible;gap:6px;align-items:stretch}
   html.nmenu aside button{display:none;width:100%;text-align:left;justify-content:space-between;align-items:center;border-radius:12px;padding:12px 14px;font-weight:600;font-size:1rem}
   html.nmenu aside button.gh{display:none!important}
-  html.nmenu aside button.on{display:flex;font-weight:700;border-color:var(--line)}
+  html.nmenu aside button.on{display:flex;font-weight:700;border-color:var(--line);background:var(--bg);color:var(--ink)}
   html.nmenu aside button.on::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 3px 8px;flex:none}
   html.nmenu aside.open{box-shadow:0 10px 24px rgba(0,0,0,.25)}
   html.nmenu.oh aside{position:fixed;top:auto;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:12px;right:12px;z-index:40;background:transparent;border:0;padding:0;max-height:62vh;overflow:auto}
@@ -245,7 +245,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.35.0';
+const APP_VERSION = '1.35.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
