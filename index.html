@@ -89,6 +89,16 @@ td select{padding:4px 6px;font-size:.85rem}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#141414;color:#fff;border-radius:12px;padding:8px 12px;margin-top:10px}
 .sel-bar .btn{background:#2a2a2a;color:#fff;border-color:#444}
+.kav{flex:none;width:56px;height:56px;border-radius:50%;background:var(--wy);color:#141414;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.4rem}
+.kp{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:14px}
+.kp .kpt{flex:1;min-width:0}.kp b{display:block;font-size:1.1rem;overflow:hidden;text-overflow:ellipsis}.kp small{display:block;color:var(--mu);font-size:.82rem;overflow-wrap:anywhere}
+.kg{border:1.5px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;margin-bottom:14px}
+.kr{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:56px;border-radius:0}
+.kr:last-child{border-bottom:0}
+.kr .ki{flex:none;width:34px;height:34px;border-radius:10px;background:var(--wy);color:#141414;display:flex;align-items:center;justify-content:center}
+.ki svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.kr .kt{flex:1;min-width:0}.kr .kt b{display:block;font-weight:600}.kr .kt small{display:block;color:var(--mu);font-size:.8rem}
+.kr.go::after{content:'\203A';font-size:1.5rem;color:var(--mu);line-height:1}
 @media (max-width:860px){
   .wrap{display:block}
   aside{width:auto;display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:52px;z-index:15}
@@ -104,8 +114,9 @@ td select{padding:4px 6px;font-size:.85rem}
   html.nmenu #navb button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--mu);font:inherit;font-size:.66rem;font-weight:600;padding:8px 0 7px;position:relative;cursor:pointer;min-width:0}
   html.nmenu #navb button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   html.nmenu #navb button.on{color:var(--ink)}
-  html.nmenu #navb button.on svg{stroke:var(--ink);fill:var(--wy2)}
-  html.nmenu #navb button.on::before{content:'';position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
+  html.nmenu #navb button{isolation:isolate}
+  html.nmenu #navb button.on svg{stroke:#141414;fill:none}
+  html.nmenu #navb button.on::before{content:'';position:absolute;top:5px;left:calc(50% - 28px);width:56px;height:30px;border-radius:15px;background:var(--wy);z-index:-1}
   html.nmenu #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--card);box-sizing:content-box}
   html.nmenu #toast{bottom:84px}
   html.nmenu .sel-bar{bottom:76px}
@@ -187,6 +198,7 @@ html.nmenu .tag::before{content:'';display:inline-block;width:.5em;height:.5em;b
       <button data-v="log">Protokoll</button>
       <button data-v="slog">Server-Protokoll</button>
       <button data-v="links">Links &amp; Hilfe</button>
+      <button data-v="konto">Mein Konto</button>
     </aside>
     <main id="main"></main>
   </div>
@@ -214,7 +226,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.31.0';
+const APP_VERSION = '1.32.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -524,7 +536,7 @@ function renderNow() {
   document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   navGroups();
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   $('main').innerHTML = errBox() + V();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
@@ -1590,6 +1602,17 @@ $('bOut').onclick = $('bDeniedOut').onclick = () => F.signOut(auth);
 $('shade').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
 const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old'; } catch (e) { return true; } };
+
+/* Konto-Reiter: gleiche Liste wie in Strichliste und WexStunden */
+const KI = { user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>', bell: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4"/>', look: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 010 18"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 17h.01"/>', out: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>' };
+const kRow = (a, ic, t, d, go) => '<button type="button" class="kr' + (go === false ? '' : ' go') + '" data-a="' + a + '" data-id="' + (S.user ? S.user.uid : '') + '"><span class="ki"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI[ic] + '</svg></span><span class="kt"><b>' + t + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span></button>';
+function vKonto() {
+  const me = S.user ? S.user.uid : '';
+  return '<h2 style="margin:0 0 12px">Mein Konto</h2><div class="kp"><span class="kav">' + esc(String(S.me || '?').trim().charAt(0).toUpperCase()) + '</span><div class="kpt"><b>' + esc(S.me || '') + '</b><small>Super-Admin</small><small>' + esc((S.user && S.user.email) || '') + '</small></div></div>' +
+    '<div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
+    '<div class="kg">' + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') + '</div>' +
+    '<div class="kg">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
+}
 function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Strichliste und WexStunden'); renderNow(); }
 
 /* Neues Menü: Bereichsauswahl klappt auf und zu; breite Tabellen werden auf dem Handy zu Karten */
@@ -1612,14 +1635,15 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
       t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(main, { childList: true, subtree: true });
 })();
-const NG = { home: 'h', members: 'm', rights: 'm', recon: 'a', kasse: 'a', hours: 'a', inbox: 'p', online: 'p', pushtests: 'p', backups: 's', usage: 's', log: 's', slog: 's', links: 's' };
-const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', p: 'Post & Push', s: 'System' };
+const NG = { home: 'h', members: 'm', rights: 'm', recon: 'a', kasse: 'a', hours: 'a', inbox: 'p', online: 'p', pushtests: 'p', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
+const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', p: 'Post & Push', s: 'System', k: 'Konto' };
 const NGI = {
   h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
   m: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>',
   a: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
   p: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4"/>',
-  s: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
+  s: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  k: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>'
 };
 function navGroups() {
   const nav = $('nav'); if (!nav) return;
@@ -1712,6 +1736,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkDelSel') return backupDelete([...BK.sel]);
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
+  if (a === 'signout') { if (await ask('Wirklich abmelden?', 'Abmelden', true)) F.signOut(auth); return; }
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
   if (a === 'out') return F.signOut(auth);
   if (a === 'pushRefresh') return pushRefresh(id);
