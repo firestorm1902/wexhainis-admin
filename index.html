@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.webmanifest?v=4" />
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=4" />
 <link rel="icon" href="./favicon-32.png?v=4" type="image/png" />
-<script>try{if(localStorage.getItem("wex_menu")!=="old")document.documentElement.classList.add("nmenu")}catch(e){document.documentElement.classList.add("nmenu")}</script>
+<script>try{if(localStorage.getItem("wex_menu")!=="old")document.documentElement.classList.add("nmenu")}catch(e){document.documentElement.classList.add("nmenu")}try{var h=localStorage.getItem("wex_hand");if(h==="right"||h==="left")document.documentElement.classList.add("oh");if(h==="left")document.documentElement.classList.add("ohl")}catch(e){}</script>
 <link rel="icon" href="./icon.svg?v=4" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -105,6 +105,9 @@ details.coll2>.cb{padding:0 16px 14px}
 .ki svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .kr .kt{flex:1;min-width:0}.kr .kt b{display:block;font-weight:600}.kr .kt small{display:block;color:var(--mu);font-size:.8rem}
 .kr.go::after{content:'\203A';font-size:1.5rem;color:var(--mu);line-height:1}
+.hseg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-top:4px}
+.hseg button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:.88rem;padding:9px 6px;cursor:pointer}
+.hseg button.on{background:var(--wy);color:#141414}
 @media (max-width:860px){
   .wrap{display:block}
   aside{width:auto;display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:52px;z-index:15}
@@ -138,6 +141,10 @@ html.nmenu .tag::before{content:'';display:inline-block;width:.5em;height:.5em;b
   html.nmenu aside button.on{display:flex;font-weight:700;border-color:var(--line)}
   html.nmenu aside button.on::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 3px 8px;flex:none}
   html.nmenu aside.open{box-shadow:0 10px 24px rgba(0,0,0,.25)}
+  html.nmenu.oh aside{position:fixed;top:auto;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:12px;right:12px;z-index:40;background:transparent;border:0;padding:0;max-height:62vh;overflow:auto}
+  html.nmenu.oh aside button.on,html.nmenu.oh aside.open button{background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  html.nmenu.oh aside.open{box-shadow:0 0 0 100vmax rgba(0,0,0,.45);border-radius:14px}
+  html.nmenu.oh main{padding-bottom:84px}
   html.nmenu aside.open button:not(.gh){display:flex}
   html.nmenu aside.open button.on::after{transform:rotate(-135deg);margin-top:3px;margin-bottom:0}
 }
@@ -232,7 +239,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.33.0';
+const APP_VERSION = '1.34.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1640,9 +1647,12 @@ function vKonto() {
   const me = S.user ? S.user.uid : '';
   return '<h2 style="margin:0 0 12px">Mein Konto</h2><div class="kp"><span class="kav">' + esc(String(S.me || '?').trim().charAt(0).toUpperCase()) + '</span><div class="kpt"><b>' + esc(S.me || '') + '</b><small>Super-Admin</small><small>' + esc((S.user && S.user.email) || '') + '</small></div></div>' +
     '<div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
+    '<div class="kg" style="padding:12px 14px"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
     '<div class="kg">' + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') + '</div>' +
     '<div class="kg">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
 }
+const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
+function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderNow(); }
 function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Strichliste und WexStunden'); renderNow(); }
 
 /* Neues Menü: Bereichsauswahl klappt auf und zu; breite Tabellen werden auf dem Handy zu Karten */
@@ -1766,6 +1776,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkDelSel') return backupDelete([...BK.sel]);
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
+  if (a === 'hand') return setHand(b.dataset.h || '');
   if (a === 'signout') { if (await ask('Wirklich abmelden?', 'Abmelden', true)) F.signOut(auth); return; }
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
