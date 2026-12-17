@@ -247,7 +247,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.35.5';
+const APP_VERSION = '1.36.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1601,7 +1601,7 @@ function renderDrawer() {
   let h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">' + esc(u.name) + '</h2><button class="btn" data-a="close">✕</button></div>';
   h += '<p>' + tagStatus(u) + (isMe(id) ? '<span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? '<span class="tag warn">Löschantrag seit ' + dt(u.delreq) + '</span>' : '') + '</p>';
   h += '<dl class="dl"><dt>E-Mail</dt><dd>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '–') + '</dd><dt>Nutzer-ID</dt><dd><code>' + esc(id) + '</code></dd><dt>Registriert</dt><dd>' + dt(u.t) + '</dd>' +
-    '<dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
+    '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
   h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
   h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
