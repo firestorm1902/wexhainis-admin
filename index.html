@@ -239,7 +239,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.34.0';
+const APP_VERSION = '1.34.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -547,7 +547,7 @@ function renderNow() {
   setBadge('nbOnline', onlineIds().length);
   setBadge('nbRecon', S.recon.t ? Object.values(S.recon.list).filter(d => d.miss > 0).length : 0);
   document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
-  navGroups();
+  navGroups(); ndNotice();
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
@@ -1650,6 +1650,15 @@ function vKonto() {
     '<div class="kg" style="padding:12px 14px"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
     '<div class="kg">' + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') + '</div>' +
     '<div class="kg">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
+}
+let ndTry = false;
+async function ndNotice() {
+  if (ndTry || !S.user) return; ndTry = true;
+  try { if (localStorage.getItem('wex_nd_adm')) return; localStorage.setItem('wex_nd_adm', '1'); } catch (e) { return; }
+  if (!menuNew()) return;
+  await new Promise(r => setTimeout(r, 1200));
+  const r = await dialog('Neues Design: Untere Leiste mit Bereichen, neuer Reiter „Konto“, Tabellen als Karten, einklappbare Karten und ein Einhandmodus. Zurückstellen: Konto → „Neues Menü unten“ antippen. Gilt auch für Strichliste und WexStunden.', ['Verstanden', 'Altes Menü zurück']);
+  if (r.i === 1) menuToggle();
 }
 const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderNow(); }
