@@ -249,7 +249,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.36.1';
+const APP_VERSION = '1.36.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -328,7 +328,8 @@ const status = u => u.deleted ? 'entfernt' : u.pending ? 'wartend' : u.blocked ?
 const groups = () => S.groups.length ? S.groups : DEFAULT_GROUPS;
 const gname = id => (groups().find(g => g.id === id) || {}).name || '';
 const userList = () => Object.entries(S.users).map(([id, d]) => Object.assign({ id }, d));
-const uname = id => (S.users[id] || {}).name || '(unbekannt)';
+const nrSfx = u => (u && Number.isInteger(u.mnr) && u.mnr > 0 ? ' (Nr. ' + u.mnr + ')' : '');
+const uname = id => ((S.users[id] || {}).name || '(unbekannt)') + nrSfx(S.users[id]);
 const cfg = () => Object.assign({}, CFG_DEF, S.cfg || {});
 const sollFor = (uid, y) => { const d = S.soll.find(x => x.id === uid + '_' + y); return d ? +d.soll : +cfg().soll; };
 const istFor = uid => r2(S.std.filter(e => e.uid === uid).reduce((s, e) => s + (+e.stunden || 0), 0));
@@ -620,10 +621,10 @@ function vHome() {
   // Aufgaben
   const todos = [];
   users.filter(u => status(u) === 'wartend').sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(u => todos.push(
-    '<div class="todo"><div class="t"><b>Neue Anmeldung:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button> <span class="mut">' + esc(u.email || '') + ' · ' + dt(u.t) + (u.grp ? ' · ' + esc(gname(u.grp)) : '') + '</span></div>' +
+    '<div class="todo"><div class="t"><b>Neue Anmeldung:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button> <span class="mut">' + esc(u.email || '') + ' · ' + dt(u.t) + (u.grp ? ' · ' + esc(gname(u.grp)) : '') + '</span></div>' +
     '<button class="btn pri" data-a="approve" data-id="' + u.id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + u.id + '">+ Stundentracker</button><button class="btn dng" data-a="reject" data-id="' + u.id + '">Ablehnen</button></div>'));
   users.filter(u => u.delreq && !u.deleted).forEach(u => todos.push(
-    '<div class="todo"><div class="t"><b>Löschantrag:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button> <span class="mut">seit ' + dt(u.delreq) + '</span></div>' +
+    '<div class="todo"><div class="t"><b>Löschantrag:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button> <span class="mut">seit ' + dt(u.delreq) + '</span></div>' +
     '<a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste mit Buchungen löschen</a><button class="btn dng" data-a="remove" data-id="' + u.id + '">Nur Konto entfernen</button></div>'));
   S.msgsNew.slice(0, 5).forEach(m => todos.push(
     '<div class="todo"><div class="t"><b>' + kindIcon(m.kind) + ' Nachricht</b> von ' + esc(m.name) + ': <span class="mut">' + esc(String(m.text || '').slice(0, 90)) + '</span></div><button class="btn" data-go="inbox">Öffnen</button></div>'));
@@ -677,7 +678,7 @@ function vMembers() {
     const me = isMe(u.id), dis = u.deleted ? ' disabled' : '';
     const ist = istFor(u.id), soll = sollFor(u.id, y);
     h += '<tr><td><input type="checkbox" data-sel="' + u.id + '"' + (S.sel.has(u.id) ? ' checked' : '') + ' /></td>' +
-      '<td><button class="nm" data-open="' + u.id + '">' + esc(u.name || '(ohne Namen)') + '</button>' + (me ? ' <span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? ' <span class="tag warn">Löschantrag</span>' : '') + '<br><small class="mut">' + esc(u.email || 'keine E-Mail') + '</small></td>' +
+      '<td><button class="nm" data-open="' + u.id + '">' + esc((u.name || '(ohne Namen)') + nrSfx(u)) + '</button>' + (me ? ' <span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? ' <span class="tag warn">Löschantrag</span>' : '') + '<br><small class="mut">' + esc(u.email || 'keine E-Mail') + '</small></td>' +
       '<td>' + tagStatus(u) + '</td>' +
       '<td><select data-f="grp" data-id="' + u.id + '"' + dis + '>' + opt('', '–', u.grp || '') + groups().map(g => opt(g.id, g.name, u.grp || '')).join('') + '</select></td>' +
       '<td><select data-f="role" data-id="' + u.id + '"' + dis + '>' + Object.entries(ROLE).map(([k, l]) => opt(k, l, u.role || '')).join('') + '</select></td>' +
@@ -720,7 +721,7 @@ function vRights() {
   let h = '<h1>Rechte</h1><p class="sub mut">Wer darf was – in beiden Apps. Die Rollen sind getrennt: Getränke-Admin gibt im Stundentracker keine Rechte und umgekehrt.</p>';
   h += '<div class="tw"><table><thead><tr><th>Name</th><th>Status</th><th>Super-Admin</th><th>Getränke-Admin</th><th>Vorstand (Strichliste)</th><th>Kassenwart</th><th>Stundentracker</th><th>Stunden-Admin</th><th>Vorstand (Stunden)</th></tr></thead><tbody>';
   live.forEach(u => {
-    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button></td><td>' + tagStatus(u) + '</td><td>' + ck(isMe(u.id)) + '</td><td>' + ck(isMe(u.id) || (u.role === 'admin' && !u.slBlock)) + '</td><td>' + ck(u.role === 'vorstand' && !u.slBlock) + '</td><td>' + ck(isMe(u.id) || (u.role === 'kasse' && !u.slBlock)) +
+    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button></td><td>' + tagStatus(u) + '</td><td>' + ck(isMe(u.id)) + '</td><td>' + ck(isMe(u.id) || (u.role === 'admin' && !u.slBlock)) + '</td><td>' + ck(u.role === 'vorstand' && !u.slBlock) + '</td><td>' + ck(isMe(u.id) || (u.role === 'kasse' && !u.slBlock)) +
       '</td><td>' + ck(isMe(u.id) || (u.std === true && !u.stdBlock)) + '</td><td>' + ck(isMe(u.id) || (u.sr === 'admin' && !u.stdBlock)) + '</td><td>' + ck(u.sr === 'vorstand' && !u.stdBlock) + '</td></tr>';
   });
   h += '</tbody></table></div>';
@@ -731,7 +732,7 @@ function vRights() {
     '<p><b>Kassenwart</b> – bucht Zahlungen, entscheidet Begleichungsanträge, schickt Zahlungsaufforderungen, erstellt Rechnungen und Belege. Liest dafür Personen und Buchungen, hat sonst keine Admin-Rechte. Getränke-Admins haben keinen Zugriff auf die Kasse.</p>' +
     '<p><b>Sperren</b> – „Beide Apps sperren“ sperrt das ganze Konto. „Nur Strichliste“ bzw. „Nur Stundentracker“ sperrt eine App, die andere bleibt nutzbar. Rollen in der gesperrten App wirken dann nicht.</p><p><b>Stundentracker</b> – eigene Stunden erfassen. <b>Stunden-Admin</b> – alle Stunden ändern, Freigabe und Vorstand vergeben, Rechnungen. <b>Vorstand (Stunden)</b> – alle Stunden lesen.</p></div>';
   const w = warnings();
-  h += '<div class="card"><h2>Hinweise</h2>' + (w.length ? w.map(([u, t, fix]) => '<div class="todo"><div class="t"><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button> <span class="mut">' + esc(t) + '</span></div>' + (fix ? '<button class="btn" data-a="' + fix + '" data-id="' + u.id + '">Beheben</button>' : '') + '</div>').join('') : '<div class="empty">Keine Auffälligkeiten.</div>') + '</div></div>';
+  h += '<div class="card"><h2>Hinweise</h2>' + (w.length ? w.map(([u, t, fix]) => '<div class="todo"><div class="t"><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button> <span class="mut">' + esc(t) + '</span></div>' + (fix ? '<button class="btn" data-a="' + fix + '" data-id="' + u.id + '">Beheben</button>' : '') + '</div>').join('') : '<div class="empty">Keine Auffälligkeiten.</div>') + '</div></div>';
   return h;
 }
 
@@ -868,7 +869,7 @@ function vKasse() {
   const sumPay = r2(S.pays.reduce((a, p) => a + (+p.amt || 0), 0)), sumY = r2(S.pays.filter(p => p.t >= yt).reduce((a, p) => a + (+p.amt || 0), 0));
   const pr = S.payreq.filter(q => q.status === 'open').sort((a, b) => a.t - b.t), unread = S.payask.filter(a => !a.readAt);
   const kw = userList().filter(u => u.role === 'kasse' && !u.deleted);
-  let h = '<h1>Kasse</h1><p class="sub mut">Zahlungen der Strichliste. Buchen, Anträge entscheiden, Aufforderungen und Rechnungen erledigt der Kassenwart (oder du) in der Strichliste. Kassenwart: ' + (kw.length ? kw.map(u => '<button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button>').join(', ') : '<b class="warnTxt">keiner ernannt</b>') + '.</p>';
+  let h = '<h1>Kasse</h1><p class="sub mut">Zahlungen der Strichliste. Buchen, Anträge entscheiden, Aufforderungen und Rechnungen erledigt der Kassenwart (oder du) in der Strichliste. Kassenwart: ' + (kw.length ? kw.map(u => '<button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button>').join(', ') : '<b class="warnTxt">keiner ernannt</b>') + '.</p>';
   h += '<div class="bar"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a><button class="btn" data-a="xlsKasse">Excel</button></div>';
   h += '<div class="grid">' + kpi(eur(sumPay), 'Zahlungen gesamt (' + S.pays.length + ')', 'kasse', 'ok') + kpi(eur(sumY), 'Zahlungen ' + y, 'kasse') +
     kpi(pr.length, 'offene Begleichungsanträge (' + eur(pr.reduce((a, q) => a + (+q.amt || 0), 0)) + ')', 'kasse', pr.length ? 'warn' : '') +
@@ -881,7 +882,7 @@ function vKasse() {
     const rows = kasseRows(), tot = k => r2(rows.reduce((a, r) => a + r[k], 0)), op = rows.filter(r => r.open > 0.004);
     h += '<p class="mut" style="font-size:.85rem">Stand ' + dtt(S.kasse.t) + ' · Kosten ' + eur(tot('cost')) + ' · bezahlt ' + eur(tot('paid')) + ' · <b class="' + (tot('open') > 0.004 ? 'warnTxt' : 'okTxt') + '">offen ' + eur(r2(op.reduce((a, r) => a + r.open, 0))) + '</b> bei ' + op.length + ' Personen</p>';
     h += '<div class="tw"><table><thead><tr><th>Name</th><th class="num">Getränke</th><th class="num">Kosten</th><th class="num">Bezahlt</th><th class="num">Offen</th><th>Aufforderung</th></tr></thead><tbody>' +
-      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + esc(nrSfx(S.users[r.uid])) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   h += '</div>';
   // Anträge
@@ -1432,7 +1433,7 @@ function vOnline() {
   h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>Zuletzt irgendwo</th><th>Push</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
   list.forEach(u => {
     const l = lastAny(u.id), login = Math.max((seenOf('sl', u.id) || {}).login || 0, (seenOf('st', u.id) || {}).login || 0);
-    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td>' +
+    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td>' +
       '<td>' + (l ? '<span title="' + esc(new Date(l).toLocaleString('de-DE')) + '">' + ago(l) + '</span>' : '<span class="mut">nie</span>') + '</td><td>' + pushCell(u.id) + '</td><td><small>' + (login ? dtt(login) : '–') + '</small></td></tr>';
   });
   return h + '</tbody></table></div>';
