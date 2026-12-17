@@ -12,6 +12,7 @@
 <link rel="manifest" href="./manifest.webmanifest?v=4" />
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=4" />
 <link rel="icon" href="./favicon-32.png?v=4" type="image/png" />
+<script>try{if(localStorage.getItem("wex_menu")!=="old")document.documentElement.classList.add("nmenu")}catch(e){document.documentElement.classList.add("nmenu")}</script>
 <link rel="icon" href="./icon.svg?v=4" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -33,6 +34,7 @@ header button{background:transparent;border:1px solid #555;color:#f1ede2;border-
 aside{width:210px;flex:none;border-right:1px solid var(--line);padding:14px 10px;background:var(--card)}
 aside button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;background:transparent;font:inherit;color:var(--ink);padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:2px}
 #navb{display:none}
+html:not(.nmenu) .ngh{display:none}
 .ngh{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:12px 12px 4px}
 .ngh:first-child{padding-top:0}
 aside button:hover{background:var(--wy2)}aside button.on{background:var(--wy);color:#141414;font-weight:700}
@@ -89,23 +91,25 @@ td select{padding:4px 6px;font-size:.85rem}
 .sel-bar .btn{background:#2a2a2a;color:#fff;border-color:#444}
 @media (max-width:860px){
   .wrap{display:block}
-  aside{width:auto;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;position:sticky;top:var(--hh,52px);z-index:15;scrollbar-width:none}
-  aside::-webkit-scrollbar{display:none}
-  aside.solo{display:none}
-  .ngh{display:none}
-  aside button{width:auto;flex:none;white-space:nowrap;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:20px;margin:0;background:var(--bg)}
-  aside button.gh{display:none}
-  aside button.on{border-color:var(--wy)}
-  #navb{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-  #navb button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--mu);font:inherit;font-size:.66rem;font-weight:600;padding:8px 0 7px;position:relative;cursor:pointer;min-width:0}
-  #navb button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  #navb button.on{color:var(--ink)}
-  #navb button.on svg{stroke:var(--ink);fill:var(--wy2)}
-  #navb button.on::before{content:'';position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
-  #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--card);box-sizing:content-box}
-  #toast{bottom:84px}
-  .sel-bar{bottom:76px}
-  main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
+  aside{width:auto;display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:52px;z-index:15}
+  aside button{width:auto;white-space:nowrap;gap:6px;padding:8px 10px}
+  html.nmenu aside{width:auto;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;position:sticky;top:var(--hh,52px);z-index:15;scrollbar-width:none}
+  html.nmenu aside::-webkit-scrollbar{display:none}
+  html.nmenu aside.solo{display:none}
+  html.nmenu .ngh{display:none}
+  html.nmenu aside button{width:auto;flex:none;white-space:nowrap;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:20px;margin:0;background:var(--bg)}
+  html.nmenu aside button.gh{display:none}
+  html.nmenu aside button.on{border-color:var(--wy)}
+  html.nmenu #navb{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+  html.nmenu #navb button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--mu);font:inherit;font-size:.66rem;font-weight:600;padding:8px 0 7px;position:relative;cursor:pointer;min-width:0}
+  html.nmenu #navb button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  html.nmenu #navb button.on{color:var(--ink)}
+  html.nmenu #navb button.on svg{stroke:var(--ink);fill:var(--wy2)}
+  html.nmenu #navb button.on::before{content:'';position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
+  html.nmenu #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--card);box-sizing:content-box}
+  html.nmenu #toast{bottom:84px}
+  html.nmenu .sel-bar{bottom:76px}
+  main{padding:14px 12px 60px}html.nmenu main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
   header .who{display:none}
 }
 </style>
@@ -184,7 +188,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.30.0';
+const APP_VERSION = '1.30.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -538,7 +542,7 @@ function vHome() {
   { const me = S.user ? S.user.uid : '', mu = (S.users || {})[me] || {};
     const noDev = ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
     h += '<h3>Mein Konto</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.<br><small class="mut">Warum es immer wieder fehlt: Chrome auf manchen Android-Handys (z. B. Pixel) verwirft die Push-Anmeldung einige Minuten bis gut eine Stunde, nachdem die letzte App weggewischt wurde. Abhilfe: eine der Apps im Hintergrund geöffnet lassen (nicht wegwischen) oder die App in Edge oder Firefox nutzen (dort blieb die Anmeldung im Test erhalten).</small></div></div>' : '') + '<dl class="dl"><dt>Name</dt><dd>' + esc(mu.name || S.me || '–') + '</dd><dt>E-Mail</dt><dd>' + esc((S.user && S.user.email) || mu.email || '–') + '</dd><dt>Rolle</dt><dd>technischer Admin (Super-Admin)</dd><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
-      '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button><button class="btn dng" data-a="out">Abmelden</button></div></div>'; }
+      '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button><button class="btn" data-a="menuToggle">📱 Menü: ' + (menuNew() ? 'Neu (unten)' : 'Klassisch (oben)') + '</button><button class="btn dng" data-a="out">Abmelden</button></div></div>'; }
 
   // Push-Gesundheit: Wie viele Pushes kamen an, wie viele Kennungen waren ungültig (je App und Gerätetyp, letzte 7 Tage)
   { const days = (S.pushStats && S.pushStats.days) || {}, ks = Object.keys(days).sort().slice(-7), ag = {};
@@ -1559,6 +1563,8 @@ $('fLogin').onsubmit = async e => {
 $('bOut').onclick = $('bDeniedOut').onclick = () => F.signOut(auth);
 $('shade').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
+const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old'; } catch (e) { return true; } };
+function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Strichliste und WexStunden'); renderNow(); }
 const NG = { home: 'h', members: 'm', rights: 'm', recon: 'a', kasse: 'a', hours: 'a', inbox: 'p', online: 'p', pushtests: 'p', backups: 's', usage: 's', log: 's', slog: 's', links: 's' };
 const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', p: 'Post & Push', s: 'System' };
 const NGI = {
@@ -1649,6 +1655,7 @@ document.addEventListener('click', async e => {
   if (a === 'probeOn') return probeSet(true);
   if (a === 'simSl') return simSend('sl');
   if (a === 'simStd') return simSend('std');
+  if (a === 'menuToggle') return menuToggle();
   if (a === 'lossToggle') return lossToggle();
   if (a === 'probeOff') return probeSet(false);
   if (a === 'ptSave') return ptSave();
