@@ -247,7 +247,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.35.4';
+const APP_VERSION = '1.35.5';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1710,6 +1710,21 @@ async function ndNotice() {
     if (show && b.hidden) { place(); if (!hint) { hint = true; try { if (!localStorage.getItem('wex_fab_hint')) { localStorage.setItem('wex_fab_hint', '1'); toast('Schwebender Knopf: tippen = Einhandmodus, halten = Bildschirm absenken, in die Tonne ziehen = ausblenden'); } } catch (er) { } } }
     b.hidden = !show; if (show && !drag) place();
   }, 1000);
+})();
+/* Nach dem Neuladen (von oben ziehen) dort weitermachen, wo man war */
+(function () {
+  const K = 'wex_nav'; let done = false, last = 0;
+  const save = () => { if (!done || !(S.user && S.isSuper)) return; try { const o = { v: S.view }; o.y = Math.round(window.scrollY); o.t = Date.now(); o.u = S.user.uid; sessionStorage.setItem(K, JSON.stringify(o)); } catch (e) { } };
+  addEventListener('scroll', () => { const n = Date.now(); if (n - last > 400) { last = n; save(); } }, { passive: true });
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('click', () => setTimeout(save, 300), true);
+  let n = 0; const iv = setInterval(() => {
+    if (++n > 60) { clearInterval(iv); done = true; return; }
+    if (!(S.user && S.isSuper)) return; clearInterval(iv);
+    let o = null; try { o = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { }
+    if (o && o.u === S.user.uid && Date.now() - o.t < 30 * 60000) { try { go(o.v); } catch (e) { } if (o.y > 0) { setTimeout(() => window.scrollTo(0, o.y), 500); setTimeout(() => window.scrollTo(0, o.y), 1500); } }
+    setTimeout(() => { done = true; }, 1800);
+  }, 300);
 })();
 const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderNow(); }
