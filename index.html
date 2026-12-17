@@ -89,6 +89,12 @@ td select{padding:4px 6px;font-size:.85rem}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#141414;color:#fff;border-radius:12px;padding:8px 12px;margin-top:10px}
 .sel-bar .btn{background:#2a2a2a;color:#fff;border-color:#444}
+details.coll2{padding:0}
+details.coll2>summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:700;font-size:1.05rem;display:flex;align-items:center;justify-content:space-between;gap:10px}
+details.coll2>summary::-webkit-details-marker{display:none}
+details.coll2>summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(45deg);transition:transform .15s;flex:none;margin-right:4px}
+details.coll2[open]>summary::after{transform:rotate(-135deg)}
+details.coll2>.cb{padding:0 16px 14px}
 .kav{flex:none;width:56px;height:56px;border-radius:50%;background:var(--wy);color:#141414;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.4rem}
 .kp{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:14px}
 .kp .kpt{flex:1;min-width:0}.kp b{display:block;font-size:1.1rem;overflow:hidden;text-overflow:ellipsis}.kp small{display:block;color:var(--mu);font-size:.82rem;overflow-wrap:anywhere}
@@ -226,7 +232,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.32.0';
+const APP_VERSION = '1.33.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -538,7 +544,7 @@ function renderNow() {
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
-  $('main').innerHTML = errBox() + V();
+  $('main').innerHTML = errBox() + V(); autoColl();
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
   if (S.drawer) renderDrawer();
 }
@@ -1261,10 +1267,26 @@ function ptDraft() {
   if (!S.ptEdit) { const c = S.pushTest || {}; S.ptEdit = { on: !!c.on, times: (c.times || []).slice(), days: (c.days && c.days.length ? c.days : [1, 2, 3, 4, 5, 6, 7]).map(Number), apps: (c.apps && c.apps.length ? c.apps : ['sl', 'std']).slice(), dirty: false }; }
   return S.ptEdit;
 }
+const collOpen = new Set(), collShut = new Set();
+const cdet = (k, t, def) => '<details class="card coll2" data-ck="' + k + '"' + (collShut.has(k) || (!collOpen.has(k) && !def) ? '' : ' open') + '><summary>' + t + '</summary><div class="cb">';
+function autoColl() { // lange Karten klappen von selbst zu; der Zustand bleibt beim Neuzeichnen erhalten
+  const m = $('main'); if (!m) return;
+  [...m.children].forEach(card => {
+    if (card.tagName === 'DETAILS' || !card.classList.contains('card')) return;
+    const t = [...card.children].find(x => /^H[23]$/.test(x.tagName)); if (!t) return;
+    const key = S.view + '|' + t.textContent.trim().slice(0, 40), h = card.offsetHeight;
+    if (h < 420 && !collOpen.has(key) && !collShut.has(key)) return;
+    const d = document.createElement('details'); d.className = 'card coll2'; d.dataset.ck = key; d.open = !(collShut.has(key) || (!collOpen.has(key) && h > 600));
+    const sm = document.createElement('summary'); sm.textContent = t.textContent; t.remove();
+    const b = document.createElement('div'); b.className = 'cb'; while (card.firstChild) b.append(card.firstChild);
+    d.append(sm, b); card.replaceWith(d);
+  });
+}
+document.addEventListener('click', e => { const sm = e.target.closest('details.coll2 > summary'); if (!sm) return; const d = sm.parentNode; setTimeout(() => { const k = d.dataset.ck; if (d.open) { collOpen.add(k); collShut.delete(k); } else { collShut.add(k); collOpen.delete(k); } }, 0); });
 function pushTestCard() {
   const c = S.pushTest || {}, d = ptDraft();
   const last = ((S.pushTest || {}).last || []).slice(0, 5); // vom Server in config/pushtest.last geschrieben
-  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">🔔 Test-Push</h2><button class="btn" data-a="ptNow"' + (S.ptBusy ? ' disabled' : '') + '>' + (S.ptBusy ? 'Wird gesendet …' : 'Jetzt senden') + '</button></div>';
+  let h = cdet('pt1', '🔔 Test-Push', true) + '<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn" data-a="ptNow"' + (S.ptBusy ? ' disabled' : '') + '>' + (S.ptBusy ? 'Wird gesendet …' : 'Jetzt senden') + '</button></div>';
   h += '<p class="mut" style="font-size:.85rem">Der Server schickt dir zu diesen Zeiten eine Test-Benachrichtigung – so siehst du, ob Push auf deinem Handy ankommt. „Nicht stören“ gilt dafür nicht. Ergebnis im Protokoll (System) und im Server-Protokoll („test push“).</p>';
   h += '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" id="ptOn"' + (d.on ? ' checked' : '') + ' /> Geplante Test-Push aktiv</label>';
   h += '<div style="margin:8px 0"><b>Uhrzeiten</b><div class="bar" style="margin-top:4px">' + d.times.map((t, i) => '<span class="tag">' + esc(t) + ' <button class="nm" data-a="ptDel" data-i="' + i + '" title="Entfernen">✕</button></span>').join('') +
@@ -1272,17 +1294,17 @@ function pushTestCard() {
   h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
   h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> WexGetränke (Strichliste)</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label></div></div>';
   h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'std' ? 'WexStunden' : 'WexGetränke')).join(' + ')) : 'keine geplante Test-Push') + (c.tick ? ' · Server zuletzt geprüft: ' + esc(dtt(c.tick)) : ' · Server noch nie geprüft') + '</span>') + '</div>';
-  if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '</p>';
-  h += '</div>';
+  if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '<br><button class="btn" data-a="ptClr" data-k="last" style="margin-top:6px">Verlauf löschen</button></p>';
+  h += '</div></details>';
   const sr = c.simres, ln = (x, n) => x ? n + ': ' + x.ok + ' von ' + x.g + ' Gerät(e) angenommen' : '';
-  h += '<div class="card"><b>✉️ Mitglieder-Nachricht simulieren</b><p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button></div>' +
-    (sr ? '<p class="mut" style="font-size:.85rem"><small>' + dtt(sr.t) + ' – ' + esc([ln(sr.sl, 'Strichliste'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small></p>' : '') + '</div>';
+  h += cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button></div>' +
+    (sr ? '<p class="mut" style="font-size:.85rem"><small>' + dtt(sr.t) + ' – ' + esc([ln(sr.sl, 'Strichliste'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
   const rcs = Object.entries(c.rc || {}).sort((x, y) => (y[1].s || 0) - (x[1].s || 0)).slice(0, 8), KIND = { test: 'Test-Push', sim: 'Mitglieder-Nachricht' };
-  h += '<div class="card"><b>📬 Empfang der letzten Tests</b><p class="mut" style="font-size:.85rem">Das Handy meldet zurück, wann die Meldung angezeigt wurde. <b>Offline-Test:</b> Handy ausschalten oder Flugmodus, Test senden, Handy wieder einschalten – der Push kommt nachträglich (bis 24 Std.), die Quittung folgt, sobald das Handy Netz hat. Diese Liste aktualisiert sich selbst.</p>' +
-    (rcs.length ? rcs.map(([id, r]) => '<div style="margin:6px 0"><small><b>' + esc(KIND[r.kind] || 'Test') + '</b> · ' + dtt(r.s) + '</small>' + Object.entries(r.e || {}).map(([k, n]) => { const g = (r.g || {})[k], ap = k.startsWith('std_') ? 'std' : 'sl'; return '<br><small>' + (g ? '✅' : '⏳') + ' ' + esc(PAPP[ap]) + ' · ' + esc(n) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) + ' (nach ' + rcDur(g - r.s) + ')' : 'noch nicht bestätigt') + '</span></small>'; }).join('') + '</div>').join('') : '<p class="mut" style="font-size:.85rem">Noch keine Tests mit Quittung. Sie erscheinen nach dem nächsten Test-Push (die Apps müssen dafür die neueste Version haben).</p>') +
-    '<div class="bar" style="margin-top:6px"><button class="btn" data-a="lossToggle">⚠️ Warnung bei Abo-Verlust: ' + (c.lossWarn === false ? 'aus' : 'an') + '</button></div><p class="mut" style="font-size:.8rem">Verliert eines deiner Handys das Push-Abo, bekommst du eine Meldung auf einem anderen angemeldeten Gerät (je Gerät höchstens alle 6 Std.).</p></div>';
+  h += cdet('pt3', '📬 Empfang der letzten Tests (' + rcs.length + ')', false) + '<p class="mut" style="font-size:.85rem">Das Handy meldet zurück, wann die Meldung angezeigt wurde. <b>Offline-Test:</b> Handy ausschalten oder Flugmodus, Test senden, Handy wieder einschalten – der Push kommt nachträglich (bis 24 Std.), die Quittung folgt, sobald das Handy Netz hat. Diese Liste aktualisiert sich selbst.</p>' +
+    (rcs.length ? rcs.map(([id, r]) => '<div style="margin:6px 0"><small><b>' + esc(KIND[r.kind] || 'Test') + '</b> · ' + dtt(r.s) + '</small> <button class="nm" data-a="ptClr" data-k="rc" data-id="' + esc(id) + '" title="Löschen">✕</button>' + Object.entries(r.e || {}).map(([k, n]) => { const g = (r.g || {})[k], ap = k.startsWith('std_') ? 'std' : 'sl'; return '<br><small>' + (g ? '✅' : '⏳') + ' ' + esc(PAPP[ap]) + ' · ' + esc(n) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) + ' (nach ' + rcDur(g - r.s) + ')' : 'noch nicht bestätigt') + '</span></small>'; }).join('') + '</div>').join('') : '<p class="mut" style="font-size:.85rem">Noch keine Tests mit Quittung. Sie erscheinen nach dem nächsten Test-Push (die Apps müssen dafür die neueste Version haben).</p>') +
+    (rcs.length ? '<div class="bar" style="margin-top:6px"><button class="btn" data-a="ptClr" data-k="rcall">Liste leeren</button></div>' : '') + '<div class="bar" style="margin-top:6px"><button class="btn" data-a="lossToggle">⚠️ Warnung bei Abo-Verlust: ' + (c.lossWarn === false ? 'aus' : 'an') + '</button></div><p class="mut" style="font-size:.8rem">Verliert eines deiner Handys das Push-Abo, bekommst du eine Meldung auf einem anderen angemeldeten Gerät (je Gerät höchstens alle 6 Std.).</p></div></details>';
   const pr = c.probe || {}, on = !!(pr.on && Date.now() < (pr.until || 0));
-  h += '<div class="card"><b>🔬 Messung (alle 5 Min.)</b><p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Strichliste und WexStunden, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen (Strichliste), dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
+  h += cdet('pt4', '🔬 Messung (alle 5 Min.)', false) + '<p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Strichliste und WexStunden, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen (Strichliste), dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
     (on ? '<button class="btn" data-a="probeOff">Messung beenden</button><span class="mut">läuft bis ' + dtt(pr.until) + '</span>' : '<select id="probeH" style="width:auto" aria-label="Dauer">' + [1, 3, 6, 12, 24].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + ' Std.</option>').join('') + '</select><button class="btn pri" data-a="probeOn">Messung starten</button>') + '</div>';
   const pd = Object.entries(pr.dev || {}).sort((x, y) => (x[1].first || 0) - (y[1].first || 0));
   if (pr.start) h += '<p class="mut" style="font-size:.85rem">Gestartet ' + dtt(pr.start) + '. Jedes Abo wird einzeln ausgewertet; wer sich neu anmeldet, erscheint als neue Zeile.</p>';
@@ -1291,9 +1313,17 @@ function pushTestCard() {
       : '✅ läuft <span class="mut">· zuletzt zugestellt ' + (v.ok ? dtt(v.ok) : '–') + ' · ' + (v.cnt || 0) + ' Pushes' + (v.rg ? ' · Empfang bestätigt ' + dtt(v.rg) + (v.rs ? ' (nach ' + rcDur(v.rg - v.rs) + ')' : '') : '') + (v.err ? ' · Fehler: ' + esc(v.err) : '') + '</span>') + '</div>').join('');
   else if (on) h += '<p class="mut" style="font-size:.85rem">Warte auf den ersten Durchlauf (alle 5 Minuten) …</p>';
   const hs = c.hist || [];
-  if (hs.length) h += '<details style="margin-top:8px"><summary>Frühere Messungen (' + hs.length + ')</summary>' + hs.map(x => '<div style="margin:8px 0"><small><b>' + dtt(x.start) + ' – ' + dtt(x.end) + '</b></small>' + Object.entries(x.dev || {}).map(([k, v]) => '<br><small>' + (v.lost ? '❌' : '✅') + ' ' + esc(PAPP[v.a || (k.startsWith('std_') ? 'std' : 'sl')]) + ' · ' + esc(v.n || k) + ' <span class="mut">' + (v.lost ? 'verloren ' + dtt(v.lost) + (v.t0 ? ' (' + rcDur(v.lost - v.t0) + ' nach der Anmeldung)' : '') : 'bis zuletzt zugestellt ' + (v.ok ? dtt(v.ok) : '–') + ' · ' + (v.cnt || 0) + ' Pushes') + '</span></small>').join('') + '</div>').join('') + '</details>';
-  h += '</div>';
+  if (hs.length) h += '<details style="margin-top:8px"><summary>Frühere Messungen (' + hs.length + ')</summary>' + hs.map(x => '<div style="margin:8px 0"><small><b>' + dtt(x.start) + ' – ' + dtt(x.end) + '</b></small>' + Object.entries(x.dev || {}).map(([k, v]) => '<br><small>' + (v.lost ? '❌' : '✅') + ' ' + esc(PAPP[v.a || (k.startsWith('std_') ? 'std' : 'sl')]) + ' · ' + esc(v.n || k) + ' <span class="mut">' + (v.lost ? 'verloren ' + dtt(v.lost) + (v.t0 ? ' (' + rcDur(v.lost - v.t0) + ' nach der Anmeldung)' : '') : 'bis zuletzt zugestellt ' + (v.ok ? dtt(v.ok) : '–') + ' · ' + (v.cnt || 0) + ' Pushes') + '</span></small>').join('') + '</div>').join('') + '</details><div class="bar" style="margin-top:6px"><button class="btn" data-a="ptClr" data-k="hist">Frühere Messungen löschen</button></div>';
+  h += (pd.length && !on ? '<div class="bar" style="margin-top:8px"><button class="btn" data-a="ptClr" data-k="dev">Messergebnisse löschen</button></div>' : '') + '</div></details>';
   return h;
+}
+async function ptClear(k, id) {
+  const T = { last: 'den Verlauf „Zuletzt“', simres: 'das Ergebnis der Simulation', rcall: 'alle Empfangs-Einträge', rc: 'diesen Empfangs-Eintrag', hist: 'alle früheren Messungen', dev: 'die Messergebnisse' };
+  if (!await ask(T[k][0].toUpperCase() + T[k].slice(1) + ' wirklich löschen?', 'Löschen', true)) return;
+  const D = F.deleteField(), c = S.pushTest || {};
+  const u = { last: { last: D }, simres: { simres: D }, rcall: { rc: D }, hist: { hist: D }, dev: { 'probe.dev': {} }, rc: { rc: Object.fromEntries(Object.entries(c.rc || {}).filter(([x]) => x !== id)) } }[k];
+  try { await F.updateDoc(F.doc(db, 'config', 'pushtest'), u); logEv('löscht Push-Test-Verlauf (' + k + ')'); toast('Gelöscht'); }
+  catch (e) { toast('Löschen fehlgeschlagen: ' + (e.code || e.message)); }
 }
 async function ptSave() {
   const d = ptDraft();
@@ -1737,6 +1767,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'signout') { if (await ask('Wirklich abmelden?', 'Abmelden', true)) F.signOut(auth); return; }
+  if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
   if (a === 'out') return F.signOut(auth);
   if (a === 'pushRefresh') return pushRefresh(id);
