@@ -167,7 +167,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.29.1';
+const APP_VERSION = '1.29.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -379,7 +379,7 @@ function pushEvTxt(d) {
   if (!d.e && !(d.ev && d.ev.length) && !d.ps && !(d.bg && d.bg.length) && !d.r) return '';
   const nm = v => v === '-' ? 'kein Abo' : v === '?' ? 'unbekannt' : esc(v);
   const bgl = '<br>Hintergrund-Prüfung: ' + (d.ps ? 'angemeldet' : 'nicht verfügbar') + (d.bg || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + esc(v.r)).join('') + (d.r ? '<br>Im Hintergrund erneuert: ' + esc(dtt(d.r)) : '');
-  return '<div class="mut" style="font-size:12px">Abo ' + nm(d.e || '?') + (d.ev || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + (v.s ? 'Kennung vom Server verworfen, ' : '') + (!v.a ? 'kein früherer Abo-Wert zum Vergleich' : v.a === v.b ? 'Abo-Adresse beim Öffnen unverändert (' + nm(v.b) + ')' : 'Abo-Adresse beim Öffnen neu (' + nm(v.a) + ' → ' + nm(v.b) + ')')).join('') + bgl + '</div>';
+  return '<div class="mut" style="font-size:12px">Abo ' + nm(d.e || '?') + (d.av ? ' · Version ' + esc(d.av) : '') + (d.ev || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + (v.s ? 'Kennung vom Server verworfen, ' : '') + (!v.a ? 'kein früherer Abo-Wert zum Vergleich' : v.a === v.b ? 'Abo-Adresse beim Öffnen unverändert (' + nm(v.b) + ')' : 'Abo-Adresse beim Öffnen neu (' + nm(v.a) + ' → ' + nm(v.b) + ')') + (v.v ? ' · Version ' + esc(v.v) : '')).join('') + bgl + '</div>';
 }
 function pushDevList(id) {
   const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]]];
