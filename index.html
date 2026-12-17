@@ -32,7 +32,9 @@ header button{background:transparent;border:1px solid #555;color:#f1ede2;border-
 .wrap{display:flex;min-height:calc(100vh - 52px)}
 aside{width:210px;flex:none;border-right:1px solid var(--line);padding:14px 10px;background:var(--card)}
 aside button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;background:transparent;font:inherit;color:var(--ink);padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:2px}
-#navg{display:none}
+#navb{display:none}
+.ngh{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:12px 12px 4px}
+.ngh:first-child{padding-top:0}
 aside button:hover{background:var(--wy2)}aside button.on{background:var(--wy);color:#141414;font-weight:700}
 .badge{font-size:.72rem;font-weight:700;background:var(--pen);color:#fff;border-radius:20px;padding:1px 7px;min-width:20px;text-align:center}
 aside button.on .badge{background:#141414}
@@ -87,14 +89,23 @@ td select{padding:4px 6px;font-size:.85rem}
 .sel-bar .btn{background:#2a2a2a;color:#fff;border-color:#444}
 @media (max-width:860px){
   .wrap{display:block}
-  aside{width:auto;display:flex;flex-wrap:wrap;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:52px;z-index:15}
-  aside button{width:auto;white-space:nowrap;gap:6px;padding:8px 10px}
+  aside{width:auto;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;position:sticky;top:var(--hh,52px);z-index:15;scrollbar-width:none}
+  aside::-webkit-scrollbar{display:none}
+  aside.solo{display:none}
+  .ngh{display:none}
+  aside button{width:auto;flex:none;white-space:nowrap;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:20px;margin:0;background:var(--bg)}
   aside button.gh{display:none}
-  #navg{display:flex;flex:0 0 100%;flex-wrap:wrap;gap:4px;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px}
-  #navg button{font-weight:700;position:relative;flex:1 1 auto;justify-content:center}
-  #navg button.hasb::after{content:'';position:absolute;top:5px;right:4px;width:8px;height:8px;border-radius:50%;background:#e5484d}
-  #navg button.on{background:var(--wy);color:#141414}
-  main{padding:14px 12px 60px}.cols{grid-template-columns:1fr}
+  aside button.on{border-color:var(--wy)}
+  #navb{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+  #navb button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--mu);font:inherit;font-size:.66rem;font-weight:600;padding:8px 0 7px;position:relative;cursor:pointer;min-width:0}
+  #navb button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #navb button.on{color:var(--ink)}
+  #navb button.on svg{stroke:var(--ink);fill:var(--wy2)}
+  #navb button.on::before{content:'';position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--wy)}
+  #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--card);box-sizing:content-box}
+  #toast{bottom:84px}
+  .sel-bar{bottom:76px}
+  main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
   header .who{display:none}
 }
 </style>
@@ -173,7 +184,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.29.6';
+const APP_VERSION = '1.30.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1550,28 +1561,44 @@ $('shade').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
 const NG = { home: 'h', members: 'm', rights: 'm', recon: 'a', kasse: 'a', hours: 'a', inbox: 'p', online: 'p', pushtests: 'p', backups: 's', usage: 's', log: 's', slog: 's', links: 's' };
 const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', p: 'Post & Push', s: 'System' };
+const NGI = {
+  h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
+  m: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>',
+  a: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  p: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4"/>',
+  s: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
+};
 function navGroups() {
   const nav = $('nav'); if (!nav) return;
-  if (!$('navg')) nav.insertAdjacentHTML('afterbegin', '<div id="navg">' + Object.keys(NGL).map(g => '<button data-g="' + g + '">' + NGL[g] + '</button>').join('') + '</div>');
+  if (!$('navb')) {
+    $('vApp').insertAdjacentHTML('beforeend', '<nav id="navb">' + Object.keys(NGL).map(g => '<button data-g="' + g + '"><svg viewBox="0 0 24 24">' + NGI[g] + '</svg><span>' + NGL[g] + '</span><i hidden></i></button>').join('') + '</nav>');
+    let last = '';
+    nav.querySelectorAll('button[data-v]').forEach(b => { const g = NG[b.dataset.v]; if (g !== last && g !== 'h') b.insertAdjacentHTML('beforebegin', '<div class="ngh">' + NGL[g] + '</div>'); last = g; });
+    const hh = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+    hh(); addEventListener('resize', hh);
+  }
   const cur = NG[S.view] || 'h';
-  nav.querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('gh', NG[b.dataset.v] !== cur));
-  nav.querySelectorAll('#navg button').forEach(b => {
+  const items = [...nav.querySelectorAll('button[data-v]')];
+  items.forEach(b => b.classList.toggle('gh', NG[b.dataset.v] !== cur));
+  nav.classList.toggle('solo', items.filter(b => NG[b.dataset.v] === cur).length < 2);
+  document.querySelectorAll('#navb button').forEach(b => {
     b.classList.toggle('on', b.dataset.g === cur);
-    b.classList.toggle('hasb', [...nav.querySelectorAll('button[data-v]')].some(x => NG[x.dataset.v] === b.dataset.g && x.querySelector('.badge') && !x.querySelector('.badge').hidden));
+    const has = items.some(x => NG[x.dataset.v] === b.dataset.g && x.querySelector('.badge') && !x.querySelector('.badge').hidden);
+    b.classList.toggle('hasb', has); b.querySelector('i').hidden = !has;
   });
 }
-$('nav').onclick = e => {
-  const g = e.target.closest('#navg button[data-g]');
+document.addEventListener('click', e => {
+  const g = e.target.closest('#navb button[data-g]');
   if (g) { const f = Object.keys(NG).find(v => NG[v] === g.dataset.g); if (NG[S.view] !== g.dataset.g) go(f); return; }
-  const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v);
-};
+  const b = e.target.closest('#nav button[data-v]'); if (b) go(b.dataset.v);
+});
 // Wischen auf dem Handy: nach links = nächster Menüpunkt, nach rechts = vorheriger (nicht in Tabellen, Eingaben oder der Menüleiste selbst)
 (function () {
   let x0 = 0, y0 = 0, t0 = 0, ok = false;
   const scrollsX = el => { for (; el && el !== document.body; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return true; } return false; };
   document.addEventListener('touchstart', e => {
     const t = e.touches[0], el = e.target;
-    ok = e.touches.length === 1 && !!S.user && !el.closest('#nav, #drawer, #modal, input, textarea, select, [contenteditable]') && !scrollsX(el);
+    ok = e.touches.length === 1 && !!S.user && !el.closest('#nav, #navb, #drawer, #modal, input, textarea, select, [contenteditable]') && !scrollsX(el);
     x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
   }, { passive: true });
   document.addEventListener('touchend', e => {
