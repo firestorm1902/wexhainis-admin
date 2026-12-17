@@ -75,6 +75,8 @@ td select{padding:4px 6px;font-size:.85rem}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:39}
 .dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:.88rem;margin:8px 0}.dl dt{color:var(--mu)}.dl dd{margin:0;overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+html.nmenu .acts:not(:has(> :not(button))),html.nmenu .bar:has(> button + button):not(:has(> :not(button))){display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button + button):not(:has(> :not(button))) > .btn{width:100%;min-height:44px;border-radius:12px;margin:0;padding:10px 12px;line-height:1.2;white-space:normal}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:60}
 .modal>div{background:var(--card);border-radius:16px;padding:18px;width:100%;max-width:420px}
 .modal p{white-space:pre-line;margin-top:0}
@@ -247,7 +249,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.36.0';
+const APP_VERSION = '1.36.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
