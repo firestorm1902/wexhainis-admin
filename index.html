@@ -92,7 +92,7 @@ td select{padding:4px 6px;font-size:.85rem}
   aside button.gh{display:none}
   #navg{display:flex;flex:0 0 100%;flex-wrap:wrap;gap:4px;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px}
   #navg button{font-weight:700;position:relative;flex:1 1 auto;justify-content:center}
-  #navg button.dot::after{content:'';position:absolute;top:5px;right:4px;width:8px;height:8px;border-radius:50%;background:#e5484d}
+  #navg button.hasb::after{content:'';position:absolute;top:5px;right:4px;width:8px;height:8px;border-radius:50%;background:#e5484d}
   #navg button.on{background:var(--wy);color:#141414}
   main{padding:14px 12px 60px}.cols{grid-template-columns:1fr}
   header .who{display:none}
@@ -173,7 +173,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.29.5';
+const APP_VERSION = '1.29.6';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1557,7 +1557,7 @@ function navGroups() {
   nav.querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('gh', NG[b.dataset.v] !== cur));
   nav.querySelectorAll('#navg button').forEach(b => {
     b.classList.toggle('on', b.dataset.g === cur);
-    b.classList.toggle('dot', [...nav.querySelectorAll('button[data-v]')].some(x => NG[x.dataset.v] === b.dataset.g && x.querySelector('.badge') && !x.querySelector('.badge').hidden));
+    b.classList.toggle('hasb', [...nav.querySelectorAll('button[data-v]')].some(x => NG[x.dataset.v] === b.dataset.g && x.querySelector('.badge') && !x.querySelector('.badge').hidden));
   });
 }
 $('nav').onclick = e => {
