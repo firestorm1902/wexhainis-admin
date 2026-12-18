@@ -218,6 +218,10 @@ tr.rm td{padding-top:0;padding-bottom:0;font-size:0;line-height:0;opacity:0;bord
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
 html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.spin{pointer-events:none;opacity:.85}.spin::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.5em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spinr .7s linear infinite}
+.skv{display:inline-block;vertical-align:middle;width:3.2em;height:.95em;border-radius:6px;background:linear-gradient(100deg,var(--line) 30%,rgb(128 128 128 / .3) 50%,var(--line) 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin::before,.skv{animation:none}}
 </style>
 </head>
 <body>
@@ -295,7 +299,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.40.1';
+const APP_VERSION = '1.40.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1612,7 +1616,7 @@ async function ptNow() {
 
 function versionsCard() {
   const users = userList().filter(u => !u.deleted), wk = Date.now() - 7 * 864e5;
-  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Versionen &amp; Update erzwingen</h2><button class="btn" data-a="verReload">Neu prüfen</button></div>';
+  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Versionen &amp; Update erzwingen</h2><button class="btn' + (S.liveVer.sl == null || S.liveVer.st == null ? ' spin' : '') + '" data-a="verReload">' + (S.liveVer.sl == null || S.liveVer.st == null ? 'Prüfe …' : 'Neu prüfen') + '</button></div>';
   h += '<p class="mut" style="font-size:.85rem">Aktuelle Version = was gerade auf GitHub Pages liegt. Darunter: welche Versionen in den letzten 7 Tagen genutzt wurden.</p><div class="cols">';
   ['sl', 'st'].forEach(a => {
     const lv = S.liveVer[a], cfg = S.appCfg[a], by = {};
@@ -1620,7 +1624,7 @@ function versionsCard() {
     const vers = Object.keys(by).sort((x, y) => verLess(x, y) ? 1 : -1);
     const old = lv && lv !== '?' ? vers.filter(v => verLess(v, lv)).reduce((n, v) => n + by[v].length, 0) : 0;
     const oldOn = lv && lv !== '?' ? users.filter(u => isOn(a, u.id) && verLess((seenOf(a, u.id) || {}).v || '0', lv)).length : 0;
-    h += '<div style="border:1px solid var(--line);border-radius:12px;padding:12px"><b>' + APPN[a] + '</b> <span class="mut">· aktuell </span><b>' + (lv == null ? '…' : esc(lv)) + '</b>' +
+    h += '<div style="border:1px solid var(--line);border-radius:12px;padding:12px"><b>' + APPN[a] + '</b> <span class="mut">· aktuell </span><b>' + (lv == null ? '<i class="skv"></i>' : esc(lv)) + '</b>' +
       (old ? ' <span class="tag warn">' + old + ' mit älterer Version' + (oldOn ? ', ' + oldOn + ' gerade online' : '') + '</span>' : vers.length ? ' <span class="tag ok">alle aktuell</span>' : '') +
       '<div style="margin:8px 0">' + (vers.length ? vers.map(v => '<span class="chip" title="' + esc(by[v].map(u => u.name).join(', ')) + '"><b>v' + esc(v) + '</b> ' + by[v].length + '×' + (lv && lv !== '?' && verLess(v, lv) ? ' <span class="warnTxt">alt</span>' : '') + '</span>').join('') : '<span class="mut">Keine Nutzung in den letzten 7 Tagen.</span>') + '</div>' +
       '<small class="mut">Zuletzt erzwungen: ' + (cfg && cfg.force ? dtt(cfg.force) + (cfg.byName || cfg.by ? ' von ' + esc(a === 'sl' ? (cfg.byName || uname(cfg.by)) : cfg.by) : '') + (cfg.v ? ' (v' + esc(cfg.v) + ')' : '') : 'noch nie') + '</small>' +
