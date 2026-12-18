@@ -290,7 +290,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.39.4';
+const APP_VERSION = '1.39.5';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -326,6 +326,24 @@ const RM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').m
 let lastRow = null;
 document.addEventListener('click', e => { const b = e.target.closest('[data-a],[data-m]'); lastRow = b ? b.closest('tr,.todo,.chip,.msg,li') : null; }, true);
 // Gelöschtes fällt in einen Mülleimer: Kopie der Zeile schrumpft, kippt und fällt hinein, der Deckel klappt auf
+// Haken-Animation bei „Erledigt“, „Genehmigen“, „Freischalten“ & Co.
+function checkPop(b) {
+  try {
+    if (RM() || !b || b.disabled) return;
+    const r = b.getBoundingClientRect(); if (!r.width) return;
+    const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true');
+    d.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;width:60px;height:60px;border-radius:50%;background:#34c759;box-shadow:0 6px 20px rgba(52,199,89,.5);left:' + (r.left + r.width / 2 - 30) + 'px;top:' + (r.top + r.height / 2 - 30) + 'px';
+    d.innerHTML = '<svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12.5l3.8 3.8 7.2-8" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1"/></svg>';
+    document.body.appendChild(d);
+    d.querySelector('path').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 320, delay: 140, easing: 'ease-out', fill: 'both' });
+    d.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .4 }, { transform: 'scale(1)', opacity: 1, offset: .78 }, { transform: 'translateY(-14px) scale(.85)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).onfinish = () => d.remove();
+  } catch (e) {}
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return;
+  const t = (b.textContent || '').trim();
+  if (/^(✓\s*)?(Erledigt|Genehmigen|Annehmen|Freischalten|Freigeben|Gelesen|Bestätigen)/.test(t) || t === '✓' || /^Stundentracker freigeben/.test(t)) checkPop(b);
+}, true);
 function binDrop(el) {
   try {
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
