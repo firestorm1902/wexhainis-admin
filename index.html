@@ -253,7 +253,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.38.1';
+const APP_VERSION = '1.38.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -296,7 +296,7 @@ const S = {
   user: null, isSuper: false, me: '', view: 'home',
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
   stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null },
-  mf: { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }, sel: new Set(),
+  mf: { q: '', status: '', role: '', std: '', grp: '', nr: '', sort: 'name' }, sel: new Set(),
   inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 100, logHome: [], stdlogHome: [], msgsNew: [], msgsAll: false, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
 let F = {}, db, auth;
@@ -654,7 +654,9 @@ const kindIcon = k => ({ bug: '🐞', idea: '💡' }[k] || '✉️');
 function filteredMembers() {
   const f = S.mf, q = f.q.trim().toLowerCase();
   let l = userList().filter(u => {
-    if (q && !((u.name || '') + ' ' + (u.email || '') + ' ' + u.id).toLowerCase().includes(q)) return false;
+    if (q && !((u.name || '') + ' ' + (u.email || '') + ' ' + u.id + ' ' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : '')).toLowerCase().includes(q)) return false;
+    if (f.nr === 'yes' && !(Number.isInteger(u.mnr) && u.mnr > 0)) return false;
+    if (f.nr === 'no' && Number.isInteger(u.mnr) && u.mnr > 0) return false;
     if (f.status === 'delreq') { if (!u.delreq || u.deleted) return false; }
     else if (f.status === 'std') { if (u.std !== true || u.deleted) return false; }
     else if (f.status === 'slBlock' || f.status === 'stdBlock') { if (!u[f.status] || u.deleted) return false; }
@@ -674,10 +676,11 @@ function vMembers() {
   const f = S.mf, list = filteredMembers(), y = S.stdYear;
   const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
   let h = '<h1>Mitglieder</h1><p class="sub mut">Ein Profil gilt für beide Apps. Sperren und Entfernen wirken in Strichliste und Stundentracker gleichzeitig.</p>';
-  h += '<div class="bar"><input type="search" id="mfQ" placeholder="Name, E-Mail oder Nutzer-ID" value="' + esc(f.q) + '" />' +
+  h += '<div class="bar"><input type="search" id="mfQ" placeholder="Name, E-Mail, Mitgliedsnr. oder Nutzer-ID" value="' + esc(f.q) + '" />' +
     '<select id="mfS">' + opt('', 'Status: alle außer entfernt', f.status) + opt('aktiv', 'aktiv', f.status) + opt('wartend', 'wartet', f.status) + opt('gesperrt', 'gesperrt', f.status) + opt('entfernt', 'entfernt', f.status) + opt('delreq', 'mit Löschantrag', f.status) + opt('slBlock', 'Strichliste gesperrt', f.status) + opt('stdBlock', 'Stunden gesperrt', f.status) + opt('std', 'Stundentracker frei', f.status) + '</select>' +
     '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Strichliste)', f.role) + opt('kasse', 'Kassenwart', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
     '<select id="mfT">' + opt('', 'Stundentracker: alle', f.std) + opt('yes', 'freigegeben', f.std) + opt('no', 'nicht freigegeben', f.std) + '</select>' +
+    '<select id="mfN">' + opt('', 'Mitgliedsnr.: alle', f.nr) + opt('yes', 'mit Mitgliedsnr.', f.nr) + opt('no', 'ohne Mitgliedsnr.', f.nr) + '</select>' +
     '<select id="mfG">' + opt('', 'Gruppe: alle', f.grp) + groups().map(g => opt(g.id, g.name, f.grp)).join('') + opt('-', 'ohne Gruppe', f.grp) + '</select>' +
     '<select id="mfO">' + opt('name', 'Sortierung: Name', f.sort) + opt('new', 'Neueste zuerst', f.sort) + opt('hours', 'Stunden ' + y, f.sort) + '</select>' +
     '<button class="btn" data-a="xlsMembers">Excel</button><span class="mut">' + list.length + ' Personen</span></div>';
@@ -1837,7 +1840,7 @@ document.addEventListener('click', e => {
 })();
 function go(v) {
   const [view, arg] = v.split(':');
-  if (view === 'members') { S.mf = { q: '', status: '', role: '', std: '', grp: '', sort: 'name' }; if (arg === 'std') S.mf.std = 'yes'; else if (arg) S.mf.status = arg; if (arg === 'aktiv') S.mf.status = 'aktiv'; }
+  if (view === 'members') { S.mf = { q: '', status: '', role: '', std: '', grp: '', nr: '', sort: 'name' }; if (arg === 'std') S.mf.std = 'yes'; else if (arg) S.mf.status = arg; if (arg === 'aktiv') S.mf.status = 'aktiv'; }
   if (view === 'hours') S.hoursF = arg || '';
   if (view === 'online') S.onF = arg || '';
   S.view = view; renderNow(); window.scrollTo(0, 0);
@@ -1965,7 +1968,7 @@ document.addEventListener('change', e => {
     });
     return;
   }
-  const mf = { mfS: 'status', mfR: 'role', mfT: 'std', mfG: 'grp', mfO: 'sort' }[t.id]; if (mf) { S.mf[mf] = t.value; return render(); }
+  const mf = { mfS: 'status', mfR: 'role', mfT: 'std', mfG: 'grp', mfN: 'nr', mfO: 'sort' }[t.id]; if (mf) { S.mf[mf] = t.value; return render(); }
   if (t.id === 'hY') { S.stdYear = t.value; listenStd(); return render(); }
   if (t.id === 'hF') { S.hoursF = t.value; return render(); }
   if (t.id === 'rcF') { S.reconF = t.value; return render(); }
