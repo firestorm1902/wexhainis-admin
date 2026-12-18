@@ -290,7 +290,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.39.6';
+const APP_VERSION = '1.39.7';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -350,8 +350,8 @@ function binDrop(el) {
     const cs = getComputedStyle(el), bin = document.createElement('div'), g = document.createElement('div');
     const bx = innerWidth / 2, by = innerHeight - 120;
     bin.setAttribute('aria-hidden', 'true');
-    bin.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;width:46px;height:52px;left:' + (bx - 23) + 'px;top:' + (by - 26) + 'px;color:#ff6b6b;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))';
-    bin.innerHTML = '<svg viewBox="0 0 24 27" width="46" height="52" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g class="bl" style="transform-origin:5px 6px"><path d="M3 6h18M9 6V3.5h6V6"/></g><path d="M5 9l1.2 14a2 2 0 002 1.8h7.6a2 2 0 002-1.8L19 9M10 12.5v8M14 12.5v8"/></svg>';
+    bin.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;left:' + (bx - 32) + 'px;top:' + (by - 32) + 'px;color:#fff;background:#e5484d;box-shadow:0 0 0 4px rgba(255,255,255,.2),0 8px 26px rgba(229,72,77,.65)';
+    bin.innerHTML = '<svg viewBox="0 0 24 27" width="34" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="bl" style="transform-origin:5px 6px"><path d="M3 6h18M9 6V3.5h6V6"/></g><path d="M5 9l1.2 14a2 2 0 002 1.8h7.6a2 2 0 002-1.8L19 9M10 12.5v8M14 12.5v8"/></svg>';
     let bg = cs.backgroundColor; if (!bg || /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) bg = getComputedStyle(document.body).backgroundColor || '#222';
     const w = Math.min(r.width, innerWidth - 20);
     g.setAttribute('aria-hidden', 'true');
