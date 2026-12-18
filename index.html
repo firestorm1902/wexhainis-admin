@@ -253,7 +253,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.38.0';
+const APP_VERSION = '1.38.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1331,7 +1331,7 @@ function pushTestCard() {
     '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0"><input type="checkbox" id="rsOn"' + (rcf.on === false ? '' : ' checked') + '> Automatisch nachsenden</label>' +
     '<input id="rsAt" type="text" inputmode="text" value="' + esc(S.rsDraft != null ? S.rsDraft : rcAt.map(m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : m).join(', ')) + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box">' +
     '<div class="bar" style="margin-top:8px"><button class="btn pri" data-a="rsSave">Speichern</button><button class="btn" data-a="rsDef">Standard</button><span class="mut">aktuell: ' + (rcf.on === false ? 'aus' : esc(rcTxt)) + '</span></div></div></details>' +
-    cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wie oft? <select id="simRep" style="font:inherit;font-size:16px"><option value="1">einmal</option><option value="2">2× (alle 5 Min.)</option><option value="3">3× (alle 5 Min.)</option><option value="5">5× (alle 5 Min.)</option><option value="10">10× (alle 5 Min.)</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button></div>' +
+    cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wie oft? <select id="simRep" style="font:inherit;font-size:16px"><option value="1">einmal</option><option value="2">2× (alle 5 Min.)</option><option value="3">3× (alle 5 Min.)</option><option value="5">5× (alle 5 Min.)</option><option value="10">10× (alle 5 Min.)</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button><button class="btn" data-a="simBoth">Aus beiden (alle Handys)</button></div>' +
     (c.simlater && c.simlater.at ? '<p style="font-size:.85rem">⏳ Nächste Nachricht ca. ' + new Date(c.simlater.at).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) + (c.simlater.left ? ', danach noch ' + c.simlater.left + '× alle ' + (c.simlater.every || 5) + ' Min.' : '') + ' (der Server prüft alle 5 Min., es kann bis zu 5 Min. später werden) <button class="btn" data-a="simCancel">Abbrechen</button></p>' : '') +
     (sr ? '<p class="mut" style="font-size:.85rem"><small>' + dtt(sr.t) + esc(kenn(sr.rid, sr.t)) + ' – ' + esc([ln(sr.sl, 'Strichliste'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
   const hm = t => new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
@@ -1885,6 +1885,7 @@ document.addEventListener('click', async e => {
   if (a === 'simCancel') return F.updateDoc(F.doc(db, 'config', 'pushtest'), { simlater: F.deleteField() }).then(() => toast('Geplante Nachricht abgebrochen')).catch(e => toast('Fehler: ' + (e.code || e.message)));
   if (a === 'simSl') return simSend('sl');
   if (a === 'simStd') return simSend('std');
+  if (a === 'simBoth') return simSend('both');
   if (a === 'menuToggle') return menuToggle();
   if (a === 'lossToggle') return lossToggle();
   if (a === 'probeOff') return probeSet(false);
