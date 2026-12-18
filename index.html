@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="theme-color" content="#141414" />
+<script>try{var __m=localStorage.getItem("wexadmin_theme");if(__m==="dark"||__m==="light")document.documentElement.dataset.theme=__m}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="WexSuperAdmin" />
@@ -20,7 +21,8 @@
 <title>WexSuperAdmin</title>
 <style>
 :root{--bg:oklch(.965 .008 90);--ink:#141414;--mu:#5c574b;--line:rgb(0 0 0 / .1);--wy:#f5c000;--wy2:#fff2bf;--card:#fff;--dlg:#fff;--edge:0 0 0 0 transparent;--on-pen:#fff;--r:12px;--gap:8px;--pen:oklch(.5 .17 27);--pet:oklch(.5 .12 150);--blu:oklch(.5 .14 255);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:oklch(.16 .004 90);--ink:#f1ede2;--mu:#aaa392;--line:rgb(255 255 255 / .1);--card:oklch(.2 .004 90);--dlg:oklch(.25 .005 90);--edge:inset 0 1px 0 rgb(255 255 255 / .06);--on-pen:#141414;--wy2:#3a3215;--pen:oklch(.78 .13 27);--pet:oklch(.78 .12 150);--blu:oklch(.78 .11 255);color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:oklch(.16 .004 90);--ink:#f1ede2;--mu:#aaa392;--line:rgb(255 255 255 / .1);--card:oklch(.2 .004 90);--dlg:oklch(.25 .005 90);--edge:inset 0 1px 0 rgb(255 255 255 / .06);--on-pen:#141414;--wy2:#3a3215;--pen:oklch(.78 .13 27);--pet:oklch(.78 .12 150);--blu:oklch(.78 .11 255);color-scheme:dark}}
+:root[data-theme=dark]{--bg:oklch(.16 .004 90);--ink:#f1ede2;--mu:#aaa392;--line:rgb(255 255 255 / .1);--card:oklch(.2 .004 90);--dlg:oklch(.25 .005 90);--edge:inset 0 1px 0 rgb(255 255 255 / .06);--on-pen:#141414;--wy2:#3a3215;--pen:oklch(.78 .13 27);--pet:oklch(.78 .12 150);--blu:oklch(.78 .11 255);color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1,h2,h3{font-family:Oswald,system-ui,sans-serif;font-weight:700;letter-spacing:.01em;margin:0}
@@ -213,6 +215,9 @@ tr.rm td{padding-top:0;padding-bottom:0;font-size:0;line-height:0;opacity:0;bord
   .odc,#navpill,#toast .ti,.fadein,.ck circle,.ck path,.skel i,.btn.hold.rel::after,tr.rm td,.rm:not(tr){animation:none!important;transition:none!important}
   .ck circle,.ck path{stroke-dashoffset:0}
 }
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
+html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
 </style>
 </head>
 <body>
@@ -290,7 +295,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.39.7';
+const APP_VERSION = '1.40.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1867,6 +1872,7 @@ function vKonto() {
   return '<h2 style="margin:0 0 12px">Mein Konto</h2><div class="kp"><span class="kav">' + esc(String(S.me || '?').trim().charAt(0).toUpperCase()) + '</span><div class="kpt"><b>' + esc(S.me || '') + '</b><small>Super-Admin</small><small>' + esc((S.user && S.user.email) || '') + '</small></div></div>' +
     '<div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
     '<div class="kg" style="padding:12px 14px"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
+    '<div class="kg">' + kRow('themeToggle', 'look', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + '</div>' +
     '<div class="kg">' + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') + '</div>' +
     '<div class="kg">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
 }
@@ -1939,6 +1945,38 @@ async function ndNotice() {
 })();
 const handMode = () => { try { return localStorage.getItem('wex_hand') || ''; } catch (e) { return ''; } };
 function setHand(v) { try { if (v) localStorage.setItem('wex_hand', v); else localStorage.removeItem('wex_hand'); } catch (e) { } const r = document.documentElement; r.classList.toggle('oh', !!v); r.classList.toggle('ohl', v === 'left'); renderNow(); }
+/* Hell/Dunkel-Wechsel: heller bzw. dunkler Kreis breitet sich von der Fingerstelle aus */
+var thX = null, thY = null;
+addEventListener('pointerdown', function (e) { thX = e.clientX; thY = e.clientY; }, true);
+function themeSwap(cur, next, set) {
+  var R = document.documentElement, red = false;
+  try { red = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  if (!cur || cur === next || red || !document.body) { set(); return; }
+  var x = thX == null ? innerWidth - 40 : thX, y = thY == null ? 40 : thY;
+  if (document.startViewTransition) {
+    try {
+      var t = document.startViewTransition(set);
+      t.ready.then(function () {
+        var rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        R.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + rad + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' });
+      }).catch(function () {});
+      return;
+    } catch (e) {}
+  }
+  R.classList.add('thx'); set(); setTimeout(function () { R.classList.remove('thx'); }, 500);
+}
+
+const themeMode = () => { try { const m = localStorage.getItem('wexadmin_theme'); return m === 'dark' || m === 'light' ? m : 'auto'; } catch (e) { return 'auto'; } };
+const themeEff = m => m === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : m;
+function themeCycle() {
+  const cur = themeMode(), nx = cur === 'auto' ? 'light' : cur === 'light' ? 'dark' : 'auto';
+  themeSwap(themeEff(cur), themeEff(nx), function () {
+    try { if (nx === 'auto') localStorage.removeItem('wexadmin_theme'); else localStorage.setItem('wexadmin_theme', nx); } catch (e) { }
+    if (nx === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = nx;
+    renderNow();
+  });
+  toast(nx === 'auto' ? 'Darstellung: wie das Handy' : nx === 'light' ? 'Heller Modus' : 'Dunkler Modus');
+}
 function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Strichliste und WexStunden'); renderNow(); }
 
 /* Neues Menü: Bereichsauswahl klappt auf und zu; breite Tabellen werden auf dem Handy zu Karten */
@@ -2065,6 +2103,7 @@ document.addEventListener('click', async e => {
   if (a === 'simStd') return simSend('std');
   if (a === 'simBoth') return simSend('both');
   if (a === 'menuToggle') return menuToggle();
+  if (a === 'themeToggle') return themeCycle();
   if (a === 'lossToggle') return lossToggle();
   if (a === 'probeOff') return probeSet(false);
   if (a === 'ptSave') return ptSave();
