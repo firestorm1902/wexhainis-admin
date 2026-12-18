@@ -295,7 +295,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.40.0';
+const APP_VERSION = '1.40.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -408,6 +408,21 @@ function odo() {
 }
 // Tab-Markierung gleitet zum neuen Tab und streckt sich dabei
 let pillX = null;
+// Fortschrittsbalken wachsen von links auf ihren Wert (nur beim ersten Anzeigen, nach Ansichtswechsel oder bei neuem Wert)
+const barSeen = new Map(); let barSig = null, barT = 0;
+function barRun() {
+  if (RM()) return;
+  const sg = String(S.view); if (sg !== barSig) { barSig = sg; barSeen.clear(); }
+  document.querySelectorAll('.progress > i').forEach((b, n) => {
+    if (b.dataset.bo) return; b.dataset.bo = '1';
+    const w = b.style.width || '', key = w + '|' + (b.parentElement ? b.parentElement.className : '');
+    if (barSeen.get(n) === key) return; barSeen.set(n, key);
+    if (!w) return;
+    b.style.transformOrigin = 'left center';
+    b.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 800, delay: Math.min(n, 12) * 40, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  });
+}
+new MutationObserver(() => { if (barT) return; barT = setTimeout(() => { barT = 0; try { barRun(); } catch (e) {} }, 70); }).observe(document.body, { childList: true, subtree: true });
 function navPill() {
   const nb = $('navb'); if (!nb) return;
   let p = $('navpill'); if (!p) { nb.insertAdjacentHTML('afterbegin', '<span id="navpill"></span>'); p = $('navpill'); }
