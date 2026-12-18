@@ -253,7 +253,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.38.3';
+const APP_VERSION = '1.38.4';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -477,7 +477,7 @@ function pushEvTxt(d) {
 function pushDevList(id) {
   const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]]];
   return apps.map(([k, name, x]) => {
-    const keys = x && x.keys ? x.keys : [];
+    const keys = (x && x.keys ? x.keys : []).slice().sort((p, q) => devLast((x.devs || {})[q] || {}) - devLast((x.devs || {})[p] || {}));
     let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) + (d.sc && d.sc.length ? ' · System hat das Push-Abo gewechselt: ' + d.sc.map(x => esc(dtt(x))).join(', ') : '') + pushEvTxt(d) : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
     return h;
   }).join('');
@@ -1314,6 +1314,14 @@ function autoColl() { // lange Karten klappen von selbst zu; der Zustand bleibt 
   });
 }
 document.addEventListener('click', e => { const sm = e.target.closest('details.coll2 > summary'); if (!sm) return; const d = sm.parentNode; setTimeout(() => { const k = d.dataset.ck; if (d.open) { collOpen.add(k); collShut.delete(k); } else { collShut.add(k); collOpen.delete(k); } }, 0); });
+// Zuletzt aktiv eines Push-Geräts: jüngster Zeitpunkt aus Anmeldung, Öffnen der App, Hintergrund-Prüfung oder Erneuerung
+const devLast = d => Math.max(+d.t || 0, +d.r || 0, ...(d.ev || []).map(v => +v.t || 0), ...(d.bg || []).map(v => +v.t || 0));
+function ptDevList() { // Geräte des Super-Admins (beide Apps), zuletzt aktive zuerst
+  const uid = S.user && S.user.uid, out = [];
+  [['sl', S.push], ['std', S.stdPush]].forEach(([a, m]) => { const x = (m || {})[uid]; if (!x) return;
+    (x.keys || []).forEach(k => { const d = (x.devs || {})[k] || {}; out.push({ k: a + '_' + k, a, n: d.n || 'unbekanntes Gerät', last: devLast(d) }); }); });
+  return out.sort((p, q) => q.last - p.last);
+}
 function pushTestCard() {
   const c = S.pushTest || {}, d = ptDraft();
   const last = ((S.pushTest || {}).last || []).slice(0, 5); // vom Server in config/pushtest.last geschrieben
@@ -1324,6 +1332,10 @@ function pushTestCard() {
     '<input type="time" id="ptT" style="width:auto" aria-label="Uhrzeit" value="' + esc((S.ptSel || {}).v || '08:00') + '" /> Uhr <button class="btn" data-a="ptAdd">+ Uhrzeit</button></div>' + (d.times.length ? '' : '<div class="mut" style="font-size:.85rem;margin-top:4px">Noch keine Uhrzeit – Uhrzeit wählen und „+ Uhrzeit“ tippen. Es können mehrere eingetragen werden.</div>') + '</div>';
   h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
   h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> WexGetränke (Strichliste)</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label></div></div>';
+  { const sel = (c.devs || []).filter(x => typeof x === 'string'), L = ptDevList();
+    h += '<div style="margin:8px 0"><b>Auf welchen Geräten / Browsern</b> <span class="mut" style="font-size:.85rem">(gilt für alle Tests: Test-Push und Mitglieder-Nachricht)</span><div style="margin-top:4px">' +
+      (L.length ? L.map(x => '<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" data-ptdev="' + esc(x.k) + '"' + (sel.includes(x.k) ? ' checked' : '') + ' /><span>' + esc(x.n) + ' <span class="mut" style="font-size:.8rem">· ' + (x.a === 'std' ? 'WexStunden' : 'Strichliste') + (x.last ? ' · zuletzt aktiv ' + esc(dtt(x.last)) : '') + '</span></span></label>').join('') : '<span class="mut">Keine Geräte mit Push-Anmeldung gefunden.</span>') +
+      '</div><div class="mut" style="font-size:.85rem;margin-top:4px">' + (sel.length ? 'Nur an die angehakten Geräte. <button class="btn sm" data-a="ptDevAll">Alle Geräte</button>' : 'Nichts angehakt = alle Geräte.') + '</div></div>'; }
   h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'std' ? 'WexStunden' : 'WexGetränke')).join(' + ')) : 'keine geplante Test-Push') + (c.tick ? ' · Server zuletzt geprüft: ' + esc(dtt(c.tick)) : ' · Server noch nie geprüft') + '</span>') + '</div>';
   if (last.length) h += '<p class="mut" style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '<br><button class="btn" data-a="ptClr" data-k="last" style="margin-top:6px">Verlauf löschen</button></p>';
   h += '</div></details>';
@@ -1893,6 +1905,7 @@ document.addEventListener('click', async e => {
   if (a === 'lossToggle') return lossToggle();
   if (a === 'probeOff') return probeSet(false);
   if (a === 'ptSave') return ptSave();
+  if (a === 'ptDevAll') return F.setDoc(F.doc(db, 'config', 'pushtest'), { devs: [] }, { merge: true }).then(() => toast('Tests gehen wieder an alle Geräte')).catch(e => toast('Fehler: ' + (e.code || e.message)));
   if (a === 'ptReset') { S.ptEdit = null; return render(); }
   if (a === 'ptDel') { const d = ptDraft(); d.times.splice(+b.dataset.i, 1); d.dirty = true; return render(); }
   if (a === 'ptAdd') { const v = ((document.getElementById('ptT') || {}).value || '').slice(0, 5), d = ptDraft(); S.ptSel = { v }; if (!/^\d{2}:\d{2}$/.test(v)) return toast('Bitte eine Uhrzeit wählen'); if (!d.times.includes(v)) d.times.push(v); d.times.sort(); d.dirty = true; return render(); }
@@ -1977,6 +1990,7 @@ document.addEventListener('change', e => {
   if (t.id === 'bkApp') { BK.app = t.value; return render(); }
   if (t.id === 'ptOn') { const d = ptDraft(); d.on = t.checked; d.dirty = true; return render(); }
   if (t.dataset && t.dataset.ptday) { const d = ptDraft(), n = +t.dataset.ptday; d.days = t.checked ? [...new Set(d.days.concat(n))] : d.days.filter(x => x !== n); d.dirty = true; return render(); }
+  if (t.dataset && t.dataset.ptdev) { const k = t.dataset.ptdev, cur = ((S.pushTest || {}).devs || []).filter(x => typeof x === 'string'), nx = t.checked ? [...new Set(cur.concat(k))] : cur.filter(x => x !== k); S.pushTest = Object.assign({}, S.pushTest, { devs: nx }); render(); F.setDoc(F.doc(db, 'config', 'pushtest'), { devs: nx }, { merge: true }).catch(e => toast('Fehler: ' + (e.code || e.message))); return; }
   if (t.dataset && t.dataset.ptapp) { const d = ptDraft(), a = t.dataset.ptapp; d.apps = t.checked ? [...new Set(d.apps.concat(a))] : d.apps.filter(x => x !== a); d.dirty = true; return render(); }
   if (t.id === 'slP') { SL.preset = t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
   if (t.id === 'slD') { SL.days = +t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
