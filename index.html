@@ -290,7 +290,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.39.1';
+const APP_VERSION = '1.39.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -380,7 +380,7 @@ function dialog(text, buttons, opt = {}) {
     buttons.forEach((b, i) => {
       const e = document.createElement('button'); e.className = 'btn big' + (i === 0 ? (opt.danger ? ' dng' : ' pri') : ''); e.textContent = b;
       const done = () => { $('modal').hidden = true; res({ i, v: opt.input != null ? inp.value : null }); };
-      if (i === 0 && opt.danger && opt.input == null) { // Gedrückt halten zum Bestätigen (Tastatur: Enter/Leertaste bestätigt sofort)
+      if (i === 0 && (opt.danger || /^(Abmelden|Ersetzen|Überschreiben|Ja, überschreiben|Beenden|Ausschalten|Zurücksetzen|Update erzwingen)/.test(b)) && opt.input == null) { // Gedrückt halten zum Bestätigen (Tastatur: Enter/Leertaste bestätigt sofort)
         e.classList.add('hold'); e.textContent = b + ' · gedrückt halten'; e.setAttribute('aria-label', b + ' (gedrückt halten oder Eingabetaste)');
         let raf = 0, t0 = 0; const MS = RM() ? 350 : 800;
         const stop = () => { cancelAnimationFrame(raf); raf = 0; e.classList.add('rel'); e.style.setProperty('--hp', 0); };
