@@ -19,8 +19,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet" />
 <title>WexSuperAdmin</title>
 <style>
-:root{--bg:#f6f3ea;--ink:#141414;--mu:#5c574b;--line:#d8d1bf;--wy:#f5c000;--wy2:#fff2bf;--card:#fff;--pen:#c62828;--pet:#1f6b3b;--blu:#1d4f91;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#121211;--ink:#f1ede2;--mu:#aaa392;--line:#3a372f;--card:#1e1d1a;--wy2:#3a3215;--pen:#ff7366;--pet:#6cc58a;--blu:#8db6ef;color-scheme:dark}}
+:root{--bg:oklch(.965 .008 90);--ink:#141414;--mu:#5c574b;--line:rgb(0 0 0 / .1);--wy:#f5c000;--wy2:#fff2bf;--card:#fff;--dlg:#fff;--edge:0 0 0 0 transparent;--on-pen:#fff;--r:12px;--gap:8px;--pen:oklch(.5 .17 27);--pet:oklch(.5 .12 150);--blu:oklch(.5 .14 255);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:oklch(.16 .004 90);--ink:#f1ede2;--mu:#aaa392;--line:rgb(255 255 255 / .1);--card:oklch(.2 .004 90);--dlg:oklch(.25 .005 90);--edge:inset 0 1px 0 rgb(255 255 255 / .06);--on-pen:#141414;--wy2:#3a3215;--pen:oklch(.78 .13 27);--pet:oklch(.78 .12 150);--blu:oklch(.78 .11 255);color-scheme:dark}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1,h2,h3{font-family:Oswald,system-ui,sans-serif;font-weight:700;letter-spacing:.01em;margin:0}
@@ -29,8 +29,8 @@ a{color:var(--blu)}.mut{color:var(--mu)}small{font-size:.8rem}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;background:#141414;color:#f1ede2;padding:10px 18px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
 header h1{font-size:1.15rem;flex:1}header h1 b{color:var(--wy)}
 header .who{font-size:.85rem;opacity:.85}
-header button{background:transparent;border:1px solid #555;color:#f1ede2;border-radius:8px;padding:6px 10px;font:inherit;font-size:.85rem;cursor:pointer}
-.wrap{display:flex;min-height:calc(100vh - 52px)}
+header button{background:transparent;border:1px solid rgb(255 255 255 / .12);color:#f1ede2;border-radius:8px;padding:6px 10px;font:inherit;font-size:.85rem;cursor:pointer}
+.wrap{display:flex;min-height:calc(100vh - 52px);min-height:calc(100dvh - 52px)}
 aside{width:210px;flex:none;border-right:1px solid var(--line);padding:14px 10px;background:var(--card)}
 aside button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;background:transparent;font:inherit;color:var(--ink);padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:2px}
 #navb{display:none}
@@ -38,7 +38,7 @@ html:not(.nmenu) .ngh{display:none}
 .ngh{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:12px 12px 4px}
 .ngh:first-child{padding-top:0}
 aside button:hover{background:var(--wy2)}aside button.on{background:var(--wy);color:#141414;font-weight:700}
-.badge{font-size:.72rem;font-weight:700;background:var(--pen);color:#fff;border-radius:20px;padding:1px 7px;min-width:20px;text-align:center}
+.badge{font-size:.72rem;font-weight:700;background:var(--pen);color:var(--on-pen);border-radius:20px;padding:1px 7px;min-width:20px;text-align:center}
 aside button.on .badge{background:#141414}
 main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1300px}
 .sub{margin:2px 0 16px}
@@ -47,7 +47,7 @@ main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1300px}
 .kpi:hover{border-color:var(--wy)}
 .kpi b{display:block;font:700 1.9rem/1.1 Oswald,system-ui,sans-serif}.kpi span{font-size:.82rem;color:var(--mu)}
 .kpi.warn b{color:var(--pen)}.kpi.ok b{color:var(--pet)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);box-shadow:var(--edge);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}.todo:first-of-type{border-top:0}
 .todo .t{flex:1;min-width:200px}
@@ -71,26 +71,26 @@ td select{padding:4px 6px;font-size:.85rem}
 .okTxt{color:var(--pet)}.warnTxt{color:var(--pen)}
 .msg{border-left:4px solid var(--line)}.msg.new{border-left-color:var(--wy)}.msg p{margin:6px 0;white-space:pre-line}
 .reply{background:var(--bg);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.88rem;white-space:pre-line}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--card);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.15);z-index:40;overflow:auto;padding:18px 20px 40px}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--dlg);border-left:1px solid var(--line);box-shadow:var(--edge),-10px 0 30px rgba(0,0,0,.15);z-index:40;overflow:auto;padding:18px 20px 40px}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:39}
 .dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:.88rem;margin:8px 0}.dl dt{color:var(--mu)}.dl dd{margin:0;overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 html.nmenu .acts:not(:has(> :not(button))),html.nmenu .bar:has(> button + button):not(:has(> :not(button))){display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button + button):not(:has(> :not(button))) > .btn{width:100%;min-height:44px;border-radius:12px;margin:0;padding:10px 12px;line-height:1.2;white-space:normal}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:60}
-.modal>div{background:var(--card);border-radius:16px;padding:18px;width:100%;max-width:420px}
+.modal>div{background:var(--dlg);border:1px solid var(--line);box-shadow:var(--edge);border-radius:16px;padding:18px;width:100%;max-width:420px}
 .modal p{white-space:pre-line;margin-top:0}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#141414;color:#fff;padding:10px 16px;border-radius:12px;z-index:70;font-size:.9rem;max-width:90vw}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge),0 6px 20px rgb(0 0 0 / .25);padding:10px 16px;border-radius:12px;z-index:70;font-size:.9rem;max-width:90vw}
 .login{max-width:380px;margin:12vh auto;padding:0 16px}
 .login input{width:100%;margin:6px 0 10px;padding:11px 12px}
 .login .btn{width:100%}
 .err{background:var(--wy2);border:1px solid var(--wy);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.9rem}
 .progress{height:8px;border-radius:5px;background:var(--line);overflow:hidden;min-width:70px}.progress i{display:block;height:100%;background:var(--wy)}.progress i.ok{background:var(--pet)}
 .empty{color:var(--mu);padding:14px 0}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}.dot.on{background:#2bb24c;box-shadow:0 0 0 3px rgba(43,178,76,.2)}.dot.rc{background:#c99c00}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}.dot.on{background:var(--pet);box-shadow:0 0 0 3px rgba(43,178,76,.2)}.dot.rc{background:#c99c00}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
-.sel-bar{position:sticky;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#141414;color:#fff;border-radius:12px;padding:8px 12px;margin-top:10px}
-.sel-bar .btn{background:#2a2a2a;color:#fff;border-color:#444}
+.sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
+.sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
 details.coll2{padding:0}
 details.coll2>summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:700;font-size:1.05rem;display:flex;align-items:center;justify-content:space-between;gap:10px}
 details.coll2>summary::-webkit-details-marker{display:none}
@@ -135,7 +135,7 @@ html.lowered body{padding-top:42vh!important}
   html.nmenu #navb button{isolation:isolate}
   html.nmenu #navb button.on svg{stroke:#141414;fill:none}
   html.nmenu #navb button.on::before{content:'';position:absolute;top:5px;left:calc(50% - 28px);width:56px;height:30px;border-radius:15px;background:var(--wy);z-index:-1}
-  html.nmenu #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:#e5484d;border:2px solid var(--card);box-sizing:content-box}
+  html.nmenu #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--pen);border:2px solid var(--card);box-sizing:content-box}
   html.nmenu #toast{bottom:84px}
   html.nmenu .sel-bar{bottom:76px}
   main{padding:14px 12px 60px}html.nmenu main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
@@ -173,6 +173,9 @@ html.nmenu .tag::before{content:'';display:inline-block;width:.5em;height:.5em;b
   html.nmenu table.cardtab.hascb td:nth-child(2)::before{display:none}
 }
   html.nmenu aside button.on,html.nmenu aside.open button,html.nmenu.oh aside button.on,html.nmenu.oh aside.open button{background:color-mix(in srgb,var(--wy) 12%,var(--card))}
+  :is(aside,.tw)[data-fade="r"]{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
+  :is(aside,.tw)[data-fade="l"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 12%);mask-image:linear-gradient(to right,transparent,#000 12%)}
+  :is(aside,.tw)[data-fade="lr"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent)}
 </style>
 </head>
 <body>
@@ -250,7 +253,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.37.8';
+const APP_VERSION = '1.38.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1337,14 +1340,14 @@ function pushTestCard() {
   const rcs = Object.entries(c.rc || {}).sort((x, y) => (y[1].s || 0) - (x[1].s || 0)).slice(0, 8), KIND = { test: 'Test-Push', sim: 'Mitglieder-Nachricht' };
   h += cdet('pt3', '📬 Empfang der letzten Tests (' + rcs.length + ')', false) + '<p class="mut" style="font-size:.85rem">Das Handy meldet zurück, wann die Meldung angezeigt wurde. <b>Offline-Test:</b> Handy ausschalten oder Flugmodus, Test senden, Handy wieder einschalten – der Push kommt nachträglich (bis 24 Std.), die Quittung folgt, sobald das Handy Netz hat. Diese Liste aktualisiert sich selbst.</p>' +
     (rcs.length ? rcs.map(([id, r]) => { const ent = Object.entries(r.e || {}), got = ent.filter(([k]) => (r.g || {})[k]).length, all = got === ent.length && ent.length > 0, kn = r.kind === 'sim' ? String(id).slice(-4).toUpperCase() : '';
-      return '<div style="margin:12px 0;padding:10px 12px;border:1px solid var(--line,#333);border-left:5px solid ' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + ';border-radius:10px;background:var(--bg)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(KIND[r.kind] || 'Test') + '</b>' + (kn ? '<span style="background:var(--wy,#f5c400);color:#141414;font-weight:800;letter-spacing:.06em;padding:2px 9px;border-radius:8px;font-size:.95rem">' + kn + '</span>' : '') + '<span class="mut" style="font-size:.82rem">' + dtt(r.s) + (r.kind === 'sim' ? ':' + new Date(r.s).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) : '') + '</span>' + ((r.rl || []).length ? '<span class="mut" style="font-size:.78rem;margin-left:auto">↻ ' + r.rl.length + '× erneut</span>' : '') + '<span style="margin-left:'+((r.rl||[]).length?'8px':'auto')+';font-size:.82rem;font-weight:700;color:' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + '">' + got + ' von ' + ent.length + '</span><button class="nm" data-a="ptClr" data-k="rc" data-id="' + esc(id) + '" title="Löschen">✕</button></div>' + nach(r, all, id) + ent.map(([k, n]) => { const g = (r.g || {})[k], ap = k.startsWith('std_') ? 'std' : 'sl'; return '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,#333);font-size:.85rem">' + (g ? '✅' : '⏳') + ' ' + esc(PAPP[ap]) + ' · ' + esc(n) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) + ' (nach ' + rcDur(g - r.s) + ')' : (r.v || {})[k] ? 'Push angekommen ' + dtt((r.v || {})[k]) + ':' + new Date((r.v || {})[k]).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) + ' (nach ' + rcDur((r.v || {})[k] - r.s) + '), aber noch nicht als angezeigt bestätigt' : 'noch nicht bestätigt, Push nicht angekommen') + '</span></div>'; }).join('') + '</div>'; }).join('') : '<p class="mut" style="font-size:.85rem">Noch keine Tests mit Quittung. Sie erscheinen nach dem nächsten Test-Push (die Apps müssen dafür die neueste Version haben).</p>') +
+      return '<div style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-left:5px solid ' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + ';border-radius:10px;background:var(--bg)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(KIND[r.kind] || 'Test') + '</b>' + (kn ? '<span style="background:var(--wy,#f5c400);color:#141414;font-weight:800;letter-spacing:.06em;padding:2px 9px;border-radius:8px;font-size:.95rem">' + kn + '</span>' : '') + '<span class="mut" style="font-size:.82rem">' + dtt(r.s) + (r.kind === 'sim' ? ':' + new Date(r.s).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) : '') + '</span>' + ((r.rl || []).length ? '<span class="mut" style="font-size:.78rem;margin-left:auto">↻ ' + r.rl.length + '× erneut</span>' : '') + '<span style="margin-left:'+((r.rl||[]).length?'8px':'auto')+';font-size:.82rem;font-weight:700;color:' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + '">' + got + ' von ' + ent.length + '</span><button class="nm" data-a="ptClr" data-k="rc" data-id="' + esc(id) + '" title="Löschen">✕</button></div>' + nach(r, all, id) + ent.map(([k, n]) => { const g = (r.g || {})[k], ap = k.startsWith('std_') ? 'std' : 'sl'; return '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:.85rem">' + (g ? '✅' : '⏳') + ' ' + esc(PAPP[ap]) + ' · ' + esc(n) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) + ' (nach ' + rcDur(g - r.s) + ')' : (r.v || {})[k] ? 'Push angekommen ' + dtt((r.v || {})[k]) + ':' + new Date((r.v || {})[k]).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) + ' (nach ' + rcDur((r.v || {})[k] - r.s) + '), aber noch nicht als angezeigt bestätigt' : 'noch nicht bestätigt, Push nicht angekommen') + '</span></div>'; }).join('') + '</div>'; }).join('') : '<p class="mut" style="font-size:.85rem">Noch keine Tests mit Quittung. Sie erscheinen nach dem nächsten Test-Push (die Apps müssen dafür die neueste Version haben).</p>') +
     (rcs.length ? '<div class="bar" style="margin-top:6px"><button class="btn" data-a="ptClr" data-k="rcall">Liste leeren</button></div>' : '') + '<div class="bar" style="margin-top:6px"><button class="btn" data-a="lossToggle">⚠️ Warnung bei Abo-Verlust: ' + (c.lossWarn === false ? 'aus' : 'an') + '</button></div><p class="mut" style="font-size:.8rem">Verliert eines deiner Handys das Push-Abo, bekommst du eine Meldung auf einem anderen angemeldeten Gerät (je Gerät höchstens alle 6 Std.).</p></div></details>';
   const pr = c.probe || {}, on = !!(pr.on && Date.now() < (pr.until || 0));
   h += cdet('pt4', '🔬 Messung (alle 5 Min.)', false) + '<p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Strichliste und WexStunden, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen (Strichliste), dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
     (on ? '<button class="btn" data-a="probeOff">Messung beenden</button><span class="mut">läuft bis ' + dtt(pr.until) + '</span>' : '<select id="probeH" style="width:auto" aria-label="Dauer">' + [1, 3, 6, 12, 24].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + ' Std.</option>').join('') + '</select><button class="btn pri" data-a="probeOn">Messung starten</button>') + '</div>';
   const pd = Object.entries(pr.dev || {}).sort((x, y) => (x[1].first || 0) - (y[1].first || 0));
   if (pr.start) h += '<p class="mut" style="font-size:.85rem">Gestartet ' + dtt(pr.start) + '. Jedes Abo wird einzeln ausgewertet; wer sich neu anmeldet, erscheint als neue Zeile.</p>';
-  if (pd.length) h += pd.map(([k, v]) => '<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--line,#333);border-radius:8px"><b>' + esc(PAPP[v.a || (k.startsWith('std_') ? 'std' : 'sl')]) + ' · ' + esc(v.n || k) + '</b> <span class="mut">· Abo ' + esc(k.replace(/^(sl|std)_/, '').slice(0, 6)) + (v.t0 ? ' · angemeldet ' + dtt(v.t0) : '') + '</span><br>' +
+  if (pd.length) h += pd.map(([k, v]) => '<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>' + esc(PAPP[v.a || (k.startsWith('std_') ? 'std' : 'sl')]) + ' · ' + esc(v.n || k) + '</b> <span class="mut">· Abo ' + esc(k.replace(/^(sl|std)_/, '').slice(0, 6)) + (v.t0 ? ' · angemeldet ' + dtt(v.t0) : '') + '</span><br>' +
     (v.lost ? '<span style="color:#ff7b6b">❌ verloren ' + dtt(v.lost) + '</span> <span class="mut">(' + esc(v.why || '') + ')' + (v.ok ? ' · letzte Zustellung ' + dtt(v.ok) : ' · nie zugestellt') + (v.t0 ? ' · ' + Math.round((v.lost - v.t0) / 60000) + ' Min nach der Anmeldung' : '') + '</span>'
       : '✅ läuft <span class="mut">· zuletzt zugestellt ' + (v.ok ? dtt(v.ok) : '–') + ' · ' + (v.cnt || 0) + ' Pushes' + (v.rg ? ' · Empfang bestätigt ' + dtt(v.rg) + (v.rs ? ' (nach ' + rcDur(v.rg - v.rs) + ')' : '') : '') + (v.err ? ' · Fehler: ' + esc(v.err) : '') + '</span>') + '</div>').join('');
   else if (on) h += '<p class="mut" style="font-size:.85rem">Warte auf den ersten Durchlauf (alle 5 Minuten) …</p>';
@@ -1997,6 +2000,10 @@ setInterval(() => { if (S.isSuper && !document.hidden && $('modal').hidden) rend
 setInterval(() => { if (S.isSuper && !document.hidden && U.token && Date.now() < U.exp && !U.busy) usageLoad(true); }, 120000);
 
 boot().catch(e => { console.error(e); $('vLoad').innerHTML = '<div class="err">Firebase konnte nicht geladen werden: ' + esc(e.message) + '</div>'; });
+const fadeUpd = el => { const m = el.scrollWidth - el.clientWidth; if (m < 4) return el.removeAttribute('data-fade'); const l = el.scrollLeft > 4, r = el.scrollLeft < m - 4; el.setAttribute('data-fade', l && r ? 'lr' : l ? 'l' : r ? 'r' : ''); };
+let fadeT; const fadeAll = () => { cancelAnimationFrame(fadeT); fadeT = requestAnimationFrame(() => document.querySelectorAll('aside, .tw').forEach(fadeUpd)); };
+document.addEventListener('scroll', e => { if (e.target && e.target.matches && e.target.matches('aside, .tw')) fadeUpd(e.target); }, true);
+window.addEventListener('resize', fadeAll); new MutationObserver(fadeAll).observe(document.body, { childList: true, subtree: true }); fadeAll();
 document.addEventListener('input', e => { if (e.target && e.target.id === 'rsAt') S.rsDraft = e.target.value; });
 </script>
 </body>
