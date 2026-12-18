@@ -253,7 +253,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.38.2';
+const APP_VERSION = '1.38.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1071,7 +1071,7 @@ function vUsage() {
 }
 
 /* ---------- Backups der Strichliste (Firebase Storage, Ordner backups/) ----------
-   Der Server legt sie an: täglich 3 Uhr (strichliste-backup-DATUM.json) und bei Tagesende (tag-….json); je 30 bleiben.
+   Der Server legt sie an: täglich 3 Uhr (strichliste-backup-DATUM.json) und beim Abschließen eines Tages (tag-….json); je 30 bleiben.
    Lesen darf nur der Super-Admin (Storage-Regeln). Einspielen geht in der Strichliste unter „Backup einspielen“. */
 const BK = { items: null, busy: false, err: null, cfg: null, st: null, t: 0, sel: new Set() };
 async function bkStorage() {
@@ -1126,7 +1126,7 @@ const bkApp = n => n.startsWith('wexstunden-') ? 'std' : 'sl';
 const BKAPP = { sl: 'Strichliste', std: 'WexStunden' };
 function bkKind(n) {
   const m = n.replace(/^wexstunden-/, '');
-  return m.startsWith('strichliste-backup-') || m.startsWith('backup-') ? ['täglich', 'b'] : m.startsWith('tag-') ? ['Tagesende', 'y'] : m.startsWith('einsatz-') ? ['Einsatz', 'y'] : m.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', ''];
+  return m.startsWith('strichliste-backup-') || m.startsWith('backup-') ? ['täglich', 'b'] : m.startsWith('tag-') ? ['Tag abgeschlossen', 'y'] : m.startsWith('einsatz-') ? ['Einsatz', 'y'] : m.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', ''];
 }
 const bkView = () => (BK.items || []).filter(x => (!BK.app || bkApp(x.name) === BK.app) && (!BK.kind || bkKind(x.name)[0] === BK.kind));
 // Backup sofort auf dem Server anlegen (Funktion serverBackup der Strichliste, prüft das Anmelde-Token auf Super-Admin)
@@ -1155,19 +1155,19 @@ async function backupAll() {
 function vBackups() {
   if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
   const last = (c, unit) => c && c.t ? '<b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' ' + unit : '') : 'noch keins';
-  let h = '<h1>Backups</h1><p class="sub mut">Backups von Strichliste und WexStunden im Firebase Storage. Der Server legt sie automatisch an – Strichliste jede Nacht um 3 Uhr und bei Tagesende, WexStunden um 3:30 Uhr und nach jeder Einsatz-Abrechnung – und auf Knopfdruck (hier oder in der App); je Art bleiben die letzten 30. Wiederherstellen: Datei herunterladen und in der jeweiligen App unter „Backup einspielen“ auswählen.</p>';
+  let h = '<h1>Backups</h1><p class="sub mut">Backups von Strichliste und WexStunden im Firebase Storage. Der Server legt sie automatisch an – Strichliste jede Nacht um 3 Uhr und beim Abschließen eines Tages, WexStunden um 3:30 Uhr und nach jeder Einsatz-Abrechnung – und auf Knopfdruck (hier oder in der App); je Art bleiben die letzten 30. Wiederherstellen: Datei herunterladen und in der jeweiligen App unter „Backup einspielen“ auswählen.</p>';
   h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'all' ? 'Sichere alles …' : '💾 Alles sichern') + '</button><button class="btn" data-a="bkNow" data-app="sl"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'sl' ? 'Sichere …' : 'Nur Strichliste') + '</button><button class="btn" data-a="bkNow" data-app="std"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'std' ? 'Sichere …' : 'Nur WexStunden') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button></div>';
   h += '<p class="mut" style="margin:-4px 0 10px">Letztes Backup Strichliste: ' + last(BK.cfg, 'Buchungen') + '<br>Letztes Backup WexStunden: ' + last(BK.stdCfg, 'Stunden-Einträge') + '</p>';
   if (BK.err) h += '<div class="err">' + esc(BK.err) + '</div>';
   if (!BK.items) return h + (BK.err ? '' : '<div class="card empty">Backups werden geladen …</div>');
   ['sl', 'std'].forEach(a => { const n = BK.items.find(x => bkApp(x.name) === a); if (!n || Date.now() - n.t > 2 * 864e5) h += '<div class="err">' + BKAPP[a] + ': ' + (n ? 'das neueste Backup ist älter als 2 Tage' : 'noch kein Backup im Storage') + ' – läuft die automatische Sicherung?</div>'; });
   const L = bkView(), newest = L[0], age = newest ? (Date.now() - newest.t) / 864e5 : null, kc = k => L.filter(x => bkKind(x.name)[0] === k).length;
-  h += '<div class="grid">' + kpi(L.length, 'Backup-Dateien', 'backups') + kpi(kc('täglich'), 'tägliche (nachts)', 'backups') + kpi(kc('Tagesende') + kc('Einsatz'), 'Tagesende / Einsatz', 'backups') + kpi(kc('manuell'), 'manuell', 'backups') +
+  h += '<div class="grid">' + kpi(L.length, 'Backup-Dateien', 'backups') + kpi(kc('täglich'), 'tägliche (nachts)', 'backups') + kpi(kc('Tag abgeschlossen') + kc('Einsatz'), 'Tag abgeschlossen / Einsatz', 'backups') + kpi(kc('manuell'), 'manuell', 'backups') +
     kpi(newest ? ago(newest.t) : '–', 'neuestes Backup', 'backups', age == null || age > 2 ? 'warn' : 'ok') + kpi(kb(L.reduce((a, x) => a + x.size, 0)), 'Speicher', 'backups') + '</div>';
   const o = (cur, v, l) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
   const na = a => BK.items.filter(x => bkApp(x.name) === a).length;
   h += '<div class="bar"><select id="bkApp">' + o(BK.app || '', '', 'Alle Apps (' + BK.items.length + ')') + o(BK.app || '', 'sl', 'Strichliste (' + na('sl') + ')') + o(BK.app || '', 'std', 'WexStunden (' + na('std') + ')') + '</select>' +
-    '<select id="bkKindF">' + o(BK.kind || '', '', 'Alle Arten') + ['täglich', 'Tagesende', 'Einsatz', 'manuell', 'sonstiges'].map(k => o(BK.kind || '', k, k)).join('') + '</select><span class="mut">' + L.length + ' Dateien</span></div>';
+    '<select id="bkKindF">' + o(BK.kind || '', '', 'Alle Arten') + ['täglich', 'Tag abgeschlossen', 'Einsatz', 'manuell', 'sonstiges'].map(k => o(BK.kind || '', k, k)).join('') + '</select><span class="mut">' + L.length + ' Dateien</span></div>';
   if (!L.length) return h + '<div class="card empty">' + (BK.items.length ? 'Keine Backups für diesen Filter.' : 'Noch keine Backups im Storage.') + '</div>';
   h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (L.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>App</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
     L.map(x => { const k = bkKind(x.name), a = bkApp(x.name); return '<tr><td><input type="checkbox" data-bksel="' + esc(x.path) + '"' + (BK.sel.has(x.path) ? ' checked' : '') + ' /></td><td><b>' + esc(x.name) + '</b>' + (x === BK.items.find(y => bkApp(y.name) === a) ? ' <span class="tag ok">neuestes</span>' : '') + '</td><td><span class="tag' + (a === 'std' ? ' b' : '') + '">' + BKAPP[a] + '</span></td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
