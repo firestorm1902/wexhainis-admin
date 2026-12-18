@@ -253,7 +253,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.38.6';
+const APP_VERSION = '1.38.7';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -669,7 +669,7 @@ function filteredMembers() {
     if (f.grp && (u.grp || '') !== (f.grp === '-' ? '' : f.grp)) return false;
     return true;
   });
-  const so = { name: (a, b) => (a.name || '').localeCompare(b.name || '', 'de'), new: (a, b) => (b.t || 0) - (a.t || 0), hours: (a, b) => istFor(b.id) - istFor(a.id) }[f.sort];
+  const so = { name: (a, b) => (a.name || '').localeCompare(b.name || '', 'de'), new: (a, b) => (b.t || 0) - (a.t || 0), hours: (a, b) => istFor(b.id) - istFor(a.id), seen: (a, b) => lastSeen(b.id) - lastSeen(a.id) }[f.sort];
   return l.sort(so);
 }
 function vMembers() {
@@ -682,7 +682,7 @@ function vMembers() {
     '<select id="mfT">' + opt('', 'Stundentracker: alle', f.std) + opt('yes', 'freigegeben', f.std) + opt('no', 'nicht freigegeben', f.std) + '</select>' +
     '<select id="mfN">' + opt('', 'Mitgliedsnr.: alle', f.nr) + opt('yes', 'mit Mitgliedsnr.', f.nr) + opt('no', 'ohne Mitgliedsnr.', f.nr) + '</select>' +
     '<select id="mfG">' + opt('', 'Gruppe: alle', f.grp) + groups().map(g => opt(g.id, g.name, f.grp)).join('') + opt('-', 'ohne Gruppe', f.grp) + '</select>' +
-    '<select id="mfO">' + opt('name', 'Sortierung: Name', f.sort) + opt('new', 'Neueste zuerst', f.sort) + opt('hours', 'Stunden ' + y, f.sort) + '</select>' +
+    '<select id="mfO">' + opt('name', 'Sortierung: Name', f.sort) + opt('new', 'Neueste zuerst', f.sort) + opt('hours', 'Stunden ' + y, f.sort) + opt('seen', 'Zuletzt aktiv', f.sort) + '</select>' +
     '<button class="btn" data-a="xlsMembers">Excel</button><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
   const allSel = list.every(u => S.sel.has(u.id));
@@ -1243,6 +1243,7 @@ function vInbox() {
 const SEEN_TTL = { sl: 6.5 * 60000, st: 4 * 60000 };
 const APPN = { sl: 'Strichliste', st: 'Stundentracker' };
 const seenOf = (app, id) => S.seen[app][id] || null;
+const lastSeen = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0); // zuletzt aktiv in einer der beiden Apps
 const isOn = (app, id) => { const x = seenOf(app, id); return !!(x && x.on && Date.now() - x.t < SEEN_TTL[app]); };
 const lastAny = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0);
 const pushOf = id => { const x = S.push[id]; return x && x.n > 0 ? x : null; };
