@@ -249,7 +249,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.37.2';
+const APP_VERSION = '1.37.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -349,7 +349,13 @@ async function boot() {
     S.user = u; S.isSuper = false;
     if (!u) return show('vLogin');
     show('vLoad');
-    try { await F.getDoc(F.doc(db, 'supercheck', 'x')); S.isSuper = true; } catch (e) { S.isSuper = false; }
+    // Offline: der Server-Test schlägt mit „unavailable“ fehl, nicht mit „permission-denied“ → dann gilt der zuletzt bestätigte Super-Admin dieses Geräts
+    const KS = 'wxSuperUid';
+    try { await F.getDoc(F.doc(db, 'supercheck', 'x')); S.isSuper = true; try { localStorage.setItem(KS, u.uid); } catch (e) { } }
+    catch (e) {
+      if (e && e.code === 'permission-denied') { S.isSuper = false; try { localStorage.removeItem(KS); } catch (e2) { } }
+      else { let k = ''; try { k = localStorage.getItem(KS) || ''; } catch (e2) { } S.isSuper = k === u.uid; }
+    }
     if (!S.isSuper) return show('vDenied');
     show('vApp'); start();
   });
