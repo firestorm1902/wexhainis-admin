@@ -300,7 +300,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.41.0';
+const APP_VERSION = '1.42.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -408,6 +408,19 @@ function softReload() {
     pull = 0;
   }, { passive: true });
 })();
+// Abmelden: „Bis bald“ mit winkender Hand, währenddessen wird abgemeldet
+function byeAnim(name, work) {
+  const run = Promise.resolve().then(work).catch(e => console.warn('abmelden', e));
+  if (RM() || !document.body) return run;
+  const o = document.createElement('div'); o.setAttribute('aria-hidden', 'true');
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:var(--bg,#111);color:var(--ink,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:0;transition:opacity .3s;font:700 1.7rem Oswald,system-ui,sans-serif;text-align:center;padding:20px';
+  const h = document.createElement('div'); h.textContent = '👋'; h.style.cssText = 'font-size:4.5rem;transform-origin:70% 85%;line-height:1';
+  const t = document.createElement('div'); t.textContent = 'Bis bald' + (name ? ', ' + String(name).split(' ')[0] : '') + '!';
+  o.append(h, t); document.body.appendChild(o);
+  requestAnimationFrame(() => { o.style.opacity = '1'; });
+  h.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(24deg)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(22deg)' }, { transform: 'rotate(-10deg)' }, { transform: 'rotate(0)' }], { duration: 1000, delay: 250, easing: 'ease-in-out' });
+  return Promise.all([run, new Promise(r => setTimeout(r, 1400))]).then(() => { o.style.opacity = '0'; setTimeout(() => o.remove(), 350); });
+}
 function binDrop(el) {
   try {
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -1933,7 +1946,9 @@ $('fLogin').onsubmit = async e => {
   try { await F.signInWithEmailAndPassword(auth, $('lMail').value.trim(), $('lPw').value); $('lPw').value = ''; }
   catch (err) { $('lErr').hidden = false; $('lErr').textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code) ? 'E-Mail oder Passwort falsch.' : 'Anmeldung fehlgeschlagen: ' + (err.code || err.message); }
 };
-$('bOut').onclick = $('bDeniedOut').onclick = () => F.signOut(auth);
+const doLogout = () => byeAnim(S.me || '', () => F.signOut(auth));
+const logoutAsk = async () => { if (await ask('Wirklich abmelden?', 'Abmelden', true)) doLogout(); };
+$('bOut').onclick = $('bDeniedOut').onclick = logoutAsk;
 $('shade').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
 const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old'; } catch (e) { return true; } };
@@ -2189,11 +2204,11 @@ document.addEventListener('click', async e => {
   if (a === 'bkSelClear') { BK.sel.clear(); return render(); }
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'hand') return setHand(b.dataset.h || '');
-  if (a === 'signout') { if (await ask('Wirklich abmelden?', 'Abmelden', true)) F.signOut(auth); return; }
+  if (a === 'signout') return logoutAsk();
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
   if (a === 'ptRe') return ptResend(b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
-  if (a === 'out') return F.signOut(auth);
+  if (a === 'out') return logoutAsk();
   if (a === 'pushRefresh') return pushRefresh(id);
   if (a === 'pushDevDel') return pushDevRemove(b.dataset.id, b.dataset.app, b.dataset.k);
   if (a === 'pushDevAll') return pushDevRemove(b.dataset.id, b.dataset.app, '');
