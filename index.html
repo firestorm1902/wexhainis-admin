@@ -249,7 +249,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.37.0';
+const APP_VERSION = '1.37.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1316,7 +1316,8 @@ function pushTestCard() {
   h += '</div></details>';
   const kenn = (rid, t) => rid ? ' · Kennung ' + String(rid).slice(-4).toUpperCase() + ' · ' + new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }) : '';
   const sr = c.simres, ln = (x, n) => x ? n + ': ' + x.ok + ' von ' + x.g + ' Gerät(e) angenommen' : '';
-  h += cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button></div>' +
+  h += cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button></div>' +
+    (c.simlater && c.simlater.at ? '<p style="font-size:.85rem">⏳ Geplant für ca. ' + new Date(c.simlater.at).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) + ' (der Server prüft alle 5 Min., es kann bis zu 5 Min. später werden) <button class="btn" data-a="simCancel">Abbrechen</button></p>' : '') +
     (sr ? '<p class="mut" style="font-size:.85rem"><small>' + dtt(sr.t) + esc(kenn(sr.rid, sr.t)) + ' – ' + esc([ln(sr.sl, 'Strichliste'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
   const hm = t => new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   const nach = (r, all, id) => { if (!r.p) return ''; const AF = [4, 14, 30], n = +r.rs || 0, l = (r.rl || []).map(x => hm(x) + (x % 1 ? ' (von Hand)' : '')), nx = !all && n < AF.length && Date.now() - r.s < 90 * 60000 ? 'nächstes Nachsenden ca. ' + hm(Math.max(+r.s + AF[n] * 60000, Date.now())) : (all ? '' : n >= AF.length ? 'Nachsenden abgeschlossen' : '');
@@ -1377,7 +1378,11 @@ async function ptResend(id) {
   catch (e) { toast('Fehler: ' + (e.code || e.message)); }
 }
 async function simSend(origin) {
-  try { await F.updateDoc(F.doc(db, 'config', 'pushtest'), { sim: { t: Date.now(), origin, name: 'Test-Mitglied' } }); toast('Mitglieder-Nachricht wird simuliert – kommt in wenigen Sekunden'); }
+  try {
+    const m = +(document.getElementById('simDel') || {}).value || 0, ref = F.doc(db, 'config', 'pushtest');
+    if (m > 0) { await F.updateDoc(ref, { simlater: { at: Date.now() + m * 60000, origin } }); toast('Wird in ca. ' + m + ' Min. gesendet – jetzt Flugmodus einschalten'); }
+    else { await F.updateDoc(ref, { sim: { t: Date.now(), origin, name: 'Test-Mitglied' } }); toast('Mitglieder-Nachricht wird simuliert – kommt in wenigen Sekunden'); }
+  }
   catch (e) { toast('Fehler: ' + (e.code || e.message)); }
 }
 async function lossToggle() {
@@ -1851,6 +1856,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkAll') return backupAll();
   if (a === 'ptNow') return ptNow();
   if (a === 'probeOn') return probeSet(true);
+  if (a === 'simCancel') return F.updateDoc(F.doc(db, 'config', 'pushtest'), { simlater: F.deleteField() }).then(() => toast('Geplante Nachricht abgebrochen')).catch(e => toast('Fehler: ' + (e.code || e.message)));
   if (a === 'simSl') return simSend('sl');
   if (a === 'simStd') return simSend('std');
   if (a === 'menuToggle') return menuToggle();
