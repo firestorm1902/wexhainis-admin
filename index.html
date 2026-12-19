@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.64.2';
+const APP_VERSION = '1.64.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2906,7 +2906,7 @@ document.addEventListener('click', async e => {
   if (a === 'hand') return setHand(b.dataset.h || '');
   if (a === 'signout') return logoutAsk();
   if (a === 'plDel') { const id = b.dataset.id; if (!(await ask('Diesen Eintrag aus dem Push-Verlauf löschen?', 'Löschen', true))) return; return F.deleteDoc(F.doc(db, 'pushLog', id)).then(() => toast('Gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
-  if (a === 'plDelAll') { const ids = (S.pushLog || []).map(x => x.id); if (!ids.length || !(await ask('Alle ' + ids.length + ' Einträge im Push-Verlauf löschen? Das lässt sich nicht rückgängig machen.', 'Alle löschen', true))) return; return Promise.all(ids.map(id => F.deleteDoc(F.doc(db, 'pushLog', id)))).then(() => toast('Verlauf gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
+  if (a === 'plDelAll') { const ids = (S.pushLog || []).map(x => x.id); if (!ids.length || !(await ask('Alle ' + ids.length + ' Einträge im Push-Verlauf löschen? Das lässt sich nicht rückgängig machen.', 'Alle löschen', true))) return; const rows = [...document.querySelectorAll('#plList details')].slice(0, 6); rows.forEach((el, i) => setTimeout(() => collapseRow(el), i * 160)); await new Promise(res => setTimeout(res, rows.length ? rows.length * 160 + 250 : 0)); return Promise.all(ids.map(id => F.deleteDoc(F.doc(db, 'pushLog', id)))).then(() => toast('Verlauf gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
   if (a === 'ptRe') return ptResend(b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
