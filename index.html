@@ -315,7 +315,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.47.1';
+const APP_VERSION = '1.47.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -408,7 +408,7 @@ function softReload() {
   addEventListener('touchstart', e => {
     act = false; pull = 0;
     if (e.touches.length !== 1 || window.scrollY > 2) return;
-    let n = e.target; if (n.closest && n.closest('input,textarea,select,dialog,.modal,#dlg,#modal,.fbov,[role=dialog],video,canvas,#map,#rlov')) return;
+    let n = e.target; if (n.closest && n.closest('input,textarea,select,dialog,.modal,#dlg,#modal,.fbov,[role=dialog],video,canvas,#map,#rlov,#ohFab,#ohTrash,.fab')) return;
     while (n && n !== document.body) { if (n.scrollTop > 0) return; n = n.parentElement; }
     sy = e.touches[0].clientY; act = true;
   }, { passive: true });
