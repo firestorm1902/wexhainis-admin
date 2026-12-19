@@ -234,6 +234,10 @@ html.fx-off #rlov *,html.fx-off #rlov{animation:none!important}
 @keyframes zbr{50%{transform:scale(1.03,1.07)}}
 html.fx-low .zw .z{animation:none!important;opacity:.7}html.fx-low .zw .bd{animation:none!important}
 html.fx-off .zw .z{opacity:.7}
+#modal>div{border:2px solid var(--ink);border-top:6px solid var(--wy);border-radius:18px;padding:20px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+#mH{font:700 1.3rem/1.15 Oswald,system-ui,sans-serif;margin:0 0 8px}#mH[hidden]{display:none}
+#mT{font-size:1rem;line-height:1.45;margin:0 0 8px}
+#mB{display:flex;flex-direction:row-reverse;gap:10px;margin-top:12px}#mB .btn{flex:1 1 0;min-width:0;white-space:normal;padding:12px 10px;font-size:1rem;margin:0}#mB .btn.dng{background:var(--pen);border-color:var(--pen);color:#fff}
 </style>
 </head>
 <body>
@@ -291,7 +295,7 @@ html.fx-off .zw .z{opacity:.7}
 
 <div class="shade" id="shade" hidden></div>
 <div class="drawer" id="drawer" hidden></div>
-<div class="modal" id="modal" hidden><div><p id="mT"></p><input id="mI" hidden style="width:100%;margin-bottom:10px" /><textarea id="mA" hidden style="margin-bottom:10px"></textarea><div class="acts" id="mB"></div></div></div>
+<div class="modal" id="modal" hidden><div><h3 id="mH" hidden></h3><p id="mT"></p><input id="mI" hidden style="width:100%;margin-bottom:10px" /><textarea id="mA" hidden style="margin-bottom:10px"></textarea><div class="acts" id="mB"></div></div></div>
 <div id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -311,7 +315,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.45.0';
+const APP_VERSION = '1.46.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -647,7 +651,7 @@ addEventListener('resize', () => { pillX = null; navPill(); });
 /* ---------- Dialoge ---------- */
 function dialog(text, buttons, opt = {}) {
   return new Promise(res => {
-    $('mT').textContent = text;
+    $('mT').textContent = text; $('mH').hidden = !opt.title; $('mH').textContent = opt.title || '';
     const inp = opt.textarea ? $('mA') : $('mI');
     $('mI').hidden = true; $('mA').hidden = true;
     if (opt.input != null) { inp.hidden = false; inp.value = opt.input; inp.placeholder = opt.placeholder || ''; setTimeout(() => inp.focus(), 30); }
@@ -670,7 +674,7 @@ function dialog(text, buttons, opt = {}) {
     $('modal').hidden = false;
   });
 }
-const ask = async (t, ok = 'Ja', danger = false) => { const row = lastRow, yes = (await dialog(t, [ok, 'Abbrechen'], { danger })).i === 0; if (yes && danger && /storn/i.test(ok)) stampRow(row); else if (yes && danger && /löschen|entfernen|ablehnen/i.test(ok)) collapseRow(row); return yes; };
+const ask = async (t, ok = 'Ja', danger = false, title = '') => { const row = lastRow, yes = (await dialog(t, [ok, 'Abbrechen'], { danger, title })).i === 0; if (yes && danger && /storn/i.test(ok)) stampRow(row); else if (yes && danger && /löschen|entfernen|ablehnen/i.test(ok)) collapseRow(row); return yes; };
 
 /* ---------- Zustand ---------- */
 const S = {
@@ -2082,7 +2086,7 @@ $('fLogin').onsubmit = async e => {
   catch (err) { $('lErr').hidden = false; $('lErr').textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code) ? 'E-Mail oder Passwort falsch.' : 'Anmeldung fehlgeschlagen: ' + (err.code || err.message); }
 };
 const doLogout = () => byeAnim(S.me || '', () => F.signOut(auth));
-const logoutAsk = async () => { if (await ask('Wirklich abmelden?', 'Abmelden', true)) doLogout(); };
+const logoutAsk = async () => { if (await ask('Wirklich abmelden?\nDu wirst meist auch in den anderen Apps abgemeldet.', 'Abmelden', true, 'Abmelden')) doLogout(); };
 $('bOut').onclick = $('bDeniedOut').onclick = logoutAsk;
 $('shade').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
