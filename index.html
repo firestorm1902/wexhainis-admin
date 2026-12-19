@@ -308,6 +308,12 @@ html.wfx-g.nmenu #navb::before{content:'';position:absolute;inset:0;z-index:-1;p
 /* ---------- Strich-Icons statt Emojis (v1.54.0): Knöpfe, Überschriften, Hinweise ---------- */
 svg.wi{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;margin-right:.4em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 svg.wi.solo{margin-right:0;width:1.25em;height:1.25em}
+
+/* ---------- Weicher Menüwechsel (v1.55.0) ---------- */
+html.vt-out :is(#main){opacity:0;transition:opacity 110ms ease-in}
+#vtBar{position:fixed;left:0;right:0;top:0;height:3px;z-index:200;pointer-events:none;background:var(--wy,#f5c400);transform-origin:0 50%;transform:scaleX(0);opacity:0}
+#vtBar.go{opacity:1;transform:scaleX(.7);transition:transform 260ms cubic-bezier(.22,1,.36,1),opacity 80ms}
+#vtBar.done{opacity:0;transform:scaleX(1);transition:transform 160ms ease-out,opacity 220ms 120ms}
 </style>
 </head>
 <body>
@@ -385,7 +391,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.54.0';
+const APP_VERSION = '1.55.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -3120,6 +3126,47 @@ document.addEventListener('input', e => { if (e.target && e.target.id === 'rsAt'
     if (pend.size && !q) q = requestAnimationFrame(run);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
   scan(document.body);
+})();
+</script>
+<script>
+/* ---------- Weicher Menüwechsel (v1.55.0) ----------
+   Tippen auf einen Menüpunkt: Inhalt blendet kurz aus (oben läuft eine dünne Ladeleiste),
+   umschalten passiert unsichtbar (auch der Sprung nach oben), dann gleitet der neue Inhalt weich herein.
+   Effekte „Aus“: sofort wie bisher. „Dezent“ oder „Bewegung reduzieren“: nur Überblenden. */
+(function () {
+  const BTN = '#navb button, #nav button[data-v]', MAIN = '#main', HOLD = 130;
+  const R = document.documentElement;
+  let mq = null; try { mq = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) {}
+  const mode = () => R.classList.contains('fx-off') ? 'off' : (R.classList.contains('fx-low') || (mq && mq.matches)) ? 'fade' : 'full';
+  const bar = document.createElement('div'); bar.id = 'vtBar'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar);
+  let pass = false, timer = 0;
+  const mains = () => [...document.querySelectorAll(MAIN)].filter(m => !m.hidden && m.getClientRects().length);
+  function enter() {
+    const m = mode();
+    R.classList.remove('vt-out');
+    bar.classList.remove('go'); bar.classList.add('done'); setTimeout(() => bar.classList.remove('done'), 420);
+    mains().forEach(el => {
+      try { el.getAnimations().forEach(a => { if (a.id === 'vt') a.cancel(); }); } catch (e) {}
+      const a = el.animate(m === 'full' ? [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }],
+        { duration: m === 'full' ? 300 : 180, easing: 'cubic-bezier(.22,1,.36,1)' });
+      a.id = 'vt';
+    });
+  }
+  document.addEventListener('click', e => {
+    if (pass) return;
+    const b = e.target.closest && e.target.closest(BTN); if (!b || b.disabled) return;
+    if (mode() === 'off' || b.classList.contains('on') || b.getAttribute('aria-current') === 'page') return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    clearTimeout(timer);
+    /* Markierung sofort umsetzen, damit der Finger sofort eine Antwort sieht */
+    b.parentElement && b.parentElement.querySelectorAll(':scope > button.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+    R.classList.add('vt-out'); bar.classList.remove('done'); void bar.offsetWidth; bar.classList.add('go');
+    timer = setTimeout(() => {
+      pass = true; try { b.click(); } finally { pass = false; }
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => requestAnimationFrame(enter));
+    }, HOLD);
+  }, true);
 })();
 </script>
 </body>
