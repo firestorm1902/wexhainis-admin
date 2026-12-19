@@ -321,7 +321,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.50.1';
+const APP_VERSION = '1.50.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -672,6 +672,18 @@ new MutationObserver(() => {
   }
   const sched = first => setTimeout(() => { edgeWasp(); sched(false); }, first ? R(45000, 90000) : R(120000, 300000));
   sched(true);
+  // Zählt App-Öffnungen (alle drei Apps zusammen): alle 3–6 Öffnungen sitzt die Wespe kurz nach dem Start am Rand
+  const opened = () => {
+    try {
+      let n = (+localStorage.getItem('wex_eg_n') || 0) + 1, t = +localStorage.getItem('wex_eg_t') || 0;
+      if (!t) t = 3 + Math.floor(Math.random() * 4);
+      if (n >= t) { n = 0; t = 3 + Math.floor(Math.random() * 4); setTimeout(() => edgeWasp(), R(6000, 14000)); }
+      localStorage.setItem('wex_eg_n', n); localStorage.setItem('wex_eg_t', t);
+    } catch (e) {}
+  };
+  opened();
+  let hid = 0;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hid = Date.now(); else if (hid && Date.now() - hid > 600000) { hid = 0; opened(); } });
   // ---- fliegende Wespe (Logo-Tipp, Schütteln, Cursor)
   function mini(w, bat) { const el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:99991;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));will-change:transform'; el.innerHTML = wsp('fly', false, w || 70, bat === undefined ? batOn() : bat); document.body.appendChild(el); flap(el.querySelector('.wg'), 55); return el; }
   function cross(bat) {
