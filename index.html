@@ -223,6 +223,10 @@ html.thx *,html.thx *::before,html.thx *::after{transition:background-color .45s
 .skv{display:inline-block;vertical-align:middle;width:3.2em;height:.95em;border-radius:6px;background:linear-gradient(100deg,var(--line) 30%,rgb(128 128 128 / .3) 50%,var(--line) 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
 @media (prefers-reduced-motion:reduce){.spin::before,.skv{animation:none}}
 @media (display-mode:standalone){html,body{overscroll-behavior-y:contain}}
+html.fx-off *,html.fx-off *::before,html.fx-off *::after{animation:none!important;transition:none!important}
+html.fx-off .ck circle,html.fx-off .ck path{stroke-dashoffset:0!important}
+html.fx-off .tl path.td,html.fx-off .mtl path.dr,html.fx-low .tl path.td,html.fx-low .mtl path.dr{animation:none!important;stroke-dasharray:none!important;stroke-dashoffset:0!important;opacity:1!important}
+html.fx-off #rlov *,html.fx-off #rlov{animation:none!important}
 </style>
 </head>
 <body>
@@ -300,7 +304,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.42.1';
+const APP_VERSION = '1.43.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -331,7 +335,7 @@ function toast(m) { // Stapel: mehrere Meldungen übereinander, Tippen schließt
 
 
 /* ---------- Bewegung ---------- */
-const RM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+const RM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || fxMode() === 'aus'; } catch (e) { return false; } };
 // Zeile, auf deren Knopf zuletzt getippt wurde (für das Zusammenklappen nach „Löschen“)
 let lastRow = null;
 document.addEventListener('click', e => { const b = e.target.closest('[data-a],[data-m]'); lastRow = b ? b.closest('tr,.todo,.chip,.msg,li') : null; }, true);
@@ -360,6 +364,7 @@ function rlOverlay(show) {
   const o = document.createElement('div'); o.id = 'rlov'; o.setAttribute('aria-hidden', 'true');
   o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:var(--bg,#111);display:flex;align-items:center;justify-content:center;transition:opacity .3s;opacity:' + (show ? 1 : 0);
   o.innerHTML = '<style>@keyframes wflap{to{transform:scaleY(.25)}}@keyframes worb{to{transform:rotate(360deg)}}</style><div style="position:relative;width:104px;height:104px"><div style="position:absolute;inset:0;margin:auto;width:46px;height:46px;border:4px solid var(--line,#444);border-top-color:var(--wy,#f5c400);border-radius:50%;animation:spinr .8s linear infinite"></div><div style="position:absolute;inset:0;animation:worb 1.5s linear infinite"><svg viewBox="0 0 40 28" width="34" height="24" style="position:absolute;left:50%;top:0;margin-left:-17px"><g style="animation:wflap .07s linear infinite alternate;transform-box:fill-box;transform-origin:50% 100%"><ellipse cx="17" cy="8" rx="9" ry="5" fill="#fff" fill-opacity=".7" transform="rotate(-25 17 8)"/></g><g style="animation:wflap .07s .03s linear infinite alternate;transform-box:fill-box;transform-origin:50% 100%"><ellipse cx="23" cy="7" rx="8" ry="4.5" fill="#fff" fill-opacity=".6" transform="rotate(-10 23 7)"/></g><path d="M3.5 17L-1 18.5" stroke="#111" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="14" cy="17" rx="11" ry="6.5" fill="#f5c400"/><path d="M10 11.5v11M16 11v12M21 12.2v9.6" stroke="#111" stroke-width="3"/><circle cx="27" cy="16" r="5" fill="#111"/><circle cx="33" cy="16" r="4" fill="#f5c400"/><circle cx="34.6" cy="15" r="1.3" fill="#111"/><path d="M35 12.5q3-4 5-3" stroke="#111" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div></div>';
+  if (fxMode() !== 'normal') { const w = o.querySelector('[style*="worb"]'); if (w) w.remove(); }
   document.body.appendChild(o); if (!show) requestAnimationFrame(() => { o.style.opacity = '1'; });
   return o;
 }
@@ -411,7 +416,7 @@ function softReload() {
 // Abmelden: „Bis bald“ mit winkender Hand, währenddessen wird abgemeldet
 function byeAnim(name, work) {
   const run = Promise.resolve().then(work).catch(e => console.warn('abmelden', e));
-  if (RM() || !document.body) return run;
+  if (RM() || FXL() || !document.body) return run;
   const o = document.createElement('div'); o.setAttribute('aria-hidden', 'true');
   o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:var(--bg,#111);color:var(--ink,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:0;transition:opacity .3s;font:700 1.7rem Oswald,system-ui,sans-serif;text-align:center;padding:20px';
   const h = document.createElement('div'); h.textContent = '👋'; h.style.cssText = 'font-size:4.5rem;transform-origin:70% 85%;line-height:1';
@@ -421,7 +426,29 @@ function byeAnim(name, work) {
   h.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(24deg)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(22deg)' }, { transform: 'rotate(-10deg)' }, { transform: 'rotate(0)' }], { duration: 1000, delay: 250, easing: 'ease-in-out' });
   return Promise.all([run, new Promise(r => setTimeout(r, 1400))]).then(() => { o.style.opacity = '0'; setTimeout(() => o.remove(), 350); });
 }
+// Effekte: Normal / Dezent (nur Haken, Zahlen, Überblenden) / Aus – gilt für alle drei Apps auf diesem Handy
+function fxMode() { try { const m = localStorage.getItem('wex_fx'); return m === 'dezent' || m === 'aus' ? m : 'normal'; } catch (e) { return 'normal'; } }
+function fxApply() { const R = document.documentElement, m = fxMode(); R.classList.toggle('fx-off', m === 'aus'); R.classList.toggle('fx-low', m === 'dezent'); document.querySelectorAll('#fxSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
+function fxSet(m) { try { if (m === 'normal') localStorage.removeItem('wex_fx'); else localStorage.setItem('wex_fx', m); } catch (e) {} fxApply(); }
+const FXL = () => fxMode() !== 'normal';
+fxApply();
+// Anmelden: erzwungener Ladebildschirm mit Wespe, bis die App bereit ist
+function welcomeAnim(nameFn, readyFn) {
+  try {
+    if (RM() || fxMode() === 'aus' || !document.body) return;
+    const t0 = Date.now(), min = FXL() ? 900 : 1900, o = rlOverlay(true);
+    o.style.flexDirection = 'column'; o.style.gap = '20px';
+    const t = document.createElement('div'); t.style.cssText = 'font:700 1.6rem Oswald,system-ui,sans-serif;color:var(--ink,#fff);text-align:center;padding:0 20px'; t.textContent = 'Willkommen!'; o.appendChild(t);
+    const tick = setInterval(() => {
+      let n = ''; try { n = String(nameFn() || '').split(' ')[0]; } catch (e) {}
+      if (n) t.textContent = 'Willkommen, ' + n + '!';
+      let ok = true; try { ok = !readyFn || !!readyFn(); } catch (e) {}
+      if ((ok && Date.now() - t0 >= min) || Date.now() - t0 > 9000) { clearInterval(tick); o.style.opacity = '0'; setTimeout(() => o.remove(), 350); }
+    }, 150);
+  } catch (e) {}
+}
 function binDrop(el) {
+  if (FXL()) return;
   try {
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
     const cs = getComputedStyle(el), bin = document.createElement('div'), g = document.createElement('div');
@@ -1943,7 +1970,7 @@ function xls(name, sheets) {
 /* ---------- Ereignisse ---------- */
 $('fLogin').onsubmit = async e => {
   e.preventDefault(); $('lErr').hidden = true;
-  try { await F.signInWithEmailAndPassword(auth, $('lMail').value.trim(), $('lPw').value); $('lPw').value = ''; }
+  try { await F.signInWithEmailAndPassword(auth, $('lMail').value.trim(), $('lPw').value); $('lPw').value = ''; welcomeAnim(() => S.me, () => S.me); }
   catch (err) { $('lErr').hidden = false; $('lErr').textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code) ? 'E-Mail oder Passwort falsch.' : 'Anmeldung fehlgeschlagen: ' + (err.code || err.message); }
 };
 const doLogout = () => byeAnim(S.me || '', () => F.signOut(auth));
@@ -1961,7 +1988,7 @@ function vKonto() {
   return '<h2 style="margin:0 0 12px">Mein Konto</h2><div class="kp"><span class="kav">' + esc(String(S.me || '?').trim().charAt(0).toUpperCase()) + '</span><div class="kpt"><b>' + esc(S.me || '') + '</b><small>Super-Admin</small><small>' + esc((S.user && S.user.email) || '') + '</small></div></div>' +
     '<div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
     '<div class="kg" style="padding:12px 14px"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
-    '<div class="kg">' + kRow('themeToggle', 'look', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + '</div>' +
+    '<div class="kg">' + kRow('themeToggle', 'look', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + kRow('fxToggle', 'look', 'Effekte', fxMode() === 'normal' ? 'Normal – alle Animationen' : fxMode() === 'dezent' ? 'Dezent – nur Haken, Zahlen, Überblenden' : 'Aus – keine Animationen') + '</div>' +
     '<div class="kg">' + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') + '</div>' +
     '<div class="kg">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
 }
@@ -2039,10 +2066,10 @@ var thX = null, thY = null;
 addEventListener('pointerdown', function (e) { thX = e.clientX; thY = e.clientY; }, true);
 function themeSwap(cur, next, set) {
   var R = document.documentElement, red = false;
-  try { red = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  try { red = matchMedia('(prefers-reduced-motion: reduce)').matches || (typeof fxMode === 'function' && fxMode() === 'aus'); } catch (e) {}
   if (!cur || cur === next || red || !document.body) { set(); return; }
   var x = thX == null ? innerWidth - 40 : thX, y = thY == null ? 40 : thY;
-  if (document.startViewTransition) {
+  if (document.startViewTransition && !(typeof fxMode === 'function' && fxMode() !== 'normal')) {
     try {
       var t = document.startViewTransition(set);
       t.ready.then(function () {
@@ -2193,6 +2220,7 @@ document.addEventListener('click', async e => {
   if (a === 'simBoth') return simSend('both');
   if (a === 'menuToggle') return menuToggle();
   if (a === 'themeToggle') return themeCycle();
+  if (a === 'fxToggle') { fxSet(fxMode() === 'normal' ? 'dezent' : fxMode() === 'dezent' ? 'aus' : 'normal'); return render(); }
   if (a === 'lossToggle') return lossToggle();
   if (a === 'probeOff') return probeSet(false);
   if (a === 'ptSave') return ptSave();
