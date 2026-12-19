@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.65.1';
+const APP_VERSION = '1.65.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1459,7 +1459,7 @@ function vHome() {
       '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Strichliste: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · WexStunden: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
       '<dt>Pushes gesamt</dt><dd>' + nf(tot.ok) + ' zugestellt · ' + nf(tot.st) + ' ungültig' + (tot.ok + tot.st ? ' (' + Math.round(100 * tot.st / (tot.ok + tot.st)) + ' %)' : '') + '</dd></dl>' +
       (rows.length ? rows.map(([k, c]) => '<div class="todo"><div class="t">' + esc(k) + ': <b>' + nf(c.ok) + '</b> zugestellt, <b>' + nf(c.st) + '</b> ungültig' + (c.ok + c.st ? ' (' + Math.round(100 * c.st / (c.ok + c.st)) + ' %)' : '') + '</div></div>').join('') : '<div class="empty">Noch keine Messwerte – sie füllen sich mit jedem gesendeten Push.</div>') +
-      '<small class="mut">„Ungültig“ heißt: Google kennt die Kennung nicht mehr (z. B. nach einem Neustart); sie wird entfernt, bis die App wieder geöffnet wird. Gezählt wird ab jetzt.</small></div>'; }
+      '<small class="mut">„Ungültig“ heißt: Google kennt die Kennung nicht mehr (z. B. nach einem Neustart); sie wird entfernt, bis die App wieder geöffnet wird. Gezählt wird ab jetzt.</small>' + (ks.length ? '<div class="acts"><button class="btn dng" data-a="psDel">Verlauf löschen</button></div>' : '') + '</div>'; }
 
   // Aufgaben
   const todos = [];
@@ -2920,6 +2920,7 @@ document.addEventListener('click', async e => {
   if (a === 'hand') return setHand(b.dataset.h || '');
   if (a === 'signout') return logoutAsk();
   if (a === 'plRes') { const id = b.dataset.id; if (!(await ask('Meldung jetzt noch einmal an alle Geräte senden, die sie nicht angezeigt haben?', 'Nachsenden'))) return; return F.setDoc(F.doc(db, 'config', 'pushresend'), { man: { [id]: Date.now() } }, { merge: true }).then(() => { logEv('sendet eine Meldung manuell nach'); toast('Wird nachgesendet … in ein paar Sekunden erscheint es hier'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); }
+  if (a === 'psDel') { if (!(await ask('Den Verlauf der Push-Gesundheit löschen? Die Zählung beginnt danach von vorn.', 'Löschen', true))) return; return F.deleteDoc(F.doc(db, 'config', 'pushstats')).then(() => { S.pushStats = {}; logEv('löscht den Verlauf der Push-Gesundheit'); toast('Verlauf gelöscht'); render(); }).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'plDel') { const id = b.dataset.id; if (!(await ask('Diesen Eintrag aus dem Push-Verlauf löschen?', 'Löschen', true))) return; return F.deleteDoc(F.doc(db, 'pushLog', id)).then(() => toast('Gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'plDelAll') { const ids = (S.pushLog || []).map(x => x.id); if (!ids.length || !(await ask('Alle ' + ids.length + ' Einträge im Push-Verlauf löschen? Das lässt sich nicht rückgängig machen.', 'Alle löschen', true))) return; const rows = [...document.querySelectorAll('#plList details')].slice(0, 6); rows.forEach((el, i) => setTimeout(() => collapseRow(el), i * 160)); await new Promise(res => setTimeout(res, rows.length ? rows.length * 160 + 250 : 0)); return Promise.all(ids.map(id => F.deleteDoc(F.doc(db, 'pushLog', id)))).then(() => toast('Verlauf gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
