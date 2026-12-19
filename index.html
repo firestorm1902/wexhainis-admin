@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.64.3';
+const APP_VERSION = '1.64.4';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2147,7 +2147,13 @@ function autoColl() { // lange Karten klappen von selbst zu; der Zustand bleibt 
     d.append(sm, b); card.replaceWith(d);
   });
 }
-document.addEventListener('click', e => { const sm = e.target.closest('details.coll2 > summary'); if (!sm) return; const d = sm.parentNode; setTimeout(() => { const k = d.dataset.ck; if (d.open) { collOpen.add(k); collShut.delete(k); } else { collShut.add(k); collOpen.delete(k); } }, 0); });
+document.addEventListener('click', e => { const sm = e.target.closest('details.coll2 > summary'); if (!sm) return; const d = sm.parentNode; setTimeout(() => {
+  const k = d.dataset.ck; if (d.open) { collOpen.add(k); collShut.delete(k); } else { collShut.add(k); collOpen.delete(k); }
+  if (!d.open) return;
+  // Ziehharmonika: wer aufklappt, schließt die anderen Bereiche auf derselben Seite (Zustand wird mitgemerkt, damit sie beim Neuzeichnen zu bleiben)
+  [...d.parentElement.children].forEach(x => { if (x !== d && x.matches('details.coll2[open]')) { x.open = false; collShut.add(x.dataset.ck); collOpen.delete(x.dataset.ck); } });
+  setTimeout(() => { const r = d.getBoundingClientRect(); if (r.top < 100 || r.top > innerHeight * .6) window.scrollTo({ top: r.top + scrollY - 100, behavior: 'smooth' }); }, 40);
+}, 0); });
 // Zuletzt aktiv eines Push-Geräts: jüngster Zeitpunkt aus Anmeldung, Öffnen der App, Hintergrund-Prüfung oder Erneuerung
 const devLast = (d, app, uid) => { // echtes „zuletzt online“ (seen.devs über die Geräte-ID), sonst Näherung aus Anmeldung, App-Öffnen, Hintergrund-Prüfung, Erneuerung
   const sn = ((S.seen || {})[app === 'std' ? 'st' : 'sl'] || {})[uid], real = sn && sn.devs && d.d ? +sn.devs[d.d] || 0 : 0;
