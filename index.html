@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.65.0';
+const APP_VERSION = '1.65.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2050,6 +2050,8 @@ function pushStTxt(x, who) {
 }
 const msgPushApp = m => /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
 const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = a === 'std' ? 'WexStunden' : 'der Strichliste'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
+// Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
+const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d ? esc(dayLabel(d) + (d.place ? ' · ' + d.place : '')) : '<span class="mut">unbekannter Tag</span>'; };
 function vInbox() {
   const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' : m.status === 'done'));
   let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus beiden Apps. Antworten sieht das Mitglied in der App.</p>';
@@ -2064,7 +2066,7 @@ function vInbox() {
     '<button class="btn dng" data-m="del" data-id="' + m.id + '">Löschen</button></div></div>').join('') || '<div class="card empty">Keine Nachrichten.</div>';
   h += '<h2 style="margin-top:22px">Offene Korrekturanträge (Strichliste)</h2>';
   h += S.reqs.length ? '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Notiz</th><th>Gestellt</th></tr></thead><tbody>' +
-    S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
+    S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
     '</tbody></table></div><p><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort werden Buchungen und Zähler korrekt angepasst.</small></p>' : '<div class="card empty">Keine offenen Anträge.</div>';
   return h;
 }
