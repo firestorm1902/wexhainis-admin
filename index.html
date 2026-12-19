@@ -354,12 +354,12 @@ html.vt-out :is(#main){opacity:0;transition:opacity 110ms ease-in}
       <button data-v="home">Übersicht <span class="badge" id="nbHome" hidden></span></button>
       <button data-v="members">Mitglieder <span class="badge" id="nbMembers" hidden></span></button>
       <button data-v="rights">Rechte <span class="badge" id="nbRights" hidden></span></button>
-      <button data-v="recon">Abgleich <span class="badge" id="nbRecon" hidden></span></button>
-      <button data-v="kasse">Kasse <span class="badge" id="nbKasse" hidden></span></button>
-      <button data-v="hours">Pflichtstunden</button>
       <button data-v="inbox">Posteingang <span class="badge" id="nbInbox" hidden></span></button>
       <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
       <button data-v="pushtests">Push-Tests</button>
+      <button data-v="recon">Abgleich <span class="badge" id="nbRecon" hidden></span></button>
+      <button data-v="kasse">Kasse <span class="badge" id="nbKasse" hidden></span></button>
+      <button data-v="hours">Pflichtstunden</button>
       <button data-v="backups">Backups</button>
       <button data-v="usage">Nutzung <span class="badge" id="nbUsage" hidden></span></button>
       <button data-v="log">Protokoll</button>
@@ -393,7 +393,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.60.0';
+const APP_VERSION = '1.61.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2668,8 +2668,8 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
       t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(main, { childList: true, subtree: true });
 })();
-const NG = { home: 'h', members: 'm', rights: 'm', recon: 'a', kasse: 'a', hours: 'a', inbox: 'p', online: 'p', pushtests: 'p', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
-const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', p: 'Post & Push', s: 'System', k: 'Konto' };
+const NG = { home: 'h', members: 'm', rights: 'm', inbox: 'm', online: 'm', pushtests: 'm', recon: 'a', kasse: 'a', hours: 'a', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
+const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', s: 'System', k: 'Konto' };   // höchstens 5 Bereiche: Posteingang, Online und Push-Tests gehören zu Mitglieder
 const NGI = {
   h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
   m: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>',
@@ -3429,6 +3429,95 @@ document.addEventListener('input', e => { if (e.target && e.target.id === 'rsAt'
     return true;
   }
   window.wexIntro = { prime, play, store, cfg, DEF };
+})();
+</script>
+<script>
+/* ---------- Gesten: Rand-Wischen zurück, Runterziehen lädt neu ----------
+   Zurück: Auf Unterseiten (sichtbarer Zurück-Knopf .kback) vom linken Rand nach rechts wischen. Die Seite klebt am Finger,
+   ab gut einem Drittel oder mit Schwung geht es zurück, sonst federt sie zurück.
+   Neu laden: Ganz oben nach unten ziehen, eine Wespe erscheint und dreht sich; loslassen über der Schwelle lädt die App neu
+   (prüft dabei auf eine neue Version). Nicht in Fenstern, Eingabefeldern, Karten oder Spielen. */
+(function () {
+  const MAIN = '#main', BACK = '', EDGE = 26, PULL = 72;
+  const AF = () => window.wexAF, R = document.documentElement;
+  const md = () => AF() ? AF().mode() : 'full';
+  const vis = el => !!el && !el.hidden && el.offsetParent !== null;
+  const main = () => [...document.querySelectorAll(MAIN)].find(vis);
+  const open = () => { try { return [...document.querySelectorAll('#egg, #modal, #ovl, .modal, #wexIntro, #introEd, #wspTest, #drawer.open, .fbov, .toppan > .card')].some(e => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'); } catch (e) { return false; } };
+  const noGest = el => !!(el.closest && el.closest('input, textarea, select, [contenteditable], canvas, video, iframe, .leaflet-container, .maplibregl-map, [data-nogest]'));
+  const scrolledUp = el => { for (; el && el !== document.body && el !== R; el = el.parentElement) { if (el.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true; } return false; };
+  try { R.style.overscrollBehaviorY = 'contain'; } catch (e) {}   // eingebautes Runterziehen von Chrome aus, damit nur unseres greift
+  let t = null, ind = null;
+  function indicator() {
+    if (ind) return ind;
+    ind = document.createElement('div'); ind.setAttribute('aria-hidden', 'true');
+    ind.style.cssText = 'position:fixed;left:50%;top:0;z-index:80;width:44px;height:44px;margin-left:-22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card,var(--white,#fff));box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none';
+    try { ind.innerHTML = window.wexEgg ? wexEgg.wsp('fly', false, 34) : ''; } catch (e) {}
+    document.body.appendChild(ind); return ind;
+  }
+  addEventListener('touchstart', e => {
+    t = null; if (e.touches.length !== 1 || open() || noGest(e.target)) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (x <= EDGE && BACK) {   // Zurück vom Rand
+      const b = [...document.querySelectorAll(BACK)].find(vis), m = main();
+      if (b && m) { e.stopPropagation(); t = { k: 'back', b, m, x, y, mode: '', dx: 0, tr: AF() ? AF().tracker() : null }; if (t.tr) t.tr.add(x, e.timeStamp); return; }
+    }
+    if (window.scrollY <= 0 && !scrolledUp(e.target)) { const m = main(); if (m) t = { k: 'pull', m, x, y, mode: '', dy: 0 }; }
+  }, { capture: true, passive: true });
+  addEventListener('touchmove', e => {
+    if (!t || t.mode === 'v') return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY, dx = x - t.x, dy = y - t.y;
+    if (!t.mode) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (t.k === 'back') t.mode = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+      else t.mode = dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.4 && window.scrollY <= 0 ? 'p' : 'v';
+      if (t.mode === 'v') { t = null; return; }
+      t.m.style.willChange = 'transform';
+      if (t.k === 'back') { R.style.overflowX = 'clip'; t.m.style.boxShadow = '-10px 0 24px rgba(0,0,0,.16)'; }
+    }
+    if (e.cancelable) e.preventDefault(); e.stopPropagation();
+    if (t.k === 'back') {
+      if (t.tr) t.tr.add(x, e.timeStamp);
+      t.dx = dx > 0 ? dx : (AF() ? AF().rubber(dx, 0, 30) : 0);
+      t.m.style.transform = 'translateX(' + t.dx + 'px)';
+    } else {
+      t.dy = dy > 0 ? (AF() ? AF().rubber(dy * .8, 40, 110) : Math.min(140, dy * .5)) : 0;   // federt, zieht sich wie Gummi
+      t.m.style.transform = 'translateY(' + t.dy + 'px)';
+      const i = indicator(), top = Math.max(0, t.m.getBoundingClientRect().top - t.dy), p = Math.min(1, t.dy / PULL);
+      i.style.top = (top + t.dy / 2 - 22) + 'px'; i.style.opacity = p; i.style.transform = 'rotate(' + (t.dy * 3) + 'deg) scale(' + (.6 + .4 * p) + ')';
+      if (p >= 1 && !t.armed) { t.armed = true; try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) {} }
+      if (p < 1) t.armed = false;
+    }
+  }, { capture: true, passive: false });
+  const clean = m => { m.style.transform = ''; m.style.boxShadow = ''; m.style.willChange = ''; R.style.overflowX = ''; };
+  function end() {
+    if (!t || !t.mode || t.mode === 'v') { t = null; return; }
+    const c = t; t = null;
+    if (c.k === 'back') {
+      const w = innerWidth, v = c.tr ? c.tr.v() : 0, ok = c.dx > w * .35 || (v > .35 && c.dx > 40);
+      if (!ok || md() === 'off') {
+        if (!ok && md() !== 'off' && c.dx) { const a = AF().spring(c.m, { transform: 'translateX(' + c.dx + 'px)' }, { transform: 'none' }, { v: -v, dist: Math.abs(c.dx), response: .34 }); clean(c.m); if (a) a.onfinish = () => clean(c.m); }
+        else clean(c.m);
+        if (ok) c.b.click(); return;
+      }
+      clean(c.m);
+      const out = AF().spring(c.m, { transform: 'translateX(' + c.dx + 'px)' }, { transform: 'translateX(' + w + 'px)', opacity: .5 }, { v, dist: Math.max(1, w - c.dx), damping: 1, response: .26, fill: 'forwards' });
+      const fin = () => { try { out.cancel(); } catch (e) {} c.b.click(); try { AF().spring(c.m, { transform: 'translateX(' + (-w * .25) + 'px)', opacity: .5 }, { transform: 'none', opacity: 1 }, { response: .36 }); } catch (e) {} };
+      if (out) out.onfinish = fin; else fin();
+      return;
+    }
+    // Runterziehen
+    const i = indicator(), go = c.dy >= PULL;
+    const back = () => { clean(c.m); i.style.opacity = 0; };
+    if (!go) { if (md() !== 'off' && c.dy) { const a = AF().spring(c.m, { transform: 'translateY(' + c.dy + 'px)' }, { transform: 'none' }, { response: .32 }); clean(c.m); if (a) a.onfinish = () => {}; } back(); return; }
+    c.m.style.transition = 'transform .25s cubic-bezier(.22,1,.36,1)'; c.m.style.transform = 'translateY(' + (PULL * .75) + 'px)';
+    try { i.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 700, iterations: Infinity }); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+    let done = false; const reload = () => { if (done) return; done = true; location.reload(); };
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update && r.update()).catch(() => {}).finally(() => setTimeout(reload, 450)); else setTimeout(reload, 450); } catch (e) { setTimeout(reload, 450); }
+    setTimeout(reload, 2500);
+  }
+  addEventListener('touchend', end, { capture: true, passive: true }); addEventListener('touchcancel', end, { capture: true, passive: true });
 })();
 </script>
 </body>
