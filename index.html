@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.64.1';
+const APP_VERSION = '1.64.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -877,6 +877,27 @@ new MutationObserver(() => {
         if (t - w0 > 8000) { w0 = t; dist = 0; }
         if (dist > 3000 && t > cool) { dist = 0; if (OK() && !busy() && Math.random() < .6) { cool = t + 180000; follow(pos.x, pos.y, pos); } else cool = t + 60000; }
       }, { passive: true });
+    }
+  } catch (e) {}
+  // Handy: wildes Hin-und-her-Wischen (viele Richtungswechsel, langer Weg – normales Scrollen zählt nicht) ruft die Folge-Wespe, sie folgt dann dem Finger
+  try {
+    if (matchMedia('(pointer:coarse)').matches) {
+      const pos = { x: 0, y: 0 }; let px = null, py = 0, dx0 = 0, dy0 = 0, dist = 0, rev = 0, w0 = Date.now(), cool = Date.now() + 30000;
+      addEventListener('touchmove', e => {
+        const tc = e.touches && e.touches[0]; if (!tc) return; const t = Date.now();
+        pos.x = tc.clientX; pos.y = tc.clientY;
+        if (t - w0 > 6000) { w0 = t; dist = 0; rev = 0; }
+        if (px !== null) {
+          const dx = pos.x - px, dy = pos.y - py;
+          if (Math.hypot(dx, dy) > 8) {
+            dist += Math.hypot(dx, dy);
+            if ((dx0 && dx && Math.sign(dx) !== Math.sign(dx0) && Math.abs(dx) > 8) || (dy0 && dy && Math.sign(dy) !== Math.sign(dy0) && Math.abs(dy) > 8)) rev++;
+            if (Math.abs(dx) > 8) dx0 = dx; if (Math.abs(dy) > 8) dy0 = dy; px = pos.x; py = pos.y;
+          }
+        } else { px = pos.x; py = pos.y; }
+        if (dist > 2400 && rev >= 10 && t > cool) { dist = 0; rev = 0; if (OK() && !busy() && Math.random() < .6) { cool = t + 180000; follow(pos.x, pos.y, pos); } else cool = t + 60000; }
+      }, { passive: true });
+      addEventListener('touchend', () => { px = null; dx0 = dy0 = 0; }, { passive: true });
     }
   } catch (e) {}
   // ---- Krone für Platz 1 in Ranglisten
