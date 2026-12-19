@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.62.0';
+const APP_VERSION = '1.63.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1207,6 +1207,7 @@ function start() {
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
   unsub.cfgPushStats = F.onSnapshot(F.doc(db, 'config', 'pushstats'), s => { S.pushStats = s.exists() ? s.data() : {}; render(); }, e => console.warn('config/pushstats', e));
+  unsub.cfgPushResend = F.onSnapshot(F.doc(db, 'config', 'pushresend'), s => { S.pushResend = s.exists() ? s.data() : {}; if (!S.mrDraft) render(); }, e => console.warn('config/pushresend', e));
   unsub.cfgPushTest = F.onSnapshot(F.doc(db, 'config', 'pushtest'), s => { S.pushTest = s.exists() ? s.data() : {}; if (!(S.ptEdit && S.ptEdit.dirty)) { S.ptEdit = null; render(); } }, e => console.warn('config/pushtest', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
   unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
@@ -2265,8 +2266,30 @@ function versionsCard() {
   });
   return h + '</div></div>';
 }
+const MR_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag (bestätigt/abgelehnt)', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz (nur 1× – zum zweiten Zeitpunkt)' };
+const MR_AT = [10, 180, 1440];
+const mrFmt = m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : String(m);
+function pushResendCard() {
+  const c = S.pushResend || {}, dr = S.mrDraft, at = Array.isArray(c.at) && c.at.length ? c.at : MR_AT, kinds = c.kinds || {};
+  const on = dr ? dr.on : c.on !== false, atTxt = dr ? dr.at : at.map(mrFmt).join(', '), from = dr ? dr.from : (c.from != null ? c.from : 8), to = dr ? dr.to : (c.to != null ? c.to : 21);
+  const last = (c.last || []).slice(0, 8);
+  let h = cdet('mr1', '📬 Nachsenden an Mitglieder', true) + '<p class="mut" style="font-size:.85rem">Wichtige Meldungen an Mitglieder gehen zu den unten genannten Zeitpunkten noch einmal an Handys, die sie nicht quittiert haben. Es endet, sobald ein Handy die Meldung anzeigt, die App geöffnet wird oder die Sache erledigt ist. „Nicht stören“ gilt weiter. Mitglieder brauchen dafür die neue App-Version. Der Server prüft alle 5 Min.</p>';
+  h += '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0"><input type="checkbox" id="mrOn"' + (on ? ' checked' : '') + '> Nachsenden an Mitglieder einschalten</label>';
+  h += '<label class="mut" style="font-size:.85rem;display:block;margin:8px 0 2px">Zeitpunkte nach dem ersten Senden (Minuten, oder mit „h“ für Stunden; höchstens 5, längster 72 h)</label><input id="mrAt" type="text" inputmode="text" value="' + esc(atTxt) + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box">';
+  h += '<div class="bar" style="margin-top:8px;align-items:center"><span class="mut" style="font-size:.85rem">Nur zwischen</span><input id="mrFrom" type="number" min="0" max="23" value="' + esc(String(from)) + '" style="width:64px;font:inherit;font-size:16px"><span class="mut" style="font-size:.85rem">und</span><input id="mrTo" type="number" min="1" max="24" value="' + esc(String(to)) + '" style="width:64px;font:inherit;font-size:16px"><span class="mut" style="font-size:.85rem">Uhr</span></div>';
+  h += '<div style="margin:8px 0"><b>Welche Meldungen</b>' + Object.keys(MR_KINDS).map(k => '<label class="mut" style="font-size:.85rem;display:block;margin:4px 0"><input type="checkbox" data-mrk="' + k + '"' + ((dr ? dr.kinds[k] : kinds[k]) === false ? '' : ' checked') + '> ' + esc(MR_KINDS[k]) + '</label>').join('') + '</div>';
+  h += '<div class="bar"><button class="btn pri" data-a="mrSave">Speichern</button><button class="btn" data-a="mrDef">Standard</button><span class="mut">aktuell: ' + (c.on === false ? 'aus' : esc(at.map(m => m % 60 === 0 && m >= 60 ? (m / 60) + ' h' : m + ' Min.').join(', ')) + ' · ' + esc(String(c.from != null ? c.from : 8)) + '–' + esc(String(c.to != null ? c.to : 21)) + ' Uhr') + '</span></div>';
+  if (last.length) h += '<p class="mut" data-row style="font-size:.85rem;margin-top:10px">Zuletzt nachgesendet:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(uname(l.uid)) + ': ' + esc(MR_KINDS[l.kind] ? MR_KINDS[l.kind].replace(/ \(.*$/, '') : l.kind) + ' (' + (l.n || 1) + '. Mal, ' + (l.d || 1) + ' Gerät' + ((l.d || 1) === 1 ? '' : 'e') + ')</small>').join('<br>') + '</p>';
+  return h + '</div></details>';
+}
+function mrDraftSet() {
+  const g = id => document.getElementById(id), k = {}; document.querySelectorAll('[data-mrk]').forEach(x => { k[x.dataset.mrk] = x.checked; });
+  S.mrDraft = { on: !!(g('mrOn') || {}).checked, at: (g('mrAt') || {}).value || '', from: (g('mrFrom') || {}).value, to: (g('mrTo') || {}).value, kinds: k };
+}
+document.addEventListener('input', e => { const t = e.target; if (t && (t.id === 'mrAt' || t.id === 'mrFrom' || t.id === 'mrTo')) mrDraftSet(); });
+document.addEventListener('change', e => { const t = e.target; if (t && (t.id === 'mrOn' || (t.dataset && t.dataset.mrk))) mrDraftSet(); });
 function vPushTests() {
-  return '<h1>Push-Tests</h1><p class="sub mut">Prüfen, ob Push auf deinen Handys ankommt: geplante Test-Pushes, simulierte Mitglieder-Nachrichten, Empfang der Tests und die Dauermessung je Gerät.</p>' + pushTestCard();
+  return '<h1>Push-Tests</h1><p class="sub mut">Prüfen, ob Push auf deinen Handys ankommt: geplante Test-Pushes, simulierte Mitglieder-Nachrichten, Empfang der Tests und die Dauermessung je Gerät.</p>' + pushResendCard() + pushTestCard();
 }
 function vOnline() {
   const users = userList().filter(u => !u.deleted), now = Date.now(), day = new Date(); day.setHours(0, 0, 0, 0);
@@ -2791,6 +2814,18 @@ document.addEventListener('click', async e => {
   if (a === 'bkAll') return backupAll();
   if (a === 'ptNow') return ptNow();
   if (a === 'probeOn') return probeSet(true);
+  if (a === 'mrDef') { S.mrDraft = null; return F.setDoc(F.doc(db, 'config', 'pushresend'), { on: true, at: MR_AT, from: 8, to: 21, kinds: { pay: true, approve: true, req: true, hours: true, einsatz: true }, by: (S.me || '').slice(0, 40), t: Date.now() }, { merge: true }).then(() => { logEv('stellt Nachsenden an Mitglieder auf Standard'); toast('Standard (10 Min., 3 h, 24 h)'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); }
+  if (a === 'mrSave') {
+    mrDraftSet(); const d = S.mrDraft;
+    const at = [...new Set(String(d.at).split(/[;,\s]+/).filter(Boolean).map(x => { const m = /^(\d+(?:[.,]\d+)?)\s*(h|std|min|m)?$/i.exec(x); if (!m) return NaN; const v = parseFloat(m[1].replace(',', '.')); return Math.round(/^h|^std/i.test(m[2] || '') ? v * 60 : v); }))];
+    if (at.some(x => !(x >= 1 && x <= 4320))) return toast('Ungültig: nur 1 Min. bis 72 h, z. B. 10, 3h, 24h');
+    if (d.on && !at.length) return toast('Mindestens ein Zeitpunkt nötig');
+    if (at.length > 5) return toast('Höchstens 5 Zeitpunkte');
+    const from = Math.round(+d.from), to = Math.round(+d.to);
+    if (!(from >= 0 && from <= 23 && to >= 1 && to <= 24) || from === to) return toast('Uhrzeit ungültig (von 0–23, bis 1–24)');
+    at.sort((x, y) => x - y); S.mrDraft = null;
+    return F.setDoc(F.doc(db, 'config', 'pushresend'), { on: d.on, at, from, to, kinds: d.kinds, by: (S.me || '').slice(0, 40), t: Date.now() }, { merge: true }).then(() => { logEv('ändert Nachsenden an Mitglieder: ' + (d.on ? at.map(mrFmt).join(', ') + ' · ' + from + '–' + to + ' Uhr' : 'aus')); toast(d.on ? 'Gespeichert: ' + at.map(mrFmt).join(', ') : 'Nachsenden aus'); }).catch(e => toast('Fehler: ' + (e.code || e.message)));
+  }
   if (a === 'rsDef') { S.rsDraft = null; return F.updateDoc(F.doc(db, 'config', 'pushtest'), { resendCfg: F.deleteField() }).then(() => toast('Standard (4, 14, 30 Min.)')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'rsSave') {
     const el = document.getElementById('rsAt'), on = !!(document.getElementById('rsOn') || {}).checked;
