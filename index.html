@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.64.0';
+const APP_VERSION = '1.64.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1207,7 +1207,7 @@ function start() {
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
   unsub.cfgPushStats = F.onSnapshot(F.doc(db, 'config', 'pushstats'), s => { S.pushStats = s.exists() ? s.data() : {}; render(); }, e => console.warn('config/pushstats', e));
-  unsub.pushLog = F.onSnapshot(F.query(F.collection(db, 'pushLog'), F.orderBy('s', 'desc'), F.limit(80)), s => { const first = !S.pushLogOk; S.pushLogOk = 1; S.pushLog = s.docs.map(d => Object.assign({ id: d.id }, d.data())); const el = document.getElementById('plList'); if (first) render(); else if (el) el.innerHTML = plHtml(); }, e => console.warn('pushLog', e));
+  unsub.pushLog = F.onSnapshot(F.query(F.collection(db, 'pushLog'), F.orderBy('s', 'desc'), F.limit(80)), s => { const first = !S.pushLogOk; S.pushLogOk = 1; S.pushLog = s.docs.map(d => Object.assign({ id: d.id }, d.data())); const el = document.getElementById('plList'); if (first || (S.plN || 0) !== S.pushLog.length) { S.plN = S.pushLog.length; render(); } else if (el) el.innerHTML = plHtml(); }, e => console.warn('pushLog', e));
   unsub.cfgPushResend = F.onSnapshot(F.doc(db, 'config', 'pushresend'), s => { S.pushResend = s.exists() ? s.data() : {}; if (!S.mrDraft) render(); }, e => console.warn('config/pushresend', e));
   unsub.cfgPushTest = F.onSnapshot(F.doc(db, 'config', 'pushtest'), s => { S.pushTest = s.exists() ? s.data() : {}; if (!(S.ptEdit && S.ptEdit.dirty)) { S.ptEdit = null; render(); } }, e => console.warn('config/pushtest', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
@@ -2291,11 +2291,11 @@ function plHtml() {
     }).join('');
     const more = us.length > 25 ? '<div class="mut" style="font-size:.8rem;margin-top:5px">… und ' + (us.length - 25) + ' weitere</div>' : '';
     const kd = PL_KIND[r.kind] ? '<span class="mut" style="font-size:.78rem">' + esc(PL_KIND[r.kind]) + '</span> ' : '';
-    return '<details data-row style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><summary style="cursor:pointer"><b>' + esc(r.t || '(ohne Titel)') + '</b> ' + kd + '<span class="mut" style="font-size:.8rem">' + dtt(r.s) + ' · ' + esc(PL_APP[r.app] || '') + ' · ' + us.length + ' Person' + (us.length === 1 ? '' : 'en') + (ek.length ? ' · ' + got + '/' + ek.length + ' angezeigt' : '') + ((r.rs || []).length ? ' · ' + r.rs.length + '× nachgesendet' : '') + '</span></summary>' + (r.b ? '<div class="mut" style="font-size:.85rem;margin-top:4px">' + esc(r.b) + '</div>' : '') + rows + more + '</details>';
+    return '<details data-row style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><summary style="cursor:pointer"><b>' + esc(r.t || '(ohne Titel)') + '</b> ' + kd + '<span class="mut" style="font-size:.8rem">' + dtt(r.s) + ' · ' + esc(PL_APP[r.app] || '') + ' · ' + us.length + ' Person' + (us.length === 1 ? '' : 'en') + (ek.length ? ' · ' + got + '/' + ek.length + ' angezeigt' : '') + ((r.rs || []).length ? ' · ' + r.rs.length + '× nachgesendet' : '') + '</span></summary><div style="text-align:right"><button class="nm" data-a="plDel" data-id="' + esc(r.id) + '" title="Eintrag löschen">✕ Löschen</button></div>' + (r.b ? '<div class="mut" style="font-size:.85rem;margin-top:4px">' + esc(r.b) + '</div>' : '') + rows + more + '</details>';
   }).join('');
 }
 function pushLogCard() {
-  return cdet('pl1', '📜 Push-Verlauf (Mitglieder)', false) + '<p class="mut" style="font-size:.85rem">Wer hat welche Meldung wann bekommen: gesendet, angekommen (📥), angezeigt (✅). Die letzten 14 Tage, die neuesten zuerst. Antippen zeigt die Personen und Geräte. Angezeigt/angekommen melden nur Geräte mit der neuen App-Version.</p><input id="plQ" type="search" placeholder="Name oder Text suchen" value="' + esc(S.plq || '') + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box"><div id="plList" style="margin-top:6px">' + plHtml() + '</div></div></details>';
+  return cdet('pl1', '📜 Push-Verlauf (Mitglieder)', false) + '<p class="mut" style="font-size:.85rem">Wer hat welche Meldung wann bekommen: gesendet, angekommen (📥), angezeigt (✅). Die letzten 14 Tage, die neuesten zuerst. Antippen zeigt die Personen und Geräte. Angezeigt/angekommen melden nur Geräte mit der neuen App-Version.</p><input id="plQ" type="search" placeholder="Name oder Text suchen" value="' + esc(S.plq || '') + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box"><div id="plList" style="margin-top:6px">' + plHtml() + '</div>' + ((S.pushLog || []).length ? '<div class="bar"><button class="btn" data-a="plDelAll">Alle ' + S.pushLog.length + ' Einträge löschen</button></div>' : '') + '</div></details>';
 }
 document.addEventListener('input', e => { if (e.target && e.target.id === 'plQ') { S.plq = e.target.value; const el = document.getElementById('plList'); if (el) el.innerHTML = plHtml(); } });
 function pushResendCard() {
@@ -2884,6 +2884,8 @@ document.addEventListener('click', async e => {
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'hand') return setHand(b.dataset.h || '');
   if (a === 'signout') return logoutAsk();
+  if (a === 'plDel') { const id = b.dataset.id; if (!(await ask('Diesen Eintrag aus dem Push-Verlauf löschen?', 'Löschen', true))) return; return F.deleteDoc(F.doc(db, 'pushLog', id)).then(() => toast('Gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
+  if (a === 'plDelAll') { const ids = (S.pushLog || []).map(x => x.id); if (!ids.length || !(await ask('Alle ' + ids.length + ' Einträge im Push-Verlauf löschen? Das lässt sich nicht rückgängig machen.', 'Alle löschen', true))) return; return Promise.all(ids.map(id => F.deleteDoc(F.doc(db, 'pushLog', id)))).then(() => toast('Verlauf gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
   if (a === 'ptRe') return ptResend(b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
