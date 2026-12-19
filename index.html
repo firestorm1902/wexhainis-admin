@@ -102,6 +102,7 @@ details.coll2>.cb{padding:0 16px 14px}
 .kav{flex:none;width:56px;height:56px;border-radius:50%;background:var(--wy);color:#141414;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.4rem}
 .kp{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:14px}
 .kp .kpt{flex:1;min-width:0}.kp b{display:block;font-size:1.1rem;overflow:hidden;text-overflow:ellipsis}.kp small{display:block;color:var(--mu);font-size:.82rem;overflow-wrap:anywhere}
+.kh{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin:18px 4px 6px;font-weight:700}.kh small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}.kgx{padding:12px 14px}.kgx>b{display:block}
 .kg{border:1.5px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;margin-bottom:14px}
 .kr{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:56px;border-radius:0}
 .kr:last-child{border-bottom:0}
@@ -365,7 +366,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.51.1';
+const APP_VERSION = '1.52.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2363,11 +2364,10 @@ const kRow = (a, ic, t, d, go) => '<button type="button" class="kr' + (go === fa
 function vKonto() {
   const me = S.user ? S.user.uid : '';
   return '<h2 style="margin:0 0 12px">Mein Konto</h2><div class="kp"><span class="kav">' + esc(String(S.me || '?').trim().charAt(0).toUpperCase()) + '</span><div class="kpt"><b>' + esc(S.me || '') + '</b><small>Super-Admin</small><small>' + esc((S.user && S.user.email) || '') + '</small></div></div>' +
-    '<div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
-    '<div class="kg" style="padding:12px 14px"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. Gilt nur mit dem neuen Menü, für alle drei Apps auf diesem Handy.</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
-    '<div class="kg">' + kRow('themeToggle', 'look', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + kRow('fxToggle', 'look', 'Effekte', fxMode() === 'normal' ? 'Normal – alle Animationen' : fxMode() === 'dezent' ? 'Dezent – nur Haken, Zahlen, Überblenden' : 'Aus – keine Animationen') + '</div>' +
-    '<div class="kg">' + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') + '</div>' +
-    '<div class="kg">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
+    '<h3 class="kh">Profil</h3><div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
+    '<h3 class="kh">Darstellung &amp; Bedienung <small>nur auf diesem Gerät</small></h3><div class="kg">' + kRow('themeToggle', 'look', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + kRow('fxToggle', 'look', 'Effekte', fxMode() === 'normal' ? 'Normal – alle Animationen' : fxMode() === 'dezent' ? 'Dezent – nur Haken, Zahlen, Überblenden' : 'Aus – keine Animationen') + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') +
+    '<div class="kgx"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. ' + (menuNew() ? 'Gilt für alle drei Apps auf diesem Handy.' : 'Nur mit dem neuen Menü verfügbar.') + '</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div></div>' +
+    '<div class="kg" style="margin-top:22px">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
 }
 let ndTry = false;
 async function ndNotice() {
