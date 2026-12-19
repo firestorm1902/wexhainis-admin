@@ -314,6 +314,8 @@ html.vt-out :is(#main){opacity:0;transition:opacity 110ms ease-in}
 #vtBar{position:fixed;left:0;right:0;top:0;height:3px;z-index:200;pointer-events:none;background:var(--wy,#f5c400);transform-origin:0 50%;transform:scaleX(0);opacity:0}
 #vtBar.go{opacity:1;transform:scaleX(.7);transition:transform 260ms cubic-bezier(.22,1,.36,1),opacity 80ms}
 #vtBar.done{opacity:0;transform:scaleX(1);transition:transform 160ms ease-out,opacity 220ms 120ms}
+/* Tippflächen auf Touch-Geräten mindestens 44 px hoch */
+@media (pointer:coarse){button.btn,a.btn,label.btn{min-height:44px}}
 </style>
 </head>
 <body>
@@ -391,7 +393,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.59.3';
+const APP_VERSION = '1.60.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1412,7 +1414,7 @@ function vHome() {
   { const me = S.user ? S.user.uid : '', mu = (S.users || {})[me] || {};
     const noDev = ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
     h += '<h3>Mein Konto</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.<br><small class="mut">Warum es immer wieder fehlt: Chrome auf manchen Android-Handys (z. B. Pixel) verwirft die Push-Anmeldung einige Minuten bis gut eine Stunde, nachdem die letzte App weggewischt wurde. Abhilfe: eine der Apps im Hintergrund geöffnet lassen (nicht wegwischen) oder die App in Edge oder Firefox nutzen (dort blieb die Anmeldung im Test erhalten).</small></div></div>' : '') + '<dl class="dl"><dt>Name</dt><dd>' + esc(mu.name || S.me || '–') + '</dd><dt>E-Mail</dt><dd>' + esc((S.user && S.user.email) || mu.email || '–') + '</dd><dt>Rolle</dt><dd>technischer Admin (Super-Admin)</dd><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
-      '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button><button class="btn" data-a="menuToggle">📱 Menü: ' + (menuNew() ? 'Neu (unten)' : 'Klassisch (oben)') + '</button><button class="btn dng" data-a="out">Abmelden</button></div></div>'; }
+      '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button><button class="btn" data-a="menuToggle">📱 Menü: ' + (menuNew() ? 'Neu (unten)' : 'Klassisch (oben)') + '</button><button class="btn" data-a="out">Abmelden</button></div></div>'; }
 
   // Push-Gesundheit: Wie viele Pushes kamen an, wie viele Kennungen waren ungültig (je App und Gerätetyp, letzte 7 Tage)
   { const days = (S.pushStats && S.pushStats.days) || {}, ks = Object.keys(days).sort().slice(-7), ag = {};
@@ -1430,7 +1432,7 @@ function vHome() {
   const todos = [];
   users.filter(u => status(u) === 'wartend').sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(u => todos.push(
     '<div class="todo"><div class="t"><b>Neue Anmeldung:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button> <span class="mut">' + esc(u.email || '') + ' · ' + dt(u.t) + (u.grp ? ' · ' + esc(gname(u.grp)) : '') + '</span></div>' +
-    '<button class="btn pri" data-a="approve" data-id="' + u.id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + u.id + '">+ Stundentracker</button><button class="btn dng" data-a="reject" data-id="' + u.id + '">Ablehnen</button></div>'));
+    '<button class="btn pri" data-a="approve" data-id="' + u.id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + u.id + '">+ Stundentracker</button><button class="btn" data-a="reject" data-id="' + u.id + '">Ablehnen</button></div>'));
   users.filter(u => u.delreq && !u.deleted).forEach(u => todos.push(
     '<div class="todo"><div class="t"><b>Löschantrag:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button> <span class="mut">seit ' + dt(u.delreq) + '</span></div>' +
     '<a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste mit Buchungen löschen</a><button class="btn dng" data-a="remove" data-id="' + u.id + '">Nur Konto entfernen</button></div>'));
@@ -2464,7 +2466,7 @@ function renderDrawer() {
   if (ms.last && ms.last.length) h += '<small class="mut">Letzte Einträge: ' + ms.last.map(e => esc(e.datum.slice(8, 10) + '.' + e.datum.slice(5, 7) + '.' + e.datum.slice(2, 4)) + ' ' + nf(e.stunden) + ' h ' + esc(e.taetigkeit || '')).join(' · ') + '</small>';
   h += '<h3>Push-Geräte</h3><dl class="dl">' + pushDevList(id) + '</dl>';
   h += '<h3>Aktionen</h3><div class="acts">';
-  if (s === 'wartend') h += '<button class="btn pri" data-a="approve" data-id="' + id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + id + '">Freischalten + Stundentracker</button><button class="btn dng" data-a="reject" data-id="' + id + '">Ablehnen</button>';
+  if (s === 'wartend') h += '<button class="btn pri" data-a="approve" data-id="' + id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + id + '">Freischalten + Stundentracker</button><button class="btn" data-a="reject" data-id="' + id + '">Ablehnen</button>';
   h += '<button class="btn" data-a="pushTest" data-id="' + id + '">🔔 Test-Push senden</button>';
   h += '<button class="btn" data-a="rename" data-id="' + id + '">Name ändern</button>';
   if (!isMe(id)) {
@@ -3316,7 +3318,10 @@ document.addEventListener('input', e => { if (e.target && e.target.id === 'rsAt'
   document.addEventListener('click', e => {
     if (pass) return;
     const b = e.target.closest && e.target.closest(BTN); if (!b || b.disabled) return;
-    if (mode() === 'off' || b.classList.contains('on') || b.getAttribute('aria-current') === 'page') return;
+    const again = b.classList.contains('on') || b.getAttribute('aria-current') === 'page';
+    /* Aktiven Reiter nochmal antippen: erst weich nach oben scrollen; ist man schon oben, macht der Reiter wie bisher weiter (z. B. zurück zur Startseite des Bereichs) */
+    if (again) { if (window.scrollY > 4) { e.stopImmediatePropagation(); e.preventDefault(); try { window.scrollTo({ top: 0, behavior: mode() === 'full' ? 'smooth' : 'auto' }); } catch (x) { window.scrollTo(0, 0); } } return; }
+    if (mode() === 'off') return;
     e.stopImmediatePropagation(); e.preventDefault();
     clearTimeout(timer);
     /* Markierung sofort umsetzen, damit der Finger sofort eine Antwort sieht */
