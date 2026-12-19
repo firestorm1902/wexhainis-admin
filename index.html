@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.64.4';
+const APP_VERSION = '1.65.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2299,6 +2299,8 @@ const MR_AT = [10, 180, 1440];
 const mrFmt = m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : String(m);
 const PL_APP = { sl: 'Strichliste', std: 'Stunden' };
 const PL_KIND = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Begleichungsantrag', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz', plan: 'Einsatzplan' };
+const PL_WHY = { aus: 'Nachsenden ausgeschaltet', abgelaufen: 'nach 3 Tagen beendet', quittiert: 'alle Geräte haben sie angezeigt', fertig: 'alle Zeitpunkte sind durch', erledigt: 'Sache ist erledigt', 'geöffnet': 'App wurde geöffnet' };
+const plT = t => new Date(t).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 function plHtml() {
   const q = String(S.plq || '').trim().toLowerCase(), all = S.pushLog || [];
   const list = all.filter(r => !q || (r.t || '').toLowerCase().includes(q) || (r.b || '').toLowerCase().includes(q) || Object.keys(r.to || {}).some(u => uname(u).toLowerCase().includes(q))).slice(0, 40);
@@ -2317,8 +2319,12 @@ function plHtml() {
       return '<div style="margin-top:5px;padding-top:5px;border-top:1px dashed var(--line);font-size:.85rem"><b>' + esc(uname(u)) + '</b> · ' + st + '</div>';
     }).join('');
     const more = us.length > 25 ? '<div class="mut" style="font-size:.8rem;margin-top:5px">… und ' + (us.length - 25) + ' weitere</div>' : '';
+    const open = ek.filter(k => !(r.g || {})[k]).length, pend = us.some(u => r.to[u].n) && open > 0;
+    const inf = '<div style="font-size:.85rem;margin-top:6px;line-height:1.5"><div>📤 <b>Gesendet:</b> ' + plT(r.s) + '</div>' + ((r.rs || []).length ? '<div>🔁 <b>Nachgesendet:</b> ' + r.rs.map(plT).join(' · ') + '</div>' : '') +
+      '<div>⏭️ <b>Als Nächstes:</b> ' + (r.nx ? plT(r.nx) + ' <span class="mut">(automatisch' + (open ? '' : ', entfällt wenn alle quittiert haben') + ')</span>' : r.nw ? '<span class="mut">nichts mehr – ' + esc(PL_WHY[r.nw] || r.nw) + '</span>' : r.rk ? '<span class="mut">wird berechnet …</span>' : '<span class="mut">kein automatisches Nachsenden für diese Meldung</span>') + '</div></div>' +
+      '<div class="bar" style="margin-top:6px">' + (pend ? '<button class="btn" data-a="plRes" data-id="' + esc(r.id) + '">Jetzt nachsenden (' + open + ' Gerät' + (open === 1 ? '' : 'e') + ')</button>' : '<span class="mut" style="font-size:.82rem">Alle Geräte haben sie angezeigt – nichts nachzusenden.</span>') + '</div>';
     const kd = PL_KIND[r.kind] ? '<span class="mut" style="font-size:.78rem">' + esc(PL_KIND[r.kind]) + '</span> ' : '';
-    return '<details data-row style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><summary style="cursor:pointer"><b>' + esc(r.t || '(ohne Titel)') + '</b> ' + kd + '<span class="mut" style="font-size:.8rem">' + dtt(r.s) + ' · ' + esc(PL_APP[r.app] || '') + ' · ' + us.length + ' Person' + (us.length === 1 ? '' : 'en') + (ek.length ? ' · ' + got + '/' + ek.length + ' angezeigt' : '') + ((r.rs || []).length ? ' · ' + r.rs.length + '× nachgesendet' : '') + '</span></summary><div style="text-align:right"><button class="nm" data-a="plDel" data-id="' + esc(r.id) + '" title="Eintrag löschen">✕ Löschen</button></div>' + (r.b ? '<div class="mut" style="font-size:.85rem;margin-top:4px">' + esc(r.b) + '</div>' : '') + rows + more + '</details>';
+    return '<details data-row style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><summary style="cursor:pointer"><b>' + esc(r.t || '(ohne Titel)') + '</b> ' + kd + '<span class="mut" style="font-size:.8rem">' + dtt(r.s) + ' · ' + esc(PL_APP[r.app] || '') + ' · ' + us.length + ' Person' + (us.length === 1 ? '' : 'en') + (ek.length ? ' · ' + got + '/' + ek.length + ' angezeigt' : '') + ((r.rs || []).length ? ' · ' + r.rs.length + '× nachgesendet' : '') + (r.nx ? ' · nächstes ' + new Date(r.nx).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : '') + '</span></summary><div style="text-align:right"><button class="nm" data-a="plDel" data-id="' + esc(r.id) + '" title="Eintrag löschen">✕ Löschen</button></div>' + (r.b ? '<div class="mut" style="font-size:.85rem;margin-top:4px">' + esc(r.b) + '</div>' : '') + inf + rows + more + '</details>';
   }).join('');
 }
 function pushLogCard() {
@@ -2911,6 +2917,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkOpen') return backupGet(b.dataset.p, 'open');
   if (a === 'hand') return setHand(b.dataset.h || '');
   if (a === 'signout') return logoutAsk();
+  if (a === 'plRes') { const id = b.dataset.id; if (!(await ask('Meldung jetzt noch einmal an alle Geräte senden, die sie nicht angezeigt haben?', 'Nachsenden'))) return; return F.setDoc(F.doc(db, 'config', 'pushresend'), { man: { [id]: Date.now() } }, { merge: true }).then(() => { logEv('sendet eine Meldung manuell nach'); toast('Wird nachgesendet … in ein paar Sekunden erscheint es hier'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'plDel') { const id = b.dataset.id; if (!(await ask('Diesen Eintrag aus dem Push-Verlauf löschen?', 'Löschen', true))) return; return F.deleteDoc(F.doc(db, 'pushLog', id)).then(() => toast('Gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'plDelAll') { const ids = (S.pushLog || []).map(x => x.id); if (!ids.length || !(await ask('Alle ' + ids.length + ' Einträge im Push-Verlauf löschen? Das lässt sich nicht rückgängig machen.', 'Alle löschen', true))) return; const rows = [...document.querySelectorAll('#plList details')].slice(0, 6); rows.forEach((el, i) => setTimeout(() => collapseRow(el), i * 160)); await new Promise(res => setTimeout(res, rows.length ? rows.length * 160 + 250 : 0)); return Promise.all(ids.map(id => F.deleteDoc(F.doc(db, 'pushLog', id)))).then(() => toast('Verlauf gelöscht')).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
