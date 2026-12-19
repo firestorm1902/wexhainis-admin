@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.63.1';
+const APP_VERSION = '1.64.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -1207,6 +1207,7 @@ function start() {
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
   unsub.cfgPushStats = F.onSnapshot(F.doc(db, 'config', 'pushstats'), s => { S.pushStats = s.exists() ? s.data() : {}; render(); }, e => console.warn('config/pushstats', e));
+  unsub.pushLog = F.onSnapshot(F.query(F.collection(db, 'pushLog'), F.orderBy('s', 'desc'), F.limit(80)), s => { const first = !S.pushLogOk; S.pushLogOk = 1; S.pushLog = s.docs.map(d => Object.assign({ id: d.id }, d.data())); const el = document.getElementById('plList'); if (first) render(); else if (el) el.innerHTML = plHtml(); }, e => console.warn('pushLog', e));
   unsub.cfgPushResend = F.onSnapshot(F.doc(db, 'config', 'pushresend'), s => { S.pushResend = s.exists() ? s.data() : {}; if (!S.mrDraft) render(); }, e => console.warn('config/pushresend', e));
   unsub.cfgPushTest = F.onSnapshot(F.doc(db, 'config', 'pushtest'), s => { S.pushTest = s.exists() ? s.data() : {}; if (!(S.ptEdit && S.ptEdit.dirty)) { S.ptEdit = null; render(); } }, e => console.warn('config/pushtest', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
@@ -2269,6 +2270,34 @@ function versionsCard() {
 const MR_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag (bestätigt/abgelehnt)', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz (nur 1× – zum zweiten Zeitpunkt)', plan: 'Einsatzplan veröffentlicht / Einteilung geändert' };
 const MR_AT = [10, 180, 1440];
 const mrFmt = m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : String(m);
+const PL_APP = { sl: 'Strichliste', std: 'Stunden' };
+const PL_KIND = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Begleichungsantrag', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz', plan: 'Einsatzplan' };
+function plHtml() {
+  const q = String(S.plq || '').trim().toLowerCase(), all = S.pushLog || [];
+  const list = all.filter(r => !q || (r.t || '').toLowerCase().includes(q) || (r.b || '').toLowerCase().includes(q) || Object.keys(r.to || {}).some(u => uname(u).toLowerCase().includes(q))).slice(0, 40);
+  if (!list.length) return '<p class="mut" style="font-size:.85rem">' + (all.length ? 'Nichts gefunden.' : 'Noch keine Einträge. Sie erscheinen mit den nächsten Meldungen an Mitglieder.') + '</p>';
+  return list.map(r => {
+    const us = Object.keys(r.to || {}), eu = r.eu || {}, ek = Object.keys(r.e || {});
+    const got = ek.filter(k => (r.g || {})[k]).length;
+    const rows = us.slice(0, 25).map(u => {
+      const t = r.to[u], ds = ek.filter(k => eu[k] === u);
+      let st;
+      if (t.x) st = '<span class="mut">kein Gerät angemeldet</span>';
+      else if (!t.n && t.h) st = '<span class="mut">zurückgehalten („Nicht stören“)</span>';
+      else if (!t.n) st = '<span class="mut">nicht gesendet</span>';
+      else st = ds.length ? ds.map(k => { const g = (r.g || {})[k], v = (r.v || {})[k]; return (g ? '✅ ' : v ? '📥 ' : '⏳ ') + esc(r.e[k]) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) : v ? 'angekommen ' + dtt(v) : 'noch nicht bestätigt') + '</span>'; }).join('<br>') : '<span style="color:#ff7b6b">❌ Zustellung fehlgeschlagen (veraltete Kennung)</span>';
+      if (t.h && t.n) st += '<br><span class="mut">+ ' + t.h + ' Gerät(e) zurückgehalten („Nicht stören“)</span>';
+      return '<div style="margin-top:5px;padding-top:5px;border-top:1px dashed var(--line);font-size:.85rem"><b>' + esc(uname(u)) + '</b> · ' + st + '</div>';
+    }).join('');
+    const more = us.length > 25 ? '<div class="mut" style="font-size:.8rem;margin-top:5px">… und ' + (us.length - 25) + ' weitere</div>' : '';
+    const kd = PL_KIND[r.kind] ? '<span class="mut" style="font-size:.78rem">' + esc(PL_KIND[r.kind]) + '</span> ' : '';
+    return '<details data-row style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><summary style="cursor:pointer"><b>' + esc(r.t || '(ohne Titel)') + '</b> ' + kd + '<span class="mut" style="font-size:.8rem">' + dtt(r.s) + ' · ' + esc(PL_APP[r.app] || '') + ' · ' + us.length + ' Person' + (us.length === 1 ? '' : 'en') + (ek.length ? ' · ' + got + '/' + ek.length + ' angezeigt' : '') + ((r.rs || []).length ? ' · ' + r.rs.length + '× nachgesendet' : '') + '</span></summary>' + (r.b ? '<div class="mut" style="font-size:.85rem;margin-top:4px">' + esc(r.b) + '</div>' : '') + rows + more + '</details>';
+  }).join('');
+}
+function pushLogCard() {
+  return cdet('pl1', '📜 Push-Verlauf (Mitglieder)', false) + '<p class="mut" style="font-size:.85rem">Wer hat welche Meldung wann bekommen: gesendet, angekommen (📥), angezeigt (✅). Die letzten 14 Tage, die neuesten zuerst. Antippen zeigt die Personen und Geräte. Angezeigt/angekommen melden nur Geräte mit der neuen App-Version.</p><input id="plQ" type="search" placeholder="Name oder Text suchen" value="' + esc(S.plq || '') + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box"><div id="plList" style="margin-top:6px">' + plHtml() + '</div></div></details>';
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'plQ') { S.plq = e.target.value; const el = document.getElementById('plList'); if (el) el.innerHTML = plHtml(); } });
 function pushResendCard() {
   const c = S.pushResend || {}, dr = S.mrDraft, at = Array.isArray(c.at) && c.at.length ? c.at : MR_AT, kinds = c.kinds || {};
   const on = dr ? dr.on : c.on !== false, atTxt = dr ? dr.at : at.map(mrFmt).join(', '), from = dr ? dr.from : (c.from != null ? c.from : 8), to = dr ? dr.to : (c.to != null ? c.to : 21);
@@ -2289,7 +2318,7 @@ function mrDraftSet() {
 document.addEventListener('input', e => { const t = e.target; if (t && (t.id === 'mrAt' || t.id === 'mrFrom' || t.id === 'mrTo')) mrDraftSet(); });
 document.addEventListener('change', e => { const t = e.target; if (t && (t.id === 'mrOn' || (t.dataset && t.dataset.mrk))) mrDraftSet(); });
 function vPushTests() {
-  return '<h1>Push-Tests</h1><p class="sub mut">Prüfen, ob Push auf deinen Handys ankommt: geplante Test-Pushes, simulierte Mitglieder-Nachrichten, Empfang der Tests und die Dauermessung je Gerät.</p>' + pushResendCard() + pushTestCard();
+  return '<h1>Push-Tests</h1><p class="sub mut">Prüfen, ob Push auf deinen Handys ankommt: geplante Test-Pushes, simulierte Mitglieder-Nachrichten, Empfang der Tests und die Dauermessung je Gerät.</p>' + pushLogCard() + pushResendCard() + pushTestCard();
 }
 function vOnline() {
   const users = userList().filter(u => !u.deleted), now = Date.now(), day = new Date(); day.setHours(0, 0, 0, 0);
