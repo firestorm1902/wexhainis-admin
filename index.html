@@ -315,7 +315,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.47.0';
+const APP_VERSION = '1.47.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2397,8 +2397,8 @@ async function bulk(a) {
 async function msgAct(a, id) {
   const m = S.msgs.find(x => x.id === id) || S.msgsNew.find(x => x.id === id); if (!m) return;
   const u = d => F.updateDoc(F.doc(db, 'msgs', id), d).catch(e => toast('Fehler: ' + (e.code || e.message)));
-  if (a === 'read') u({ read: true }); if (a === 'unread') u({ read: false });
-  if (a === 'done') u({ status: 'done', read: true }); if (a === 'reopen') u({ status: 'open' });
+  if (a === 'read') { u({ read: true }); toast('Als gelesen markiert'); } if (a === 'unread') { u({ read: false }); toast('Als ungelesen markiert'); }
+  if (a === 'done') { u({ status: 'done', read: true }); toast('Als erledigt markiert'); } if (a === 'reopen') { u({ status: 'open' }); toast('Wieder geöffnet'); }
   if (a === 'reply') {
     const r = await dialog('Antwort an ' + m.name + ' (erscheint in der App). ' + msgPushHint(m), ['Senden', 'Abbrechen'], { input: m.reply || '', textarea: true });
     if (r.i !== 0) return; const t = (r.v || '').trim().slice(0, 1000); if (!t) return toast('Bitte eine Antwort schreiben.');
