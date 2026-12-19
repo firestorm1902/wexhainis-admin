@@ -52,7 +52,7 @@ main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1300px}
 .kpi.warn b{color:var(--pen)}.kpi.ok b{color:var(--pet)}
 .card{background:var(--card);border:1px solid var(--line);box-shadow:var(--edge);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.chg{border-top:1px solid var(--line);padding:6px 0;text-align:left}.chg summary{cursor:pointer;padding:4px 0}.chg ul{margin:4px 0 6px;padding-left:20px;font-size:.9rem}#mT:has(.chg){max-height:60vh;overflow:auto}
+.chg{border-top:1px solid var(--line);padding:6px 0;text-align:left}.chg summary{cursor:pointer;padding:4px 0}.chg ul{margin:4px 0 6px;padding-left:20px;font-size:.9rem}#mT:has(.clv){max-height:60vh;overflow:auto;text-align:left}
 .todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}.todo:first-of-type{border-top:0}
 .todo .t{flex:1;min-width:200px}
 .btn{font:inherit;font-size:.85rem;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:6px 11px;cursor:pointer;white-space:nowrap}
@@ -348,7 +348,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.71.0';
+const APP_VERSION = '1.71.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -368,6 +368,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.71.1", ["Haken überall im gleichen Grün. Versionsverlauf sieht aus wie in der Strichliste."]],
   ["1.71.0", ["Neue Version: lädt jetzt wie alle Wex-Apps von selbst – kurze Meldung „Neue Version wird geladen …“, dann neu laden, sobald du gerade nichts eingibst."]],
   ["1.70.0", ["Mitglieder: Spalte „WexUmzug“ – Mitglieder müssen für WexUmzug erst freigegeben werden (auch als Sammelaktion und in der Personenansicht)."]],
   ["1.69.1", ["Hinweise wie „Bitte … eingeben“ zeigen ein gelbes Ausrufezeichen statt eines Hakens."]],
@@ -541,8 +542,8 @@ const CHANGELOG = [
 document.getElementById('ver').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } });
 document.getElementById('ver').addEventListener('click', () => {
   if (!S.user) return;
-  dialog('', ['Schließen'], { title: 'Versionsverlauf' });
-  $('mT').innerHTML = CHANGELOG.map((v, i) => '<details class="chg"' + (i < 2 ? ' open' : '') + '><summary><b>v' + v[0] + '</b>' + (v[0] === APP_VERSION ? ' <span class="tag ok">aktuell</span>' : '') + '</summary><ul>' + v[1].map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>').join('');
+  dialog('', ['Schließen'], { title: '🕘 Versionsverlauf' });
+  $('mT').innerHTML = window.wexChangelogHTML ? wexChangelogHTML(CHANGELOG.map(x => ({ v: x[0], i: x[1] })), APP_VERSION) : '';   // Ansicht wie in der Strichliste
 });
 document.getElementById('verLogin').textContent = 'Version ' + APP_VERSION;
 function toast(m) { // Stapel: mehrere Meldungen übereinander, Tippen schließt; Erfolg zeichnet ein Häkchen
