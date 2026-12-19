@@ -380,7 +380,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.53.0';
+const APP_VERSION = '1.53.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -432,6 +432,7 @@ function checkPop(b) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.closest('.tabs, nav, #nav, #navb, #sbar, [role=tablist], summary') || b.hasAttribute('aria-expanded') || b.dataset.t) return; /* Reiter und Menüs sind keine Aktionen */
   const t = (b.textContent || '').trim();
   if (/^(✓\s*)?(Erledigt|Genehmigen|Annehmen|Freischalten|Freigeben|Gelesen|Bestätigen)/.test(t) || t === '✓' || /^Stundentracker freigeben/.test(t)) checkPop(b);
 }, true);
