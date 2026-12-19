@@ -185,7 +185,7 @@ html.nmenu .tag::before{content:'';display:inline-block;width:.5em;height:.5em;b
 .btn.hold.rel::after{transition:transform .25s ease-out}
 .kpi b span{font-size:inherit;color:inherit}
 .od{display:inline-block;height:1.1em;overflow:hidden;vertical-align:top}
-.odc{display:flex;flex-direction:column;transition:transform .9s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.odc{display:flex;flex-direction:column;align-items:flex-start;transition:transform .9s cubic-bezier(.2,.8,.2,1);will-change:transform}
 .odc>i{display:block;height:1.1em;line-height:1.1;font-style:normal}
 #toast{background:none;border:0;box-shadow:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;max-width:92vw}
 #toast[hidden]{display:none}
@@ -304,7 +304,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.43.0';
+const APP_VERSION = '1.43.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -502,6 +502,8 @@ function odo() {
       return '<span class="od" aria-hidden="true"><span class="odc" style="transform:translateY(' + (-from * 1.1) + 'em)">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<i>' + d + '</i>').join('') + '</span></span>';
     }).join('');
     const els = b.querySelectorAll('.odc'); void b.offsetHeight;
+    els.forEach((el, n) => { const w = el.children[cols[n][1]].offsetWidth; if (w) el.parentNode.style.width = w + 'px'; });
+    setTimeout(() => { if (b.isConnected && b.querySelector('.odc')) b.textContent = txt; }, 1400 + els.length * 70);
     requestAnimationFrame(() => els.forEach((el, n) => { el.style.transitionDelay = (n * 60) + 'ms'; el.style.transform = 'translateY(' + (-cols[n][1] * 1.1) + 'em)'; }));
   });
 }
