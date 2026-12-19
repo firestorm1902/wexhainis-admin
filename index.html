@@ -394,7 +394,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.63.0';
+const APP_VERSION = '1.63.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -2266,7 +2266,7 @@ function versionsCard() {
   });
   return h + '</div></div>';
 }
-const MR_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag (bestätigt/abgelehnt)', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz (nur 1× – zum zweiten Zeitpunkt)' };
+const MR_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag (bestätigt/abgelehnt)', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz (nur 1× – zum zweiten Zeitpunkt)', plan: 'Einsatzplan veröffentlicht / Einteilung geändert' };
 const MR_AT = [10, 180, 1440];
 const mrFmt = m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : String(m);
 function pushResendCard() {
@@ -2814,7 +2814,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkAll') return backupAll();
   if (a === 'ptNow') return ptNow();
   if (a === 'probeOn') return probeSet(true);
-  if (a === 'mrDef') { S.mrDraft = null; return F.setDoc(F.doc(db, 'config', 'pushresend'), { on: true, at: MR_AT, from: 8, to: 21, kinds: { pay: true, approve: true, req: true, hours: true, einsatz: true }, by: (S.me || '').slice(0, 40), t: Date.now() }, { merge: true }).then(() => { logEv('stellt Nachsenden an Mitglieder auf Standard'); toast('Standard (10 Min., 3 h, 24 h)'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); }
+  if (a === 'mrDef') { S.mrDraft = null; return F.setDoc(F.doc(db, 'config', 'pushresend'), { on: true, at: MR_AT, from: 8, to: 21, kinds: { pay: true, approve: true, req: true, hours: true, einsatz: true, plan: true }, by: (S.me || '').slice(0, 40), t: Date.now() }, { merge: true }).then(() => { logEv('stellt Nachsenden an Mitglieder auf Standard'); toast('Standard (10 Min., 3 h, 24 h)'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); }
   if (a === 'mrSave') {
     mrDraftSet(); const d = S.mrDraft;
     const at = [...new Set(String(d.at).split(/[;,\s]+/).filter(Boolean).map(x => { const m = /^(\d+(?:[.,]\d+)?)\s*(h|std|min|m)?$/i.exec(x); if (!m) return NaN; const v = parseFloat(m[1].replace(',', '.')); return Math.round(/^h|^std/i.test(m[2] || '') ? v * 60 : v); }))];
