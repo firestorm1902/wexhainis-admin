@@ -321,7 +321,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.50.2';
+const APP_VERSION = '1.50.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
@@ -713,7 +713,6 @@ new MutationObserver(() => {
       try { d.animate([{ transform: 'translate(0,0)', opacity: 0 }, { opacity: .9, offset: .1 }, { transform: 'translate(' + sw + 'px,' + (H * .5) + 'px)', opacity: .9, offset: .6 }, { transform: 'translate(' + (-sw * .6) + 'px,' + (H + 20) + 'px)', opacity: 0 }], { duration: R(5500, 9000), delay: R(0, 2500), easing: 'linear' }).onfinish = () => d.remove(); } catch (e) { d.remove(); }
     }
   }
-  try { if (new Date().getMonth() === 11 && !sessionStorage.getItem('wex_snow')) { sessionStorage.setItem('wex_snow', '1'); setTimeout(snow, 2500); } } catch (e) {}
   // ---- Schütteln: Wespen fliegen auseinander und sammeln sich wieder
   function shakeEgg() {
     if (!OK()) return;
