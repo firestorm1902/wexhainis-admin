@@ -113,6 +113,7 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
 .sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
 /* Zugriffe */
+.acG{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}.acG span{flex:1 1 220px;min-width:0}.acG b,.acG small{display:block}
 .bkL>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.bkL>div:first-child{border-top:0;padding-top:0}.bkL>div:last-child{padding-bottom:0}.bkL span{flex:1;min-width:0}.bkL b{display:block}.bkL small b{display:inline}.bkL .btn{flex:none}
 .acH{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px}.acH h2{margin:0}
 .acA{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
@@ -385,7 +386,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.85.0';
+const APP_VERSION = '1.86.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -407,6 +408,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.86.0", ["Zugriffe: WexApps hat jetzt eine eigene Freigabe. Bis du „Nur mit Freigabe“ einschaltest, bleibt es für alle offen.", "Weiterleitung: Je Mitglied einstellbar, wer beim Öffnen von Strichliste, Stundentracker, WexUmzug oder We(x) Chat automatisch in WexApps landet."]],
   ["1.85.0", ["Backups für alle Apps: WexUmzug, We(x) Chat und WexApps werden jetzt auch jede Nacht gesichert und lassen sich hier direkt einspielen. Neue Apps sind automatisch dabei.", "Posteingang: Kontakt & Feedback kommt jetzt auch aus WexUmzug, We(x) Chat und WexApps."]],
   ["1.84.0", ["Neu unter Mitglieder: „Zugriffe“. Eine, mehrere oder alle Apps wählen, dann alle Mitglieder oder einzelne (mit Suche und Gruppe) und den Zugriff geben oder entziehen.", "Die Liste zeigt je Person, welche Apps sie schon nutzen darf. Vor dem Speichern steht da, für wie viele sich etwas ändert.", "„Update erzwingen“ funktioniert jetzt auch für We(x) Chat."]],
   ["1.83.0", ["An Claude geben: Push, sobald Claude fertig ist oder etwas wissen will.", "Claudes Antwort steht direkt an der Meldung im Posteingang. Rückfragen dort beantworten, Änderungen wünschen, Korrektur öffnen oder das Issue schließen."]],
@@ -1006,11 +1008,13 @@ const A = {
   stdBlock: async (id, on) => { if (on === undefined) on = !S.users[id].stdBlock; if (on && !await ask('„' + uname(id) + '“ nur für den Stundentracker sperren?\nDie Strichliste bleibt nutzbar.', 'Sperren', true)) return render(); upd(id, { stdBlock: on }, 'Stundentracker sperren', (on ? 'sperrt ' : 'entsperrt ') + uname(id) + ' für den Stundentracker'); },
   remove: async id => {
     if (!await ask('„' + uname(id) + '“ entfernen?\nDas Konto wird in beiden Apps gesperrt und ausgeblendet, Rollen werden entzogen. Buchungen und Stunden bleiben erhalten.\n\nBuchungen mitlöschen geht nur in der Strichliste (dort werden die Tageszähler neu berechnet).', 'Entfernen', true)) return;
-    upd(id, { deleted: true, blocked: true, role: F.deleteField(), std: false, sr: F.deleteField(), umz: false, chat: false }, 'Entfernen', 'entfernt ' + uname(id)).then(ok => { if (ok) chatDirSet([id], false); });
+    upd(id, { deleted: true, blocked: true, role: F.deleteField(), std: false, sr: F.deleteField(), umz: false, chat: false, apps: false, appsGo: false }, 'Entfernen', 'entfernt ' + uname(id)).then(ok => { if (ok) chatDirSet([id], false); });
   },
   restore: id => upd(id, { deleted: false, blocked: false }, 'Wiederherstellen', 'stellt ' + uname(id) + ' wieder her'),
   role: (id, v) => upd(id, { role: v || F.deleteField() }, 'Rolle', uname(id) + ': Strichliste-Rolle → ' + ROLE[v || '']),
   std: (id, on) => upd(id, on ? { std: true } : { std: false, sr: F.deleteField() }, 'Stundentracker', uname(id) + ': Stundentracker ' + (on ? 'freigegeben' : 'entzogen')),
+  apps: (id, on) => upd(id, on ? { apps: true } : { apps: false, appsGo: false }, 'WexApps', uname(id) + ': WexApps ' + (on ? 'freigegeben' : 'entzogen')),
+  appsGo: (id, on) => upd(id, on ? { apps: true, appsGo: true } : { appsGo: false }, 'Weiterleitung', uname(id) + ': Weiterleitung zu WexApps ' + (on ? 'an' : 'aus')),
   umz: (id, on) => upd(id, { umz: !!on }, 'WexUmzug', uname(id) + ': WexUmzug ' + (on ? 'freigegeben' : 'entzogen')),
   chat: (id, on) => upd(id, { chat: !!on }, 'We(x) Chat', uname(id) + ': We(x) Chat ' + (on ? 'freigegeben' : 'entzogen')).then(ok => { if (ok) chatDirSet([id], !!on); }),
   sr: (id, v) => upd(id, v ? { sr: v, std: true } : { sr: F.deleteField() }, 'Stunden-Rolle', uname(id) + ': Stunden-Rolle → ' + SR[v || '']),
@@ -1233,13 +1237,32 @@ function vMembers() {
 }
 
 /* Zugriffe: Apps wählen, Personen wählen (alle oder einzelne), geben oder entziehen.
-   Neue App: Eintrag in AC_APPS ergänzen (has = hat Zugriff, on/off = Felder in users/{uid}, role = Rolle in der App). WexApps braucht keine eigene Freigabe. */
+   Neue App: Eintrag in AC_APPS ergänzen (has = hat Zugriff, on/off = Felder in users/{uid}, role = Rolle in der App). opt = Einstellung statt App: nicht in „Alle Apps“, auch für sich selbst abschaltbar).
+   WexApps: users.apps gilt erst, wenn config/appsapp.gate eingeschaltet ist (vorher offen für alle). users.appsGo = Weiterleitung (wexHubGo in wex-base.js). */
 const AC_APPS = [
   { k: 'sl', n: 'Strichliste', ic: '🍺', has: u => !u.slBlock, on: { slBlock: false }, off: { slBlock: true }, role: u => !!u.role },
   { k: 'st', n: 'Stundentracker', ic: '⏱️', has: u => u.std === true && !u.stdBlock, on: { std: true, stdBlock: false }, off: { std: false }, role: u => !!u.sr },
   { k: 'um', n: 'WexUmzug', ic: '🚌', has: u => u.umz === true, on: { umz: true }, off: { umz: false }, role: u => (S.umz.cfg.admins || []).includes(u.id) },
-  { k: 'ch', n: 'We(x) Chat', ic: '💬', has: u => u.chat === true, on: { chat: true }, off: { chat: false }, role: u => (S.chat.cfg.admins || []).includes(u.id) }
+  { k: 'ch', n: 'We(x) Chat', ic: '💬', has: u => u.chat === true, on: { chat: true }, off: { chat: false }, role: u => (S.chat.cfg.admins || []).includes(u.id) },
+  { k: 'ap', n: 'WexApps', ic: '🏠', has: u => u.apps === true, on: { apps: true }, off: { apps: false, appsGo: false }, role: () => false },
+  { k: 'go', n: 'Weiterleitung', ic: '↪️', opt: true, has: u => u.apps === true && u.appsGo === true, on: { apps: true, appsGo: true }, off: { appsGo: false }, role: () => false }
 ];
+const acGate = () => !!(S.appCfg.ap && S.appCfg.ap.gate);
+const acSmall = (a, U) => { const n = U.filter(a.has).length; return a.opt ? n + ' von ' + U.length + ' landen immer in WexApps' : a.k === 'ap' && !acGate() ? 'offen für alle · ' + n + ' freigegeben' : n + ' von ' + U.length + ' haben Zugriff'; };
+async function acGateSet(on) {
+  if (AC.busy) return; const U = acUsers(), miss = U.filter(u => u.apps !== true && !isMe(u.id)); let all = false;
+  if (on) {
+    const q = await dialog('WexApps nur noch mit Freigabe?\n\nBisher darf jeder hinein. ' + (miss.length ? acPers(miss.length) + (miss.length === 1 ? ' hat' : ' haben') + ' noch keine Freigabe.\n\n• Alle jetzigen behalten: Alle aktiven Mitglieder bekommen die Freigabe, nur neue brauchen sie künftig von dir.\n• Nur mit Freigabe: Die anderen kommen ab sofort nicht mehr in WexApps, ihre Apps gehen weiter direkt.' : 'Alle aktiven Mitglieder haben die Freigabe schon.'), miss.length ? ['Alle jetzigen behalten', 'Nur mit Freigabe', 'Abbrechen'] : ['Einschalten', 'Abbrechen']);
+    if (q.i === (miss.length ? 2 : 1)) return; all = miss.length > 0 && q.i === 0;
+  } else if (!await ask('WexApps wieder für alle öffnen? Freigaben und Weiterleitungen bleiben gespeichert.', 'Für alle öffnen')) return;
+  AC.busy = true; acRefresh();
+  try {
+    if (all) for (let i = 0; i < miss.length; i += 400) { const wb = F.writeBatch(db); miss.slice(i, i + 400).forEach(u => wb.update(F.doc(db, 'users', u.id), { apps: true })); await wb.commit(); }
+    await F.setDoc(F.doc(db, 'config', 'appsapp'), { gate: on }, { merge: true });
+    logEv(on ? 'stellt WexApps auf „nur mit Freigabe“' + (all ? ' (alle ' + miss.length + ' jetzigen freigegeben)' : '') : 'öffnet WexApps für alle'); toast(on ? 'WexApps: nur noch mit Freigabe' : 'WexApps ist für alle offen');
+  } catch (e) { console.error('WexApps-Freigabe', e); toast('Fehler: ' + (e.code || e.message)); }
+  AC.busy = false; render();
+}
 const AC = { apps: new Set(), all: false, sel: new Set(), q: '', grp: '', busy: false };
 const acIcon = a => '<em aria-hidden="true">' + a.ic + '</em>';   // eigene Zeichen: die App-Symbole sehen klein fast gleich aus
 const acUsers = () => userList().filter(u => status(u) === 'aktiv').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
@@ -1257,11 +1280,12 @@ function acBar() {
     '<button class="btn" data-a="acOff"' + (ok ? '' : ' disabled') + '>Entziehen</button><button class="btn pri" data-a="acOn"' + (ok ? '' : ' disabled') + '>' + (AC.busy ? 'Speichert …' : 'Zugriff geben') + '</button>';
 }
 function vAccess() {
-  const U = acUsers(), wait = userList().filter(u => status(u) === 'wartend').length, allApps = AC_APPS.every(a => AC.apps.has(a.k));
+  const U = acUsers(), wait = userList().filter(u => status(u) === 'wartend').length, allApps = AC_APPS.every(a => a.opt || AC.apps.has(a.k));
   const opt = (v, l) => '<option value="' + esc(v) + '"' + (v === AC.grp ? ' selected' : '') + '>' + esc(l) + '</option>';
-  return '<h1>Zugriffe</h1><p class="sub mut">Apps wählen, Personen wählen, fertig. In WexApps sieht jeder automatisch die Apps, für die er Zugriff hat.</p>' +
+  return '<h1>Zugriffe</h1><p class="sub mut">Apps wählen, Personen wählen, fertig. WexApps zeigt jedem automatisch die Apps, für die er Zugriff hat.</p>' +
     '<div class="acH"><h2>1. Welche Apps?</h2><button class="btn" data-a="acApps">' + (allApps ? 'Keine' : 'Alle Apps') + '</button></div><div class="acA">' +
-    AC_APPS.map(a => '<button type="button" data-a="acApp" data-k="' + a.k + '" aria-pressed="' + AC.apps.has(a.k) + '">' + acIcon(a) + '<span><b>' + esc(a.n) + '</b><small>' + U.filter(a.has).length + ' von ' + U.length + ' haben Zugriff</small></span></button>').join('') + '</div>' +
+    AC_APPS.map(a => '<button type="button" data-a="acApp" data-k="' + a.k + '" aria-pressed="' + AC.apps.has(a.k) + '">' + acIcon(a) + '<span><b>' + esc(a.n) + '</b><small>' + acSmall(a, U) + '</small></span></button>').join('') + '</div>' +
+    '<div class="card acG"><span><b>WexApps: ' + (acGate() ? 'nur mit Freigabe' : 'offen für alle') + '</b><small class="mut">' + (acGate() ? 'Nur Freigegebene und du kommen in WexApps.' : 'Jedes aktive Mitglied kommt hinein, die Freigabe zählt noch nicht.') + ' „Weiterleitung“: Wer Strichliste, Stunden, Umzug oder Chat direkt öffnet, landet in WexApps mit dieser App. Gibt WexApps gleich mit frei.</small></span><button class="btn" data-a="acGate"' + (AC.busy ? ' disabled' : '') + '>' + (acGate() ? 'Für alle öffnen' : 'Nur mit Freigabe') + '</button></div>' +
     '<div class="acH"><h2>2. Für wen?</h2></div><div class="acW" role="group" aria-label="Für wen"><button type="button" data-a="acAll" aria-pressed="' + AC.all + '">Alle Mitglieder</button><button type="button" data-a="acSome" aria-pressed="' + !AC.all + '">Einzelne</button></div>' +
     (AC.all ? '<div class="card acInfo">Gilt für alle <b>' + U.length + '</b> aktiven Mitglieder. Wer den Zugriff schon hat, behält ihn einfach.</div>' :
       '<div class="acF"><input type="search" id="acQ" placeholder="Name suchen" aria-label="Name suchen" value="' + esc(AC.q) + '"><select id="acG" aria-label="Gruppe">' + opt('', 'Alle Gruppen') + groups().map(g => opt(g.id, g.name)).join('') + opt('-', 'ohne Gruppe') + '</select></div><div class="card acL" id="acL">' + acRows() + '</div>') +
@@ -1272,11 +1296,12 @@ const acRefresh = rows => { if (rows && $('acL')) $('acL').innerHTML = acRows();
 async function acApply(on) {
   if (AC.busy) return;
   const who = acWho(), apps = AC_APPS.filter(a => AC.apps.has(a.k)); if (!who.length || !apps.length) return;
-  const plan = who.filter(u => on || !isMe(u.id)).map(u => ({ u, apps: apps.filter(a => a.has(u) !== on) })).filter(x => x.apps.length);
+  const plan = who.map(u => ({ u, apps: apps.filter(a => (on || a.opt || !isMe(u.id)) && a.has(u) !== on) })).filter(x => x.apps.length);
   if (!plan.length) return toast(on ? 'Alle Ausgewählten haben diesen Zugriff schon.' : 'Niemand der Ausgewählten hat diesen Zugriff' + (who.some(u => isMe(u.id)) ? ' (dein eigener bleibt).' : '.'));
   const cnt = a => plan.filter(x => x.apps.includes(a)).length, roles = on ? [] : plan.filter(x => x.apps.some(a => a.role(x.u)));
   const txt = apps.map(a => '• ' + a.n + ': ' + (cnt(a) ? acPers(cnt(a)) : on ? 'haben schon alle' : 'hat niemand')).join('\n') +
-    (!on && who.some(u => isMe(u.id)) ? '\n\nDein eigener Zugriff bleibt.' : '') +
+    (!on && apps.some(a => !a.opt) && who.some(u => isMe(u.id)) ? '\n\nDein eigener Zugriff bleibt.' : '') +
+    (on && apps.some(a => a.opt && cnt(a)) ? '\n\nWeiterleitung: Beim nächsten Öffnen einer App landen diese Personen in WexApps. WexApps wird dabei mit freigegeben.' : '') +
     (roles.length ? '\n\nAchtung, mit Rolle in der App: ' + roles.slice(0, 6).map(x => x.u.name).join(', ') + (roles.length > 6 ? ' und ' + (roles.length - 6) + ' weitere' : '') + '. Die Rolle wirkt dann nicht mehr.' : '') +
     (apps.some(a => a.k === 'sl' && cnt(a)) ? '\n\nBei der Strichliste bekommen die Betroffenen eine Push („Konto ' + (on ? 'entsperrt' : 'gesperrt') + '“), du auch je Person.' : '');
   if (!await ask(txt, on ? 'Zugriff geben' : 'Entziehen', !on, on ? 'Zugriff geben?' : 'Zugriff entziehen?')) return;
@@ -2500,7 +2525,7 @@ function renderDrawer() {
     '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
   h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
-  h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd><dt>Sieht dort</dt><dd>' + esc(['Strichliste'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : [], u.chat === true ? ['We(x) Chat'] : []).filter(n => n !== 'Strichliste' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
+  h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd>' + [['apps', 'Freigegeben', u.apps === true], ['appsGo', 'Weiterleitung', u.apps === true && u.appsGo === true]].map(x => '<dt>' + x[1] + '</dt><dd>' + yes(x[2]) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="WexApps: ' + x[1] + '" data-f="' + x[0] + '" data-id="' + id + '"' + (x[2] ? ' checked' : '') + (status(u) === 'aktiv' ? '' : ' disabled') + '></label>' + (x[0] === 'apps' && !acGate() ? ' <small class="mut">zurzeit offen für alle</small>' : '') + '</dd>').join('') + '<dt>Sieht dort</dt><dd>' + esc(['Strichliste'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : [], u.chat === true ? ['We(x) Chat'] : []).filter(n => n !== 'Strichliste' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
   h += '<h3>WexUmzug</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('um', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.umz === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für WexUmzug freigeben" data-f="umz" data-id="' + id + '"' + (u.umz === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd></dl>';
   h += '<h3>We(x) Chat</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ch', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.chat === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für We(x) Chat freigeben" data-f="chat" data-id="' + id + '"' + (u.chat === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd><dt>Moderator</dt><dd>' + yes((S.chat.cfg.admins || []).includes(id)) + '</dd></dl>';
   h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für den Stundentracker freigeben" data-f="std" data-id="' + id + '"' + (u.std === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
@@ -2823,8 +2848,9 @@ document.addEventListener('click', async e => {
   if (a === 'approveStd') return A.approve(id, true);
   if (A[a]) return A[a](id);
   if (a === 'acApp') { const k = b.dataset.k; AC.apps.has(k) ? AC.apps.delete(k) : AC.apps.add(k); return render(); }
-  if (a === 'acApps') { const all = AC_APPS.every(x => AC.apps.has(x.k)); AC_APPS.forEach(x => all ? AC.apps.delete(x.k) : AC.apps.add(x.k)); return render(); }
+  if (a === 'acApps') { const L = AC_APPS.filter(x => !x.opt), all = L.every(x => AC.apps.has(x.k)); if (all) AC.apps.delete('go'); L.forEach(x => all ? AC.apps.delete(x.k) : AC.apps.add(x.k)); return render(); }
   if (a === 'acAll' || a === 'acSome') { AC.all = a === 'acAll'; return render(); }
+  if (a === 'acGate') return acGateSet(!acGate());
   if (a === 'acOn' || a === 'acOff') return acApply(a === 'acOn');
   if (a === 'fixSr') return upd(id, { sr: F.deleteField() }, 'Beheben', uname(id) + ': Stunden-Rolle entfernt (keine Freigabe)');
   if (a === 'fixRoles') return upd(id, { role: F.deleteField(), sr: F.deleteField() }, 'Beheben', uname(id) + ': Rollen entzogen (gesperrt/entfernt)');
@@ -2964,6 +2990,7 @@ document.addEventListener('change', e => {
     if (f === 'sr') return A.sr(id, t.value);
     if (f === 'std') return A.std(id, t.checked);
     if (f === 'umz') return A.umz(id, t.checked);
+    if (f === 'apps' || f === 'appsGo') return A[f](id, t.checked);
     if (f === 'chat') return A.chat(id, t.checked);
     if (f === 'minor') return A.minor(id, t.checked);
     if (f === 'slBlock') return A.slBlock(id, t.checked);
