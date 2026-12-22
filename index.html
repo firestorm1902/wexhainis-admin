@@ -386,7 +386,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.87.0';
+const APP_VERSION = '1.88.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -408,6 +408,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.88.0", ["Push über WexApps: Wer freigegeben ist und weitergeleitet wird, bekommt alle Pushes nur noch über WexApps, sobald dort ein Gerät angemeldet ist. Bis dahin kommen sie wie bisher über die einzelnen Apps.", "Mitglieder: WexApps-Geräte werden angezeigt (🔔 WA) und lassen sich einzeln entfernen."]],
   ["1.87.0", ["Posteingang: Fehlermeldungen können jetzt einen Screenshot und technische Details enthalten. Beides steht direkt an der Meldung.", "An Claude geben: Die technischen Details gehen mit, der Screenshot bleibt privat. Die richtige App ist jetzt für alle Wex-Apps vorausgewählt."]],
   ["1.86.0", ["Zugriffe: WexApps hat jetzt eine eigene Freigabe. Bis du „Nur mit Freigabe“ einschaltest, bleibt es für alle offen.", "Weiterleitung: Je Mitglied einstellbar, wer beim Öffnen von Strichliste, Stundentracker, WexUmzug oder We(x) Chat automatisch in WexApps landet."]],
   ["1.85.0", ["Backups für alle Apps: WexUmzug, We(x) Chat und WexApps werden jetzt auch jede Nacht gesichert und lassen sich hier direkt einspielen. Neue Apps sind automatisch dabei.", "Posteingang: Kontakt & Feedback kommt jetzt auch aus WexUmzug, We(x) Chat und WexApps."]],
@@ -866,6 +867,8 @@ function start() {
   unsub.cfgWexBackup = F.onSnapshot(F.doc(db, 'config', 'wexbackup'), s => { BK.wexCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/wexbackup', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
   unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
+  // Push über WexApps (appsPushTokens): gilt für Mitglieder mit Freigabe + Weiterleitung, dann statt der beiden anderen Listen
+  unsub.hubPush = F.onSnapshot(c('appsPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.hubPush = o; render(); }, e => console.warn('appsPushTokens', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   unsub.cfgUmzApp = F.onSnapshot(F.doc(db, 'config', 'umzapp'), s => { S.appCfg.um = s.exists() ? s.data() : null; render(); }, e => console.warn('config/umzapp', e));
   loadLiveVersions();
@@ -956,7 +959,7 @@ function pushEvTxt(d) {
   return '<div class="mut" style="font-size:12px">Abo ' + nm(d.e || '?') + (d.av ? ' · Version ' + esc(d.av) : '') + (d.ev || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + (v.s ? 'Kennung vom Server verworfen, ' : '') + (!v.a ? 'kein früherer Abo-Wert zum Vergleich' : v.a === v.b ? 'Abo-Adresse beim Öffnen unverändert (' + nm(v.b) + ')' : 'Abo-Adresse beim Öffnen neu (' + nm(v.a) + ' → ' + nm(v.b) + ')') + (v.v ? ' · Version ' + esc(v.v) : '')).join('') + bgl + '</div>';
 }
 function pushDevList(id) {
-  const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]]];
+  const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]], ['hub', 'WexApps' + (hubPushOf(id) ? ' (alle Pushes gehen hierhin)' : ''), (S.hubPush || {})[id]]].filter(x => x[0] !== 'hub' || (x[2] && x[2].n));
   return apps.map(([k, name, x]) => {
     const keys = (x && x.keys ? x.keys : []).slice().sort((p, q) => devLast((x.devs || {})[q] || {}, k, id) - devLast((x.devs || {})[p] || {}, k, id));
     let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) + ' · ' + (devReal(d, k, id) ? 'zuletzt online ' : 'zuletzt aktiv (ca.) ') + esc(dtt(devLast(d, k, id))) + (d.sc && d.sc.length ? ' · System hat das Push-Abo gewechselt: ' + d.sc.map(x => esc(dtt(x))).join(', ') : '') + pushEvTxt(d) : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
@@ -964,14 +967,14 @@ function pushDevList(id) {
   }).join('');
 }
 async function pushDevRemove(id, app, key) {
-  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : 'pushTokens', appName = app === 'std' ? 'WexStunden' : 'Strichliste';
+  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : app === 'hub' ? 'appsPushTokens' : 'pushTokens', appName = app === 'std' ? 'WexStunden' : app === 'hub' ? 'WexApps' : 'Strichliste';
   if (!await ask(key ? 'Dieses Gerät von ' + nm + ' (' + appName + ') aus der Push-Liste entfernen? Es bekommt dann keine Benachrichtigungen mehr, bis die App dort wieder geöffnet wird.' : 'Alle Push-Geräte von ' + nm + ' (' + appName + ') entfernen?', 'Entfernen', true)) return;
   try {
     const ref = F.doc(db, col, id), snap = await F.getDoc(ref); if (!snap.exists()) return toast('Keine Geräte gespeichert');
     const x = snap.data(), toks = Array.isArray(x.tokens) ? x.tokens : [], devs = Object.assign({}, x.devs || {});
     const keep = key ? toks.filter(t => pushDevKey(t) !== key) : [];
     if (key) delete devs[key]; else Object.keys(devs).forEach(k => delete devs[k]);
-    await F.setDoc(ref, { tokens: keep, t: +x.t || Date.now(), devs });
+    await F.setDoc(ref, Object.assign({ tokens: keep, t: +x.t || Date.now(), devs }, x.off ? { off: x.off } : {}));
     logEv((key ? 'entfernt ein Push-Gerät von ' : 'entfernt alle Push-Geräte von ') + nm + ' (' + appName + ')');
     toast(key ? 'Gerät entfernt' : 'Alle Geräte entfernt');
   } catch (e) { console.warn('pushdev', e); toast('Entfernen nicht möglich'); }
@@ -993,7 +996,8 @@ async function chatDirSet(ids, on) {
 async function pushRefresh(id) {
   try {
     const shape = x => ({ n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} });
-    const [a, b, c] = await Promise.all([F.getDocFromServer(F.doc(db, 'pushTokens', id)), F.getDocFromServer(F.doc(db, 'stdPushTokens', id)), F.getDocFromServer(F.doc(db, 'config', 'pushstats')).catch(() => null)]);
+    const [a, b, c, hp] = await Promise.all([F.getDocFromServer(F.doc(db, 'pushTokens', id)), F.getDocFromServer(F.doc(db, 'stdPushTokens', id)), F.getDocFromServer(F.doc(db, 'config', 'pushstats')).catch(() => null), F.getDocFromServer(F.doc(db, 'appsPushTokens', id)).catch(() => null)]);
+    if (hp) { S.hubPush = Object.assign({}, S.hubPush); if (hp.exists()) S.hubPush[id] = shape(hp.data()); else delete S.hubPush[id]; }
     S.push = Object.assign({}, S.push); S.stdPush = Object.assign({}, S.stdPush);
     if (a.exists()) S.push[id] = shape(a.data()); else delete S.push[id];
     if (b.exists()) S.stdPush[id] = shape(b.data()); else delete S.stdPush[id];
@@ -1133,7 +1137,7 @@ function vHome() {
 
   // Mein Konto
   { const me = S.user ? S.user.uid : '', mu = (S.users || {})[me] || {};
-    const noDev = ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
+    const noDev = hubPushOf(me) ? [] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
     h += '<h3>Mein Konto</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.<br><small class="mut">Warum es immer wieder fehlt: Chrome auf manchen Android-Handys (z. B. Pixel) verwirft die Push-Anmeldung einige Minuten bis gut eine Stunde, nachdem die letzte App weggewischt wurde. Abhilfe: eine der Apps im Hintergrund geöffnet lassen (nicht wegwischen) oder die App in Edge oder Firefox nutzen (dort blieb die Anmeldung im Test erhalten).</small></div></div>' : '') + '<dl class="dl"><dt>Name</dt><dd>' + esc(mu.name || S.me || '–') + '</dd><dt>E-Mail</dt><dd>' + esc((S.user && S.user.email) || mu.email || '–') + '</dd><dt>Rolle</dt><dd>technischer Admin (Super-Admin)</dd><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
       '<div class="acts"><button class="btn" data-a="rename" data-id="' + me + '">Name ändern</button><button class="btn" data-a="pushTest" data-id="' + me + '">🔔 Test-Push an mich</button><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button><button class="btn" data-a="menuToggle">📱 Menü: ' + (menuNew() ? 'Neu (unten)' : 'Klassisch (oben)') + '</button><button class="btn" data-a="out">Abmelden</button></div></div>'; }
 
@@ -1142,7 +1146,7 @@ function vHome() {
     ks.forEach(d => ['sl', 'std'].forEach(a => Object.entries((days[d] || {})[a] || {}).forEach(([lab, c]) => { const k = (a === 'std' ? 'WexStunden' : 'Strichliste') + ' · ' + lab, x = ag[k] = ag[k] || { ok: 0, st: 0 }; x.ok += +(c && c.ok) || 0; x.st += +(c && c.stale) || 0; })));
     const rows = Object.entries(ag).sort((a, b) => (b[1].ok + b[1].st) - (a[1].ok + a[1].st));
     const tot = rows.reduce((t, r) => ({ ok: t.ok + r[1].ok, st: t.st + r[1].st }), { ok: 0, st: 0 });
-    const nodev = (store, f) => { const L = users.filter(f); return L.filter(u => !(((store || {})[u.id] || { keys: [] }).keys || []).length).length + ' von ' + L.length; };
+    const nodev = (store, f) => { const L = users.filter(f); return L.filter(u => !hubPushOf(u.id) && !(((store || {})[u.id] || { keys: [] }).keys || []).length).length + ' von ' + L.length; };
     h += '<h3>Push-Gesundheit <span class="mut" style="font-weight:400;font-size:.8em">letzte ' + (ks.length || 0) + ' Tage</span></h3><div class="card">' +
       '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Strichliste: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · WexStunden: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
       '<dt>Pushes gesamt</dt><dd>' + nf(tot.ok) + ' zugestellt · ' + nf(tot.st) + ' ungültig' + (tot.ok + tot.st ? ' (' + Math.round(100 * tot.st / (tot.ok + tot.st)) + ' %)' : '') + '</dd></dl>' +
@@ -1952,11 +1956,13 @@ const seenOf = (app, id) => S.seen[app][id] || null;
 const lastSeen = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0); // zuletzt aktiv in einer der beiden Apps
 const isOn = (app, id) => { const x = seenOf(app, id); return !!(x && x.on && Date.now() - x.t < SEEN_TTL[app]); };
 const lastAny = id => Math.max(...APPS.map(a => (seenOf(a, id) || {}).t || 0));
-const pushOf = id => { const x = S.push[id]; return x && x.n > 0 ? x : null; };
-const stdPushOf = id => { const x = (S.stdPush || {})[id]; return x && x.n > 0 ? x : null; };
+// Weitergeleitet und in WexApps ein Gerät angemeldet: dann schickt der Server nur dorthin (functions/hub.js)
+const hubPushOf = id => { const u = (S.users || {})[id] || {}, x = (S.hubPush || {})[id]; return u.apps === true && u.appsGo === true && x && x.n > 0 ? x : null; };
+const pushOf = id => { const h = hubPushOf(id); if (h) return h; const x = S.push[id]; return x && x.n > 0 ? x : null; };
+const stdPushOf = id => { const h = hubPushOf(id); if (h) return h; const x = (S.stdPush || {})[id]; return x && x.n > 0 ? x : null; };
 const anyPush = id => !!(pushOf(id) || stdPushOf(id));
 const pushTag = (x, app) => '<span class="tag ok" title="' + app + ' · seit ' + esc(dtt(x.t)) + '">🔔 ' + app + (x.n > 1 ? ' (' + x.n + ')' : '') + '</span>';
-const pushCell = id => { const a = pushOf(id), b = stdPushOf(id); return a || b ? (a ? pushTag(a, 'SL') : '') + (b ? pushTag(b, 'WS') : '') : '<span class="mut">–</span>'; };
+const pushCell = id => { if (hubPushOf(id)) return pushTag(hubPushOf(id), 'WA'); const a = pushOf(id), b = stdPushOf(id); return a || b ? (a ? pushTag(a, 'SL') : '') + (b ? pushTag(b, 'WS') : '') : '<span class="mut">–</span>'; };
 const onAny = id => APPS.some(a => isOn(a, id));
 const onlineIds = () => userList().filter(u => onAny(u.id)).map(u => u.id);
 function ago(t) {
@@ -2317,7 +2323,7 @@ function vPushList() {
   const f = S.pxF || 'all', q = String(S.pxQ || '').toLowerCase();
   const rows = pxFilter();
   const chip = (k, t) => '<button type="button" class="pxc' + (f === k ? ' on' : '') + '" data-a="pxF" data-id="' + k + '" aria-pressed="' + (f === k) + '">' + t + '</button>';
-  let h = '<h1>Push-Liste</h1><p class="sub mut">Alle Push-Nachrichten, die der Server verschickt – ' + PUSH_LIST.length + ' Arten, Stand ' + new Date(PUSH_STAND + 'T12:00:00').toLocaleDateString('de-DE') + '. WexUmzug und WexApps verschicken noch keine Pushes; We(x) Chat schickt sie selbst (eigene Geräteliste). „Nachgesendet“ = kommt erneut, bis das Gerät sie anzeigt. Bei „Nicht stören“ wird gesammelt (außer Tests).</p>' +
+  let h = '<h1>Push-Liste</h1><p class="sub mut">Alle Push-Nachrichten, die der Server verschickt – ' + PUSH_LIST.length + ' Arten, Stand ' + new Date(PUSH_STAND + 'T12:00:00').toLocaleDateString('de-DE') + '. WexUmzug verschickt noch keine Pushes; We(x) Chat hat eine eigene Geräteliste. Wer für WexApps freigegeben ist und weitergeleitet wird, bekommt alles nur über WexApps, sobald dort ein Gerät angemeldet ist. „Nachgesendet“ = kommt erneut, bis das Gerät sie anzeigt. Bei „Nicht stören“ wird gesammelt (außer Tests).</p>' +
     '<div class="pxcs">' + chip('all', 'Alle') + chip('sl', 'Strichliste') + chip('std', 'Stundentracker') + chip('ch', 'We(x) Chat') + '</div>' +
     '<input id="pxQ" type="search" placeholder="Suchen …" value="' + esc(S.pxQ || '') + '" style="width:100%;max-width:360px;margin-bottom:12px">';
   h += '<div id="pxList">' + pxRows(rows, APPN2, GRP) + '</div>'; return h;
@@ -2483,7 +2489,7 @@ function vLinks() {
     L(URL_ST, 'Wexhainer Stundentracker', 'Stunden, Einsätze, Erinnerungen, Rechnungen, individuelles Soll') +
     L(URL_UM, 'WexUmzug', 'Umzugstermine, Busplätze, Selbstfahrer, Narrenfahrplan') +
     L(URL_CH, 'We(x) Chat', 'Chat des Vereins: Einzel- und Gruppenchats, Vereinskanäle, Ankündigungen') +
-    L(URL_AP, 'WexApps', 'Start-App: anmelden und alle freigeschalteten Apps öffnen (Vorbereitung, noch ohne Push)') +
+    L(URL_AP, 'WexApps', 'Start-App: anmelden und alle freigeschalteten Apps öffnen (für Weitergeleitete kommen hier auch alle Pushes an)') +
     L('https://firestorm1902.github.io/wexhainis-admin/', 'WexSuperAdmin', 'Diese Seite – Link zum Teilen oder Installieren') +
     '<h2 style="margin-top:14px">Anleitungen (PDF)</h2>' +
     L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Mitglieder.pdf'), 'Strichliste – Anleitung für Mitglieder', '') +
