@@ -44,3 +44,6 @@ Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core
 - Umsetzung mit WexBase: `collapseRow(el)` (Zeile verschwindet), `binFly(el)` (Element bleibt stehen, z. B. „Nachricht gelöscht“) oder `binDrop(el)`. In der Rückfrage (`ask`) die richtige Zeile übergeben bzw. vorher setzen (`lastRow`, im Chat `binAt(el)`).
 - Sicherheitsnetz im Kern (`wexBinAuto`, über `wexHook`): nach einem Lösch-Knopf und `deleteDoc`/`writeBatch().delete` kommt der Mülleimer automatisch, wenn die App keinen gezeigt hat. Das ersetzt nicht den eigenen Aufruf – vor allem nicht bei Löschen per `updateDoc`/`setDoc`.
 - Neue Lösch-Funktionen immer im Browser prüfen: Mülleimer sichtbar?
+
+## Zugriffe (Mitglieder → Zugriffe)
+- Neue Wex-App mit eigener Freigabe: Eintrag in `AC_APPS` ergänzen (Name, Zeichen, `has`, `on`, `off`, `role`). Braucht die App ein Zusatzdokument wie `chatDir`, auch in `acApply` anlegen und löschen.

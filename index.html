@@ -112,6 +112,21 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
 .sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
+/* Zugriffe */
+.acH{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px}.acH h2{margin:0}
+.acA{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.acA button{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;min-height:64px;min-width:0}
+.acA em{font-style:normal;font-size:1.7rem;line-height:1;width:34px;text-align:center;flex:none}.acA span{min-width:0}.acA b,.acA small{display:block;line-height:1.25}.acA small{color:var(--mu);font-size:.76rem;margin-top:2px}
+.acA button[aria-pressed=true],.acW button[aria-pressed=true]{border-color:var(--wy);background:var(--wy2)}
+.acW{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.acW button{font:inherit;font-weight:700;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;min-height:50px;cursor:pointer}
+.acA button:focus-visible,.acW button:focus-visible{outline:2px solid var(--wy);outline-offset:2px}
+.acF{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin-bottom:10px}.acF>*{width:100%;min-width:0;min-height:44px}
+.acL{padding:0;overflow:hidden}.acR{display:flex;align-items:center;gap:12px;padding:9px 14px;min-height:52px;border-top:1px solid var(--line);cursor:pointer}.acR:first-child{border-top:0}.acR:has(input:checked){background:var(--wy2)}
+.acR input{width:22px;height:22px;flex:none;margin:0;accent-color:#c99c00}.acN{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}.acN small{display:block}.acN span small{display:inline}
+.acI{display:flex;gap:4px;flex:none}.acI i{display:block;width:24px;height:24px}.acI em{font-style:normal;font-size:1.1rem;line-height:24px;display:block;text-align:center}.acI i.no{filter:grayscale(1);opacity:.2}
+.acB{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--dlg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgb(0 0 0 / .22)}
+.acS{flex:1 1 170px;min-width:0}.acS small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acB .btn{min-height:44px;flex:0 1 auto}.acB .btn:disabled{opacity:.45;cursor:default}
+@media (max-width:560px){.acS{flex-basis:100%}.acB .btn{flex:1 1 0}}
 details.coll2{padding:0}
 details.coll2>summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:700;font-size:1.05rem;display:flex;align-items:center;justify-content:space-between;gap:10px}
 details.coll2>summary::-webkit-details-marker{display:none}
@@ -152,7 +167,7 @@ html.nmenu.oh body{padding-top:32vh}
   html.nmenu #navb button.on::before{content:'';position:absolute;top:5px;left:calc(50% - 28px);width:56px;height:30px;border-radius:15px;background:var(--wy);z-index:-1}
   html.nmenu #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--pen);border:2px solid var(--card);box-sizing:content-box}
   html.nmenu #toast{bottom:84px}
-  html.nmenu .sel-bar{bottom:76px}
+  html.nmenu .sel-bar{bottom:76px}html.nmenu .acB{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
   main{padding:14px 12px 60px}html.nmenu main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
   header .hacct{width:100%;justify-content:flex-end}
 }
@@ -324,6 +339,7 @@ html.wex-emb header{padding-top:10px}
     <aside id="nav">
       <button data-v="home">Übersicht <span class="badge" id="nbHome" hidden></span></button>
       <button data-v="members">Mitglieder <span class="badge" id="nbMembers" hidden></span></button>
+      <button data-v="access">Zugriffe</button>
       <button data-v="rights">Rechte <span class="badge" id="nbRights" hidden></span></button>
       <button data-v="inbox">Posteingang <span class="badge" id="nbInbox" hidden></span></button>
       <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
@@ -368,7 +384,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.83.0';
+const APP_VERSION = '1.84.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -390,6 +406,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.84.0", ["Neu unter Mitglieder: „Zugriffe“. Eine, mehrere oder alle Apps wählen, dann alle Mitglieder oder einzelne (mit Suche und Gruppe) und den Zugriff geben oder entziehen.", "Die Liste zeigt je Person, welche Apps sie schon nutzen darf. Vor dem Speichern steht da, für wie viele sich etwas ändert.", "„Update erzwingen“ funktioniert jetzt auch für We(x) Chat."]],
   ["1.83.0", ["An Claude geben: Push, sobald Claude fertig ist oder etwas wissen will.", "Claudes Antwort steht direkt an der Meldung im Posteingang. Rückfragen dort beantworten, Änderungen wünschen, Korrektur öffnen oder das Issue schließen."]],
   ["1.82.4", ["An Claude geben: Die App-Auswahl passt jetzt aufs Handy (zwei Spalten), die vorgeschlagene App steht vorne. Hinweis ergänzt, dass der Meldungstext auf GitHub öffentlich ist."]],
   ["1.82.3", ["An Claude geben: Fehlermeldungen lassen sich jetzt auch an We(x) Chat weiterleiten (fehlte auf dem Server)."]],
@@ -1034,7 +1051,7 @@ function renderNow() {
   document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   navGroups(); navPill(); ndNotice();
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, konto: vKonto }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   /* 1.73.0: Aufgeklapptes und Scrollposition beim Neuzeichnen behalten (WexBase wexKeepUI) */
   const draw = () => { $('main').innerHTML = errBox() + V(); autoColl(); };
@@ -1172,7 +1189,7 @@ function filteredMembers() {
 function vMembers() {
   const f = S.mf, list = filteredMembers(), y = S.stdYear;
   const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
-  let h = '<h1>Mitglieder</h1><p class="sub mut">Ein Profil gilt für beide Apps. Sperren und Entfernen wirken in Strichliste und Stundentracker gleichzeitig.</p>';
+  let h = '<h1>Mitglieder</h1><p class="sub mut">Ein Profil gilt für beide Apps. Sperren und Entfernen wirken in Strichliste und Stundentracker gleichzeitig.</p><button class="btn" data-go="access" style="margin-bottom:12px">🔑 App-Zugriffe für mehrere vergeben</button>';
   h += '<div class="bar"><input type="search" id="mfQ" placeholder="Name, E-Mail, Mitgliedsnr. oder Nutzer-ID" value="' + esc(f.q) + '" />' +
     '<select id="mfS">' + opt('', 'Status: alle außer entfernt', f.status) + opt('aktiv', 'aktiv', f.status) + opt('wartend', 'wartet', f.status) + opt('gesperrt', 'gesperrt', f.status) + opt('entfernt', 'entfernt', f.status) + opt('delreq', 'mit Löschantrag', f.status) + opt('slBlock', 'Strichliste gesperrt', f.status) + opt('stdBlock', 'Stunden gesperrt', f.status) + opt('std', 'Stundentracker frei', f.status) + opt('umz', 'WexUmzug frei', f.status) + opt('chat', 'We(x) Chat frei', f.status) + '</select>' +
     '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Strichliste)', f.role) + opt('kasse', 'Kassenwart', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
@@ -1211,6 +1228,77 @@ function vMembers() {
     '<button class="btn" data-a="bulkClear">Auswahl aufheben</button></div>';
   return h;
 }
+
+/* Zugriffe: Apps wählen, Personen wählen (alle oder einzelne), geben oder entziehen.
+   Neue App: Eintrag in AC_APPS ergänzen (has = hat Zugriff, on/off = Felder in users/{uid}, role = Rolle in der App). WexApps braucht keine eigene Freigabe. */
+const AC_APPS = [
+  { k: 'sl', n: 'Strichliste', ic: '🍺', has: u => !u.slBlock, on: { slBlock: false }, off: { slBlock: true }, role: u => !!u.role },
+  { k: 'st', n: 'Stundentracker', ic: '⏱️', has: u => u.std === true && !u.stdBlock, on: { std: true, stdBlock: false }, off: { std: false }, role: u => !!u.sr },
+  { k: 'um', n: 'WexUmzug', ic: '🚌', has: u => u.umz === true, on: { umz: true }, off: { umz: false }, role: u => (S.umz.cfg.admins || []).includes(u.id) },
+  { k: 'ch', n: 'We(x) Chat', ic: '💬', has: u => u.chat === true, on: { chat: true }, off: { chat: false }, role: u => (S.chat.cfg.admins || []).includes(u.id) }
+];
+const AC = { apps: new Set(), all: false, sel: new Set(), q: '', grp: '', busy: false };
+const acIcon = a => '<em aria-hidden="true">' + a.ic + '</em>';   // eigene Zeichen: die App-Symbole sehen klein fast gleich aus
+const acUsers = () => userList().filter(u => status(u) === 'aktiv').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
+const acWho = () => acUsers().filter(u => AC.all || AC.sel.has(u.id));
+const acPers = n => n === 1 ? '1 Person' : n + ' Personen';
+function acShown() { const q = AC.q.trim().toLowerCase(); return acUsers().filter(u => (!q || ((u.name || '') + ' ' + (u.email || '') + ' ' + (u.mnr || '')).toLowerCase().includes(q)) && (!AC.grp || (AC.grp === '-' ? !gname(u.grp) : u.grp === AC.grp))); }
+function acRows() {
+  const L = acShown(), on = L.length && L.every(u => AC.sel.has(u.id));
+  return '<label class="acR acAll"><input type="checkbox" data-ac="shown"' + (on ? ' checked' : '') + (L.length ? '' : ' disabled') + '><span class="acN"><b>' + (AC.q || AC.grp ? 'Alle angezeigten' : 'Alle') + ' auswählen</b><small class="mut">' + acPers(L.length) + '</small></span></label>' +
+    (L.map(u => '<label class="acR"><input type="checkbox" data-ac="one" data-id="' + u.id + '"' + (AC.sel.has(u.id) ? ' checked' : '') + '><span class="acN"><span>' + esc(u.name) + esc(nrSfx(u)) + (isMe(u.id) ? ' <small class="mut">(du)</small>' : '') + '</span><small class="mut">' + esc(gname(u.grp) || 'ohne Gruppe') + '</small></span><span class="acI" role="img" aria-label="Zugriff: ' + (AC_APPS.filter(a => a.has(u)).map(a => a.n).join(', ') || 'keine App') + '">' + AC_APPS.map(a => '<i class="' + (a.has(u) ? '' : 'no') + '">' + acIcon(a) + '</i>').join('') + '</span></label>').join('') || '<div class="empty" style="padding:14px">Niemand gefunden.</div>');
+}
+function acBar() {
+  const n = acWho().length, A1 = AC_APPS.filter(a => AC.apps.has(a.k)), ok = n && A1.length && !AC.busy;
+  return '<div class="acS"><b>' + (AC.all ? 'Alle ' + n + ' Mitglieder' : n ? acPers(n) + ' ausgewählt' : 'Noch niemand ausgewählt') + '</b><small class="mut">' + (A1.length ? esc(A1.map(a => a.n).join(', ')) : 'Noch keine App ausgewählt') + '</small></div>' +
+    '<button class="btn" data-a="acOff"' + (ok ? '' : ' disabled') + '>Entziehen</button><button class="btn pri" data-a="acOn"' + (ok ? '' : ' disabled') + '>' + (AC.busy ? 'Speichert …' : 'Zugriff geben') + '</button>';
+}
+function vAccess() {
+  const U = acUsers(), wait = userList().filter(u => status(u) === 'wartend').length, allApps = AC_APPS.every(a => AC.apps.has(a.k));
+  const opt = (v, l) => '<option value="' + esc(v) + '"' + (v === AC.grp ? ' selected' : '') + '>' + esc(l) + '</option>';
+  return '<h1>Zugriffe</h1><p class="sub mut">Apps wählen, Personen wählen, fertig. In WexApps sieht jeder automatisch die Apps, für die er Zugriff hat.</p>' +
+    '<div class="acH"><h2>1. Welche Apps?</h2><button class="btn" data-a="acApps">' + (allApps ? 'Keine' : 'Alle Apps') + '</button></div><div class="acA">' +
+    AC_APPS.map(a => '<button type="button" data-a="acApp" data-k="' + a.k + '" aria-pressed="' + AC.apps.has(a.k) + '">' + acIcon(a) + '<span><b>' + esc(a.n) + '</b><small>' + U.filter(a.has).length + ' von ' + U.length + ' haben Zugriff</small></span></button>').join('') + '</div>' +
+    '<div class="acH"><h2>2. Für wen?</h2></div><div class="acW" role="group" aria-label="Für wen"><button type="button" data-a="acAll" aria-pressed="' + AC.all + '">Alle Mitglieder</button><button type="button" data-a="acSome" aria-pressed="' + !AC.all + '">Einzelne</button></div>' +
+    (AC.all ? '<div class="card acInfo">Gilt für alle <b>' + U.length + '</b> aktiven Mitglieder. Wer den Zugriff schon hat, behält ihn einfach.</div>' :
+      '<div class="acF"><input type="search" id="acQ" placeholder="Name suchen" aria-label="Name suchen" value="' + esc(AC.q) + '"><select id="acG" aria-label="Gruppe">' + opt('', 'Alle Gruppen') + groups().map(g => opt(g.id, g.name)).join('') + opt('-', 'ohne Gruppe') + '</select></div><div class="card acL" id="acL">' + acRows() + '</div>') +
+    '<p class="mut" style="font-size:.85rem">Neue Mitglieder bekommen Zugriffe nicht von selbst.' + (wait ? ' ' + (wait === 1 ? '1 Person wartet' : wait + ' Personen warten') + ' noch auf Freischaltung und ' + (wait === 1 ? 'ist' : 'sind') + ' hier nicht dabei.' : '') + ' Gesperrte Konten fehlen hier ebenfalls.</p>' +
+    '<div class="acB" id="acB"' + (AC.apps.size || AC.all || AC.sel.size ? '' : ' hidden') + '>' + acBar() + '</div>';
+}
+const acRefresh = rows => { if (rows && $('acL')) $('acL').innerHTML = acRows(); if ($('acB')) { $('acB').innerHTML = acBar(); $('acB').hidden = !(AC.apps.size || AC.all || AC.sel.size); } };
+async function acApply(on) {
+  if (AC.busy) return;
+  const who = acWho(), apps = AC_APPS.filter(a => AC.apps.has(a.k)); if (!who.length || !apps.length) return;
+  const plan = who.filter(u => on || !isMe(u.id)).map(u => ({ u, apps: apps.filter(a => a.has(u) !== on) })).filter(x => x.apps.length);
+  if (!plan.length) return toast(on ? 'Alle Ausgewählten haben diesen Zugriff schon.' : 'Niemand der Ausgewählten hat diesen Zugriff' + (who.some(u => isMe(u.id)) ? ' (dein eigener bleibt).' : '.'));
+  const cnt = a => plan.filter(x => x.apps.includes(a)).length, roles = on ? [] : plan.filter(x => x.apps.some(a => a.role(x.u)));
+  const txt = apps.map(a => '• ' + a.n + ': ' + (cnt(a) ? acPers(cnt(a)) : on ? 'haben schon alle' : 'hat niemand')).join('\n') +
+    (!on && who.some(u => isMe(u.id)) ? '\n\nDein eigener Zugriff bleibt.' : '') +
+    (roles.length ? '\n\nAchtung, mit Rolle in der App: ' + roles.slice(0, 6).map(x => x.u.name).join(', ') + (roles.length > 6 ? ' und ' + (roles.length - 6) + ' weitere' : '') + '. Die Rolle wirkt dann nicht mehr.' : '') +
+    (apps.some(a => a.k === 'sl' && cnt(a)) ? '\n\nBei der Strichliste bekommen die Betroffenen eine Push („Konto ' + (on ? 'entsperrt' : 'gesperrt') + '“), du auch je Person.' : '');
+  if (!await ask(txt, on ? 'Zugriff geben' : 'Entziehen', !on, on ? 'Zugriff geben?' : 'Zugriff entziehen?')) return;
+  AC.busy = true; acRefresh(); let done = 0;
+  try {
+    for (let i = 0; i < plan.length; i += 200) {   // höchstens 500 Schreibvorgänge je Paket (Profil + Chat-Verzeichnis)
+      const part = plan.slice(i, i + 200), wb = F.writeBatch(db);
+      part.forEach(x => {
+        wb.update(F.doc(db, 'users', x.u.id), Object.assign({}, ...x.apps.map(a => on ? a.on : a.off)));
+        if (x.apps.some(a => a.k === 'ch')) { const d = F.doc(db, 'chatDir', x.u.id); if (on) wb.set(d, { name: x.u.name || '', grp: x.u.grp || '', t: Date.now() }); else wb.delete(d); }
+      });
+      await wb.commit(); done += part.length;
+    }
+    apps.filter(cnt).forEach(a => { const n = plan.filter(x => x.apps.includes(a)).map(x => x.u.name || x.u.id); logEv((on ? 'gibt Zugriff auf ' : 'entzieht Zugriff auf ') + a.n + ' (' + n.length + '): ' + n.slice(0, 40).join(', ') + (n.length > 40 ? ' …' : '')); });
+    toast((on ? 'Zugriff gegeben: ' : 'Zugriff entzogen: ') + acPers(plan.length)); AC.sel.clear();
+  } catch (e) { console.error('Zugriffe', e); toast('Fehler' + (done ? ' nach ' + acPers(done) : '') + ': ' + (e.code || e.message)); }
+  AC.busy = false; render();
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'acQ') { AC.q = e.target.value; acRefresh(true); } });
+document.addEventListener('change', e => {
+  const t = e.target; if (!t) return;
+  if (t.id === 'acG') { AC.grp = t.value; return acRefresh(true); }
+  if (t.dataset.ac === 'one') { t.checked ? AC.sel.add(t.dataset.id) : AC.sel.delete(t.dataset.id); const L = acShown(), al = document.querySelector('[data-ac=shown]'); if (al) al.checked = L.every(u => AC.sel.has(u.id)); acRefresh(); }
+  if (t.dataset.ac === 'shown') { acShown().forEach(u => t.checked ? AC.sel.add(u.id) : AC.sel.delete(u.id)); acRefresh(true); }
+});
 
 /* Rechte */
 function warnings() {
@@ -2620,7 +2708,7 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
       t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(main, { childList: true, subtree: true });
 })();
-const NG = { home: 'h', members: 'm', rights: 'm', inbox: 'm', online: 'm', pushtests: 'm', pushlist: 'm', recon: 'a', kasse: 'a', hours: 'a', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
+const NG = { home: 'h', members: 'm', access: 'm', rights: 'm', inbox: 'm', online: 'm', pushtests: 'm', pushlist: 'm', recon: 'a', kasse: 'a', hours: 'a', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
 const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', s: 'System', k: 'Konto' };   // höchstens 5 Bereiche: Posteingang, Online und Push-Tests gehören zu Mitglieder
 const NGI = {
   h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
@@ -2713,6 +2801,10 @@ document.addEventListener('click', async e => {
   if (a === 'close') return closeDrawer();
   if (a === 'approveStd') return A.approve(id, true);
   if (A[a]) return A[a](id);
+  if (a === 'acApp') { const k = b.dataset.k; AC.apps.has(k) ? AC.apps.delete(k) : AC.apps.add(k); return render(); }
+  if (a === 'acApps') { const all = AC_APPS.every(x => AC.apps.has(x.k)); AC_APPS.forEach(x => all ? AC.apps.delete(x.k) : AC.apps.add(x.k)); return render(); }
+  if (a === 'acAll' || a === 'acSome') { AC.all = a === 'acAll'; return render(); }
+  if (a === 'acOn' || a === 'acOff') return acApply(a === 'acOn');
   if (a === 'fixSr') return upd(id, { sr: F.deleteField() }, 'Beheben', uname(id) + ': Stunden-Rolle entfernt (keine Freigabe)');
   if (a === 'fixRoles') return upd(id, { role: F.deleteField(), sr: F.deleteField() }, 'Beheben', uname(id) + ': Rollen entzogen (gesperrt/entfernt)');
   if (a === 'fixStd') return upd(id, { std: false }, 'Beheben', uname(id) + ': Stundentracker-Freigabe entzogen (entfernt)');
@@ -2724,7 +2816,7 @@ document.addEventListener('click', async e => {
     ['Anträge', S.payreq.map(q => ({ Datum: dtt(q.t), Name: q.name, Betrag: +q.amt || 0, Status: { open: 'offen', ok: 'bestätigt', no: 'abgelehnt' }[q.status] || q.status, 'Entschieden von': q.byName || '', Grund: q.reason || '' }))],
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
     ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
-  if (a === 'force_sl' || a === 'force_st' || a === 'force_um' || a === 'force_ap') return forceApp(a.slice(6));
+  if (a === 'force_sl' || a === 'force_st' || a === 'force_um' || a === 'force_ch' || a === 'force_ap') return forceApp(a.slice(6));
   if (a === 'force_all') return forceAll();
   if (a === 'bkLoad') return backupList();
   if (a === 'logMore') { S.logLim += 400; S.logMore = true; render(); return subLogs(); }
