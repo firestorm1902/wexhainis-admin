@@ -113,6 +113,7 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
 .sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
 /* Zugriffe */
+.bkL>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.bkL>div:first-child{border-top:0;padding-top:0}.bkL>div:last-child{padding-bottom:0}.bkL span{flex:1;min-width:0}.bkL b{display:block}.bkL small b{display:inline}.bkL .btn{flex:none}
 .acH{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px}.acH h2{margin:0}
 .acA{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
 .acA button{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;min-height:64px;min-width:0}
@@ -384,7 +385,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.84.0';
+const APP_VERSION = '1.85.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -406,6 +407,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.85.0", ["Backups für alle Apps: WexUmzug, We(x) Chat und WexApps werden jetzt auch jede Nacht gesichert und lassen sich hier direkt einspielen. Neue Apps sind automatisch dabei.", "Posteingang: Kontakt & Feedback kommt jetzt auch aus WexUmzug, We(x) Chat und WexApps."]],
   ["1.84.0", ["Neu unter Mitglieder: „Zugriffe“. Eine, mehrere oder alle Apps wählen, dann alle Mitglieder oder einzelne (mit Suche und Gruppe) und den Zugriff geben oder entziehen.", "Die Liste zeigt je Person, welche Apps sie schon nutzen darf. Vor dem Speichern steht da, für wie viele sich etwas ändert.", "„Update erzwingen“ funktioniert jetzt auch für We(x) Chat."]],
   ["1.83.0", ["An Claude geben: Push, sobald Claude fertig ist oder etwas wissen will.", "Claudes Antwort steht direkt an der Meldung im Posteingang. Rückfragen dort beantworten, Änderungen wünschen, Korrektur öffnen oder das Issue schließen."]],
   ["1.82.4", ["An Claude geben: Die App-Auswahl passt jetzt aufs Handy (zwei Spalten), die vorgeschlagene App steht vorne. Hinweis ergänzt, dass der Meldungstext auf GitHub öffentlich ist."]],
@@ -857,6 +859,7 @@ function start() {
   unsub.pushLog = F.onSnapshot(F.query(F.collection(db, 'pushLog'), F.orderBy('s', 'desc'), F.limit(80)), s => { const first = !S.pushLogOk; S.pushLogOk = 1; S.pushLog = s.docs.map(d => Object.assign({ id: d.id }, d.data())); const el = document.getElementById('plList'); if (first || (S.plN || 0) !== S.pushLog.length) { S.plN = S.pushLog.length; render(); } else if (el) el.innerHTML = plHtml(); }, e => console.warn('pushLog', e));
   unsub.cfgPushResend = F.onSnapshot(F.doc(db, 'config', 'pushresend'), s => { S.pushResend = s.exists() ? s.data() : {}; if (!S.mrDraft) render(); }, e => console.warn('config/pushresend', e));
   unsub.cfgPushTest = F.onSnapshot(F.doc(db, 'config', 'pushtest'), s => { S.pushTest = s.exists() ? s.data() : {}; if (!(S.ptEdit && S.ptEdit.dirty)) { S.ptEdit = null; render(); } }, e => console.warn('config/pushtest', e));
+  unsub.cfgWexBackup = F.onSnapshot(F.doc(db, 'config', 'wexbackup'), s => { BK.wexCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/wexbackup', e));
   unsub.cfgStdBackup = F.onSnapshot(F.doc(db, 'config', 'stdbackup'), s => { BK.stdCfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdbackup', e));
   unsub.stdPush = F.onSnapshot(c('stdPushTokens'), s => { const o = {}; s.docs.forEach(d => { const x = d.data(); o[d.id] = { n: Array.isArray(x.tokens) ? x.tokens.length : 0, t: +x.t || 0, keys: Array.isArray(x.tokens) ? x.tokens.map(pushDevKey) : [], devs: x.devs && typeof x.devs === 'object' ? x.devs : {} }; }); S.stdPush = o; render(); }, e => console.warn('stdPushTokens', e));
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
@@ -1078,7 +1081,7 @@ function vHome() {
   const missing = stdU.filter(u => istFor(u.id) < sollFor(u.id, y)).length;
   const openInv = S.inv.filter(i => !i.paid && String(i.year) === y);
   let h = '<h1>Übersicht</h1><p class="sub mut">Alle Apps auf einen Blick – Klick auf eine Kachel öffnet den Bereich.</p>';
-  h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making ? 'Sichere …' : '💾 Alles sichern') + '</button><span class="mut">Backup von Strichliste und WexStunden auf dem Server</span></div>';
+  h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making ? 'Sichere …' : '💾 Alles sichern') + '</button><span class="mut">Backup aller Apps auf dem Server</span></div>';
   h += '<h3>Konten</h3><div class="grid">' + kpi(c('aktiv'), 'aktive Mitglieder', 'members:aktiv', 'ok') + kpi(c('wartend'), 'warten auf Freischaltung', 'members:wartend', c('wartend') ? 'warn' : '') +
     kpi(c('gesperrt'), 'gesperrt', 'members:gesperrt') + kpi(c('entfernt'), 'entfernt', 'members:entfernt') +
     kpi(users.filter(u => u.delreq && !u.deleted).length, 'Löschanträge', 'members:delreq', users.some(u => u.delreq && !u.deleted) ? 'warn' : '') + '</div>';
@@ -1712,25 +1715,41 @@ async function backupGet(path, how) {
 }
 const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // App: Strichliste (strichliste-backup-, tag-, manuell-) oder WexStunden (wexstunden-backup-, wexstunden-einsatz-, wexstunden-manuell-)
-const bkApp = n => n.startsWith('wexstunden-') ? 'std' : 'sl';
-const BKAPP = { sl: 'Strichliste', std: 'WexStunden' };
+// Alle weiteren Apps sichert functions/backup.js (Präfixe wie dort); Neues dort in APPS und hier in BKAPPS eintragen.
+const BKAPPS = [['sl', 'Strichliste', '', 'Buchungen', '3:00 Uhr + Tag abgeschlossen'], ['std', 'WexStunden', 'wexstunden-', 'Stunden-Einträge', '3:30 Uhr + Einsatz abgerechnet'], ['umzug', 'WexUmzug', 'wexumzug-', 'Einträge', '3:45 Uhr'],
+  ['chat', 'We(x) Chat', 'wexchat-', 'Einträge', '3:45 Uhr, ohne private Nachrichten'], ['apps', 'WexApps', 'wexapps-', 'Einträge', '3:45 Uhr'], ['rest', 'Weitere', 'wexweitere-', 'Einträge', '3:45 Uhr, neue noch nicht eingetragene Apps']];
+const BKAPP = Object.fromEntries(BKAPPS.map(a => [a[0], a[1]])), BKPRE = Object.fromEntries(BKAPPS.map(a => [a[0], a[2]]));
+const bkApp = n => (BKAPPS.find(a => a[2] && n.startsWith(a[2])) || BKAPPS[0])[0];
+const bkNew = a => a !== 'sl' && a !== 'std';   // gesichert von functions/backup.js, Einspielen direkt hier
+const bkLast = a => a === 'sl' ? BK.cfg : a === 'std' ? BK.stdCfg : (BK.wexCfg || {})[a];
 function bkKind(n) {
-  const m = n.replace(/^wexstunden-/, '');
-  return m.startsWith('strichliste-backup-') || m.startsWith('backup-') ? ['täglich', 'b'] : m.startsWith('tag-') ? ['Tag abgeschlossen', 'y'] : m.startsWith('einsatz-') ? ['Einsatz', 'y'] : m.startsWith('manuell-') ? ['manuell', 'ok'] : ['sonstiges', ''];
+  const m = n.slice(BKPRE[bkApp(n)].length);
+  return m.startsWith('strichliste-backup-') || m.startsWith('backup-') ? ['täglich', 'b'] : m.startsWith('tag-') ? ['Tag abgeschlossen', 'y'] : m.startsWith('einsatz-') ? ['Einsatz', 'y'] : m.startsWith('manuell-') ? ['manuell', 'ok'] : m.startsWith('vorher-') ? ['vor Einspielen', ''] : ['sonstiges', ''];
 }
 const bkView = () => (BK.items || []).filter(x => (!BK.app || bkApp(x.name) === BK.app) && (!BK.kind || bkKind(x.name)[0] === BK.kind));
 // Backup sofort auf dem Server anlegen (Funktion serverBackup der Strichliste, prüft das Anmelde-Token auf Super-Admin)
 // Ein Backup auf dem Server anlegen (Protokolleintrag und Push schreibt der Server selbst)
-async function serverBackupCall(app) {
-  const tok = await auth.currentUser.getIdToken(), fn = app === 'std' ? 'stdServerBackup' : 'serverBackup';
-  const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/' + fn, { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
+async function serverBackupCall(app, extra) {
+  const tok = await auth.currentUser.getIdToken(), fn = bkNew(app) ? 'wexServerBackup' : app === 'std' ? 'stdServerBackup' : 'serverBackup', body = extra || (bkNew(app) ? { op: 'save', app } : null);
+  const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/' + fn, Object.assign({ method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + tok }, body ? { 'Content-Type': 'application/json' } : {}) }, body ? { body: JSON.stringify(body) } : {}));
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
-  return j.file;
+  return extra ? j : j.file;
+}
+// Backup einspielen (WexUmzug, We(x) Chat, WexApps …): macht der Server, vorher sichert er den jetzigen Stand
+async function backupRestore(path) {
+  const it = (BK.items || []).find(x => x.path === path); if (!it || BK.making) return; const app = bkApp(it.name);
+  const r = await dialog('Backup ' + BKAPP[app] + ' vom ' + dtt(it.t) + ' einspielen?\n\n• Nur Fehlendes ergänzen: Gelöschtes kommt zurück, alles Vorhandene bleibt.\n• Auf diesen Stand setzen: Zusätzlich wird Vorhandenes mit dem Stand aus dem Backup überschrieben.\n\nNeuere Einträge werden nie gelöscht. Vorher wird der jetzige Stand gesichert.', ['Nur Fehlendes ergänzen', 'Auf diesen Stand setzen', 'Abbrechen']);
+  if (r.i > 1) return;
+  if (r.i === 1 && (await dialog('Vorhandene Einträge von ' + BKAPP[app] + ' wirklich mit dem Stand vom ' + dtt(it.t) + ' überschreiben?', ['Überschreiben', 'Abbrechen'])).i !== 0) return;
+  BK.making = 'restore'; render();
+  try { const j = await serverBackupCall(app, { op: 'restore', file: path, mode: r.i === 1 ? 'all' : 'missing' }); logEv('spielt das Backup ' + it.name + ' ein'); toast('Eingespielt: ' + j.neu + ' ergänzt' + (r.i === 1 ? ', ' + j.upd + ' zurückgesetzt' : '')); BK.items = null; }
+  catch (e) { console.warn('restore', e); toast('Einspielen fehlgeschlagen: ' + e.message); }
+  BK.making = false; render();
 }
 async function backupNow(app) {
   if (BK.making) return; BK.making = app || 'sl'; render();
-  try { const f = await serverBackupCall(app); toast('Backup erstellt: ' + f); BK.items = null; BK.making = false; return backupList(); }
+  try { const f = await serverBackupCall(app); toast(f ? 'Backup erstellt: ' + f : 'Nichts zu sichern.'); BK.items = null; BK.making = false; return backupList(); }
   catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
   BK.making = false; render();
 }
@@ -1738,30 +1757,31 @@ async function backupNow(app) {
 async function backupAll() {
   if (BK.making) return; BK.making = 'all'; render();
   const ok = [], bad = [];
-  for (const a of ['sl', 'std']) { try { await serverBackupCall(a); ok.push(BKAPP[a]); } catch (e) { console.warn('backupAll', a, e); bad.push(BKAPP[a] + ' (' + e.message + ')'); } }
+  for (const a of Object.keys(BKAPP)) { try { if (await serverBackupCall(a)) ok.push(BKAPP[a]); } catch (e) { console.warn('backupAll', a, e); bad.push(BKAPP[a] + ' (' + e.message + ')'); } }
   toast((ok.length ? '✅ Gesichert: ' + ok.join(', ') : '') + (bad.length ? (ok.length ? ' · ' : '') + '⚠️ Fehlgeschlagen: ' + bad.join(', ') : ''));
   BK.making = false; BK.items = null; return backupList();
 }
 function vBackups() {
   if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
   const last = (c, unit) => c && c.t ? '<b>' + dtt(c.t) + '</b>' + (c.byName ? ' · ' + esc(c.byName) : '') + (c.n != null ? ' · ' + nf(c.n) + ' ' + unit : '') : 'noch keins';
-  let h = '<h1>Backups</h1><p class="sub mut">Backups von Strichliste und WexStunden im Firebase Storage. Der Server legt sie automatisch an – Strichliste jede Nacht um 3 Uhr und beim Abschließen eines Tages, WexStunden um 3:30 Uhr und nach jeder Einsatz-Abrechnung – und auf Knopfdruck (hier oder in der App); je Art bleiben die letzten 30. Wiederherstellen: Datei herunterladen und in der jeweiligen App unter „Backup einspielen“ auswählen.</p>';
-  h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'all' ? 'Sichere alles …' : '💾 Alles sichern') + '</button><button class="btn" data-a="bkNow" data-app="sl"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'sl' ? 'Sichere …' : 'Nur Strichliste') + '</button><button class="btn" data-a="bkNow" data-app="std"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'std' ? 'Sichere …' : 'Nur WexStunden') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button></div>';
-  h += '<p class="mut" style="margin:-4px 0 10px">Letztes Backup Strichliste: ' + last(BK.cfg, 'Buchungen') + '<br>Letztes Backup WexStunden: ' + last(BK.stdCfg, 'Stunden-Einträge') + '</p>';
+  const nofile = a => !!BK.items && !BK.items.some(x => bkApp(x.name) === a);
+  let h = '<h1>Backups</h1><p class="sub mut">Der Server sichert alle Apps jede Nacht automatisch im Firebase Storage; je App und Art bleiben die letzten 30. Wiederherstellen: Strichliste und WexStunden – Datei herunterladen und in der App unter „Backup einspielen“ auswählen; alle anderen direkt hier mit „Einspielen“.</p>';
+  h += '<div class="bar"><button class="btn pri" data-a="bkAll"' + (BK.making ? ' disabled' : '') + '>' + (BK.making === 'all' ? 'Sichere alles …' : BK.making === 'restore' ? 'Spiele ein …' : '💾 Alles sichern') + '</button><button class="btn" data-a="bkLoad"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy ? 'Lädt …' : 'Neu laden') + '</button></div>';
+  h += '<div class="card bkL">' + BKAPPS.filter(a => a[0] !== 'rest' || (BK.items && !nofile('rest'))).map(a => '<div><span><b>' + esc(a[1]) + '</b><small class="mut">Automatisch: ' + esc(a[4]) + '<br>Zuletzt: ' + last(bkLast(a[0]), a[3]) + '</small></span><button class="btn" data-a="bkNow" data-app="' + a[0] + '"' + (BK.making ? ' disabled' : '') + ' aria-label="' + esc(a[1]) + ' jetzt sichern">' + (BK.making === a[0] ? 'Sichere …' : 'Sichern') + '</button></div>').join('') + '</div>';
   if (BK.err) h += '<div class="err">' + esc(BK.err) + '</div>';
   if (!BK.items) return h + (BK.err ? '' : '<div class="card empty">Backups werden geladen …</div>');
-  ['sl', 'std'].forEach(a => { const n = BK.items.find(x => bkApp(x.name) === a); if (!n || Date.now() - n.t > 2 * 864e5) h += '<div class="err">' + BKAPP[a] + ': ' + (n ? 'das neueste Backup ist älter als 2 Tage' : 'noch kein Backup im Storage') + ' – läuft die automatische Sicherung?</div>'; });
+  Object.keys(BKAPP).filter(a => a !== 'rest').forEach(a => { const n = BK.items.find(x => bkApp(x.name) === a); if (!n || Date.now() - n.t > 2 * 864e5) h += '<div class="err">' + BKAPP[a] + ': ' + (n ? 'das neueste Backup ist älter als 2 Tage' : 'noch kein Backup im Storage') + ' – läuft die automatische Sicherung?</div>'; });
   const L = bkView(), newest = L[0], age = newest ? (Date.now() - newest.t) / 864e5 : null, kc = k => L.filter(x => bkKind(x.name)[0] === k).length;
   h += '<div class="grid">' + kpi(L.length, 'Backup-Dateien', 'backups') + kpi(kc('täglich'), 'tägliche (nachts)', 'backups') + kpi(kc('Tag abgeschlossen') + kc('Einsatz'), 'Tag abgeschlossen / Einsatz', 'backups') + kpi(kc('manuell'), 'manuell', 'backups') +
     kpi(newest ? ago(newest.t) : '–', 'neuestes Backup', 'backups', age == null || age > 2 ? 'warn' : 'ok') + kpi(kb(L.reduce((a, x) => a + x.size, 0)), 'Speicher', 'backups') + '</div>';
   const o = (cur, v, l) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
   const na = a => BK.items.filter(x => bkApp(x.name) === a).length;
-  h += '<div class="bar"><select id="bkApp">' + o(BK.app || '', '', 'Alle Apps (' + BK.items.length + ')') + o(BK.app || '', 'sl', 'Strichliste (' + na('sl') + ')') + o(BK.app || '', 'std', 'WexStunden (' + na('std') + ')') + '</select>' +
-    '<select id="bkKindF">' + o(BK.kind || '', '', 'Alle Arten') + ['täglich', 'Tag abgeschlossen', 'Einsatz', 'manuell', 'sonstiges'].map(k => o(BK.kind || '', k, k)).join('') + '</select><span class="mut">' + L.length + ' Dateien</span></div>';
+  h += '<div class="bar"><select id="bkApp">' + o(BK.app || '', '', 'Alle Apps (' + BK.items.length + ')') + BKAPPS.filter(a => a[0] !== 'rest' || na('rest')).map(a => o(BK.app || '', a[0], esc(a[1]) + ' (' + na(a[0]) + ')')).join('') + '</select>' +
+    '<select id="bkKindF">' + o(BK.kind || '', '', 'Alle Arten') + ['täglich', 'Tag abgeschlossen', 'Einsatz', 'manuell', 'vor Einspielen', 'sonstiges'].map(k => o(BK.kind || '', k, k)).join('') + '</select><span class="mut">' + L.length + ' Dateien</span></div>';
   if (!L.length) return h + '<div class="card empty">' + (BK.items.length ? 'Keine Backups für diesen Filter.' : 'Noch keine Backups im Storage.') + '</div>';
   h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (L.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>App</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
     L.map(x => { const k = bkKind(x.name), a = bkApp(x.name); return '<tr><td><input type="checkbox" data-bksel="' + esc(x.path) + '"' + (BK.sel.has(x.path) ? ' checked' : '') + ' /></td><td><b>' + esc(x.name) + '</b>' + (x === BK.items.find(y => bkApp(y.name) === a) ? ' <span class="tag ok">neuestes</span>' : '') + '</td><td><span class="tag' + (a === 'std' ? ' b' : '') + '">' + BKAPP[a] + '</span></td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
-      '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button> <button class="btn dng" data-a="bkDel" data-p="' + esc(x.path) + '" title="Endgültig löschen">🗑</button></td></tr>'; }).join('') +
+      '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button> ' + (bkNew(a) ? '<button class="btn" data-a="bkRest" data-p="' + esc(x.path) + '"' + (BK.making ? ' disabled' : '') + '>Einspielen</button> ' : '') + '<button class="btn dng" data-a="bkDel" data-p="' + esc(x.path) + '" title="Endgültig löschen">🗑</button></td></tr>'; }).join('') +
     '</tbody></table></div>' + (BK.sel.size ? '<div class="sel-bar"><b>' + BK.sel.size + ' ausgewählt</b> (' + kb(BK.items.filter(x => BK.sel.has(x.path)).reduce((a, x) => a + x.size, 0)) + ')<button class="btn" data-a="bkDelSel">🗑 Endgültig löschen</button><button class="btn" data-a="bkSelClear">Auswahl aufheben</button></div>' : '') + '<p class="mut" style="font-size:.85rem">Löschen ist endgültig. Der Server behält ohnehin je App und Art nur die letzten 30. Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Stunden, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
   return h;
 }
@@ -1860,7 +1880,7 @@ async function claudeEdit() {
 function vInbox() {
   claudeCfgLoad();
   const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' || (m.claude && ['fix', 'wait', 'fail'].includes(m.claude.st)) : m.status === 'done'));
-  let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus beiden Apps. Antworten sieht das Mitglied in der App.</p>';
+  let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus allen Wex-Apps. Antworten sieht das Mitglied in der App.</p>';
   h += '<div class="bar"><select id="iF"><option value="open"' + (f === 'open' ? ' selected' : '') + '>Offen</option><option value="done"' + (f === 'done' ? ' selected' : '') + '>Erledigt</option><option value="all"' + (f === 'all' ? ' selected' : '') + '>Alle</option></select><span class="mut">' + list.length + ' Nachrichten</span></div>';
   h += list.map(m => '<div class="card msg' + (m.read ? '' : ' new') + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + kindIcon(m.kind) + ' ' + esc(m.name) + '</b> <span class="mut">' + esc(m.email) + '</span> <small class="mut">Push:</small> ' + pushCell(m.uid) + '</div><small class="mut">' + dtt(m.t) + (m.status === 'done' ? ' · erledigt' : '') + '</small></div>' +
     '<p>' + esc(m.text) + '</p>' + (m.info ? '<small class="mut">' + esc(m.info) + '</small>' : '') + (m.pushSt ? '<div>' + pushStTxt(m.pushSt, 'Push an dich') + '</div>' : '') +
@@ -2205,7 +2225,7 @@ const PUSH_LIST = [
   ['sl', 'mit', 'Antrag genehmigt ✓ / abgelehnt', 'Ein Korrekturantrag wird entschieden.', 'das Mitglied'],
   ['sl', 'mit', 'Rückfrage von …', 'Ein Admin stellt eine Rückfrage.', 'das Mitglied'],
   ['sl', 'mit', '⏰ Rückfrage noch offen', '3 Tage ohne Antwort, täglich 10 Uhr.', 'das Mitglied'],
-  ['sl', 'mit', 'Antwort von …', 'Antwort auf Kontakt & Feedback.', 'das Mitglied'],
+  ['sl', 'mit', 'Antwort von …', 'Antwort auf Kontakt & Feedback, auch aus WexUmzug und WexApps. Aus We(x) Chat kommt sie dort an, sonst über die Strichliste.', 'das Mitglied'],
   ['sl', 'mit', 'Nachricht an alle (eigener Titel)', 'Ein Admin schickt eine Nachricht an alle, das Team oder ausgewählte Mitglieder.', 'gewählte Mitglieder'],
   ['sl', 'mit', '🪩 Partymodus gestartet', 'Ein Admin startet den Partymodus.', 'alle aktiven Mitglieder'],
   ['sl', 'mit', '🔔 Meldungen während „Nicht stören“', 'Nach Ende von „Nicht stören“: Zusammenfassung der zurückgehaltenen Meldungen.', 'das Mitglied'],
@@ -2219,12 +2239,13 @@ const PUSH_LIST = [
   ['sl', 'adm', '… ist ausgebucht', 'Ein Getränk ist an einem Tag komplett gebucht (Eingeladen + Reserve).', 'Getränke-Admins + Super-Admin'],
   ['sl', 'sup', 'Konto gesperrt / entsperrt, Rolle geändert', 'Info über Änderungen an Konten.', 'Super-Admin'],
   ['sl', 'sup', '⚠️ (Name des Admins)', 'Ein Getränke-Admin macht eine kritische Aktion (Getränk/Preis, Buchung/Zahlung löschen, Tag löschen/wieder öffnen, Person entfernen, Import).', 'Super-Admin'],
-  ['sl', 'sup', 'Neue Nachricht / Fehlermeldung / Feedback von …', 'Kontakt & Feedback aus der Strichliste.', 'Super-Admin'],
+  ['sl', 'sup', 'Neue Nachricht / Fehlermeldung / Feedback von … (App)', 'Kontakt & Feedback aus Strichliste, WexUmzug, We(x) Chat oder WexApps (App steht im Titel).', 'Super-Admin'],
   ['sl', 'sup', '🤖 Korrektur von Claude liegt bereit / Claude hat geantwortet / Claude kam nicht weiter', 'Claude ist mit einer weitergegebenen Fehlermeldung fertig oder fragt nach (alle 2 Minuten geprüft). Antworten geht im Posteingang.', 'Super-Admin'],
   ['sl', 'sup', '⏰ Nachrichten ohne Antwort', '3 Tage unbeantwortet, gesammelt, täglich 10 Uhr.', 'Super-Admin'],
   ['sl', 'sup', '📊 Wochenübersicht', 'Am eingestellten Wochentag 18 Uhr (wenn eingeschaltet): Umsatz, offene Beträge und Anträge.', 'Super-Admin'],
   ['sl', 'sup', 'Zeit für ein Backup', 'Letztes Backup älter als eingestellt (Standard 30 Tage), täglich 9 Uhr.', 'Super-Admin'],
   ['sl', 'sup', '✅ Backup gesichert / ⚠️ fehlgeschlagen', 'Nach dem automatischen Backup (3 Uhr und bei Tagesende).', 'Super-Admin'],
+  ['sl', 'sup', '✅ Wex-Apps-Backup gesichert / ⚠️ fehlgeschlagen', 'Nach dem automatischen Backup von WexUmzug, We(x) Chat und WexApps (3:45 Uhr).', 'Super-Admin'],
   ['sl', 'sup', '⚠️ Push-Abo verloren', 'Ein Gerät hat sein Push-Abo verloren – App dort einmal öffnen.', 'Super-Admin'],
   ['std', 'mit', '✅ Stunden genehmigt / ❌ Eintrag abgelehnt', 'Ein Stunden-Eintrag wird entschieden (Ablehnung wird nachgesendet).', 'das Mitglied', 1],
   ['std', 'mit', '🙋 Helfer gesucht: …', 'Ein neuer Einsatz mit Anmeldefrist wird angelegt.', 'alle Stunden-Mitglieder', 1],
@@ -2821,6 +2842,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkLoad') return backupList();
   if (a === 'logMore') { S.logLim += 400; S.logMore = true; render(); return subLogs(); }
   if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
+  if (a === 'bkRest') return backupRestore(b.dataset.p);
   if (a === 'bkDel') return backupDelete([b.dataset.p]);
   if (a === 'bkNow') return backupNow(b.dataset.app);
   if (a === 'bkAll') return backupAll();
