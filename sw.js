@@ -1,5 +1,5 @@
 // Bei jeder Änderung hochzählen (gleich wie APP_VERSION in index.html)
-const VERSION = '1.79.0';
+const VERSION = '1.79.1';
 const CACHE = 'verwaltung-' + VERSION;
 const FBC = 'verwaltung-firebase';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon-32.png', './icon.svg'];
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   // Ausnahme: gemeinsame Bausteine (WexCore) aus dem Stundentracker-Ordner, damit sie auch offline da sind
   const core = u.origin === location.origin && u.pathname.startsWith('/wexhainis-stundentracker/core/');
   if (e.request.method !== 'GET' || u.origin !== location.origin || (!core && !e.request.url.startsWith(self.registration.scope))) return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, core ? { cache: 'no-cache' } : undefined).then(r => {
     if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); }
     return r;
   }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
