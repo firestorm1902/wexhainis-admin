@@ -362,7 +362,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.78.1';
+const APP_VERSION = '1.79.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -383,6 +383,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.79.0", ["Intro (Maske mit Trommelschlag) jetzt auch beim Öffnen der App, wenn man schon angemeldet ist – einmal pro Start, nicht nach Updates und nicht in WexApps eingebettet."]],
   ["1.78.1", ["Hell/Dunkel-Wechsel aus einer anderen App ohne Animation (behebt Absturz in WexApps beim Umschalten)."]],
   ["1.78.0", ["Versionen & Update erzwingen: neuer Knopf „Alle Apps updaten“ (Strichliste, Stundentracker, WexUmzug, WexApps auf einmal).", "Fix: „Update erzwingen“ bei WexApps hat nichts gemacht."]],
   ["1.77.1", ["Kopfzeile: Schrift der Knöpfe wie in den anderen Wex-Apps.", "Hell/Dunkel: bisherige Einstellung wird einmalig für alle Wex-Apps übernommen."]],
@@ -765,7 +766,9 @@ async function boot() {
   try { db = fsM.initializeFirestore(app, { localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }) }); }
   catch (e) { console.warn('Firestore-Cache nicht verfügbar', e); db = fsM.getFirestore(app); }
   if (window.wexHook) wexHook(F, db);   // WexBase: Ladekreis/Haken bei Speichern & Co.
+  let introTried = false;
   F.onAuthStateChanged(auth, async u => {
+    if (u && !u.isAnonymous && !introTried) { introTried = true; try { if (window.wexIntro && wexIntro.auto) wexIntro.auto({ name: () => S.me, ready: () => S.me, load: () => F.getDoc(F.doc(db, 'config', 'intro')).then(x => x.exists() ? x.data() : null), quiet: () => typeof dndOn === 'function' && dndOn() }); } catch (e) {} }   // Intro beim Öffnen der App
     Object.keys(unsub).forEach(stop);
     S.user = u; S.isSuper = false;
     if (!u) return show('vLogin');
