@@ -362,7 +362,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.77.1';
+const APP_VERSION = '1.78.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -383,6 +383,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.78.0", ["Versionen & Update erzwingen: neuer Knopf „Alle Apps updaten“ (Strichliste, Stundentracker, WexUmzug, WexApps auf einmal).", "Fix: „Update erzwingen“ bei WexApps hat nichts gemacht."]],
   ["1.77.1", ["Kopfzeile: Schrift der Knöpfe wie in den anderen Wex-Apps.", "Hell/Dunkel: bisherige Einstellung wird einmalig für alle Wex-Apps übernommen."]],
   ["1.77.0", ["Neue Seite „Push-Liste“ (Menü Mitglieder): alle Push-Nachrichten der Apps mit Anlass, Empfängern und Nachsenden, filterbar nach App und durchsuchbar."]],
   ["1.76.0", ["Kopfzeile wie in allen Wex-Apps: Hilfe „?“ (öffnet Links & Hilfe), Hell/Dunkel-Knopf, Online-Anzeige und Konto-Knopf mit Initialen/Profilbild und „Name · Super-Admin“ (öffnet Mein Konto; Abmelden dort).", "Hell/Dunkel gilt jetzt für alle Wex-Apps gemeinsam."]],
@@ -1741,25 +1742,32 @@ async function loadLiveVersions() {
   }));
   render();
 }
-async function forceApp(a) {
-  const lv = S.liveVer[a];
+async function forceAll() { // alle Apps auf einmal (eine Rückfrage)
+  const ok = APPS.filter(a => a !== 'sl' || (S.liveVer.sl && S.liveVer.sl !== '?'));
+  if (!await ask('Alle Apps aktualisieren (' + ok.map(a => APPN[a]).join(', ') + ')?\nStrichliste: Handys mit älterer Version laden neu, sobald dort niemand tippt. Die anderen: alle gerade offenen Apps laden neu (wer gerade etwas eingibt, erst danach).', 'Alle updaten')) return;
+  checkPop(document.querySelector('[data-a="force_all"]'));
+  for (const a of ok) await forceApp(a, true);
+  toast('Update an ' + ok.length + ' Apps ausgelöst' + (ok.length < APPS.length ? ' – Strichliste übersprungen (Version nicht lesbar, „Neu prüfen“)' : ''));
+}
+async function forceApp(a, quiet) {
+  const lv = S.liveVer[a]; const A = quiet ? async () => true : ask, T = quiet ? () => {} : toast;
   if (a === 'sl') {
-    if (!lv || lv === '?') return toast('Die aktuelle Version der Strichliste konnte nicht gelesen werden – bitte „Neu prüfen“.');
-    if (!await ask('Strichliste: alle Handys mit einer älteren Version als ' + lv + ' aktualisieren?\nDie Apps laden neu, sobald dort gerade niemand etwas macht (höchstens 3 Versuche je Handy).', 'Update erzwingen')) return;
-    try { checkPop(document.querySelector('[data-a="force_' + a + '"]')); await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus' }).catch(() => { }); toast('Update an alle Strichlisten ausgelöst'); }
-    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+    if (!lv || lv === '?') return T('Die aktuelle Version der Strichliste konnte nicht gelesen werden – bitte „Neu prüfen“.');
+    if (!await A('Strichliste: alle Handys mit einer älteren Version als ' + lv + ' aktualisieren?\nDie Apps laden neu, sobald dort gerade niemand etwas macht (höchstens 3 Versuche je Handy).', 'Update erzwingen')) return;
+    try { quiet || checkPop(document.querySelector('[data-a="force_' + a + '"]')); await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus' }).catch(() => { }); T('Update an alle Strichlisten ausgelöst'); }
+    catch (e) { toast(APPN[a] + ': Fehler ' + (e.code || e.message)); }
   } else if (a === 'um') {
-    if (!await ask('WexUmzug: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
-    try { checkPop(document.querySelector('[data-a="force_um"]')); await F.setDoc(F.doc(db, 'config', 'umzapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen WexUmzug-Apps aus'); toast('Update an alle WexUmzug-Apps ausgelöst'); }
-    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+    if (!await A('WexUmzug: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
+    try { quiet || checkPop(document.querySelector('[data-a="force_um"]')); await F.setDoc(F.doc(db, 'config', 'umzapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen WexUmzug-Apps aus'); T('Update an alle WexUmzug-Apps ausgelöst'); }
+    catch (e) { toast(APPN[a] + ': Fehler ' + (e.code || e.message)); }
   } else if (a === 'ap') {
-    if (!await ask('WexApps: alle gerade offenen Start-Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?', 'Update erzwingen')) return;
-    try { checkPop(document.querySelector('[data-a="force_ap"]')); await F.setDoc(F.doc(db, 'config', 'appsapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen WexApps aus'); toast('Update an alle WexApps ausgelöst'); }
-    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+    if (!await A('WexApps: alle gerade offenen Start-Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?', 'Update erzwingen')) return;
+    try { quiet || checkPop(document.querySelector('[data-a="force_ap"]')); await F.setDoc(F.doc(db, 'config', 'appsapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen WexApps aus'); T('Update an alle WexApps ausgelöst'); }
+    catch (e) { toast(APPN[a] + ': Fehler ' + (e.code || e.message)); }
   } else {
-    if (!await ask('Stundentracker: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
-    try { checkPop(document.querySelector('[data-a="force_' + a + '"]')); await F.setDoc(F.doc(db, 'config', 'stdapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen Stundentracker-Apps aus'); toast('Update an alle Stundentracker ausgelöst'); }
-    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+    if (!await A('Stundentracker: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
+    try { quiet || checkPop(document.querySelector('[data-a="force_' + a + '"]')); await F.setDoc(F.doc(db, 'config', 'stdapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen Stundentracker-Apps aus'); T('Update an alle Stundentracker ausgelöst'); }
+    catch (e) { toast(APPN[a] + ': Fehler ' + (e.code || e.message)); }
   }
 }
 /* ---------- Test-Push (Server schickt zu festen Zeiten eine Test-Benachrichtigung an den Super-Admin) ---------- */
@@ -1914,7 +1922,8 @@ async function ptNow() {
 function versionsCard() {
   const users = userList().filter(u => !u.deleted), wk = Date.now() - 7 * 864e5;
   let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Versionen &amp; Update erzwingen</h2><button class="btn' + (APPS.some(a => S.liveVer[a] == null) ? ' spin' : '') + '" data-a="verReload">' + (APPS.some(a => S.liveVer[a] == null) ? 'Prüfe …' : 'Neu prüfen') + '</button></div>';
-  h += '<p class="mut" style="font-size:.85rem">Aktuelle Version = was gerade auf GitHub Pages liegt. Darunter: welche Versionen in den letzten 7 Tagen genutzt wurden.</p><div class="cols">';
+  h += '<p class="mut" style="font-size:.85rem">Aktuelle Version = was gerade auf GitHub Pages liegt. Darunter: welche Versionen in den letzten 7 Tagen genutzt wurden.</p>' +
+    '<div class="acts" style="margin:0 0 12px"><button class="btn pri" data-a="force_all"' + (APPS.some(a => S.liveVer[a] == null) ? ' disabled data-why="Versionen werden noch gelesen …"' : '') + '>⬆️ Alle Apps updaten</button></div><div class="cols">';
   APPS.forEach(a => {
     const lv = S.liveVer[a], cfg = S.appCfg[a], by = {};
     users.forEach(u => { const x = seenOf(a, u.id); if (x && x.t >= wk && x.v) (by[x.v] = by[x.v] || []).push(u); });
@@ -2607,7 +2616,8 @@ document.addEventListener('click', async e => {
     ['Anträge', S.payreq.map(q => ({ Datum: dtt(q.t), Name: q.name, Betrag: +q.amt || 0, Status: { open: 'offen', ok: 'bestätigt', no: 'abgelehnt' }[q.status] || q.status, 'Entschieden von': q.byName || '', Grund: q.reason || '' }))],
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
     ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
-  if (a === 'force_sl' || a === 'force_st' || a === 'force_um') return forceApp(a.slice(6));
+  if (a === 'force_sl' || a === 'force_st' || a === 'force_um' || a === 'force_ap') return forceApp(a.slice(6));
+  if (a === 'force_all') return forceAll();
   if (a === 'bkLoad') return backupList();
   if (a === 'logMore') { S.logLim += 400; S.logMore = true; render(); return subLogs(); }
   if (a === 'bkGet') return backupGet(b.dataset.p, 'save');
