@@ -348,10 +348,11 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.74.1';
+const APP_VERSION = '1.75.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
+const URL_AP = 'https://firestorm1902.github.io/wexhainis-apps/';
 const FC = 'https://console.firebase.google.com/project/wexhainis-getraenkestrichliste/';
 /* ========================================================= */
 
@@ -368,6 +369,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.75.0", ["Neue Start-App WexApps überall ergänzt: Versionen & Update erzwingen, Online (Zähler und Spalte), Übersicht (Nutzung, wer alle 3 Apps sieht), Mitglied-Detail (zuletzt aktiv, welche Apps er dort sieht), Links (App und Repo)."]],
   ["1.74.1", ["Push-Verlauf: Bei Meldungen, die das Handy schon über die Strichliste bekommen hat, steht jetzt „schon über die Strichliste zugestellt“ statt „nicht gesendet“. Solche doppelten Stunden-Einträge legt der Server künftig gar nicht mehr an."]],
   ["1.74.0", ["WexUmzug überall ergänzt: Übersicht (kommende Termine, nächster Termin, Busplätze, Selbstfahrer, angebotene Plätze, Freigegebene, Umzug-Admins)", "Online & Versionen: Spalte und Zähler für WexUmzug, „jetzt online“ zählt alle Apps", "Rechte: Spalten WexUmzug und Umzug-Admin", "Mitglieder: Filter „WexUmzug frei“", "Links & Hilfe: WexUmzug und Repo WexUmzug"]],
   ["1.73.0", ["Nach einer Aktion bleiben aufgeklappte Bereiche offen und du bleibst an derselben Stelle."]],
@@ -689,7 +691,7 @@ const ask = async (t, ok = 'Ja', danger = false, title = '') => { const row = la
 const S = {
   user: null, isSuper: false, me: '', view: 'home',
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
-  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {}, um: {} }, umz: { ev: [], seat: [], self: [], cfg: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null, um: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null, um: null },
+  stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {}, um: {}, ap: {} }, umz: { ev: [], seat: [], self: [], cfg: {} }, onF: '', onQ: '', appCfg: { sl: null, st: null, um: null, ap: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null, um: null, ap: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', nr: '', sort: 'name' }, sel: new Set(),
   inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 100, logHome: [], stdlogHome: [], msgsNew: [], msgsAll: false, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
@@ -803,6 +805,8 @@ function start() {
   unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
   unsub.stdseen = F.onSnapshot(c('stdseen'), s => { S.seen.st = seenMap(s); render(); }, e => console.warn('Online Stundentracker', e));
   unsub.umzseen = F.onSnapshot(c('umzseen'), s => { S.seen.um = seenMap(s); render(); }, e => console.warn('Online WexUmzug', e));
+  unsub.appsseen = F.onSnapshot(c('appsseen'), s => { S.seen.ap = seenMap(s); render(); }, e => console.warn('Online WexApps', e));
+  unsub.cfgAppsApp = F.onSnapshot(F.doc(db, 'config', 'appsapp'), s => { S.appCfg.ap = s.exists() ? s.data() : null; render(); }, e => console.warn('config/appsapp', e));
   // WexUmzug: Termine, Busplätze, Selbstfahrer, Einstellungen (Admins) – für Übersicht und Rechte
   unsub.umzEv = F.onSnapshot(c('umzuege'), s => { S.umz.ev = docs(s); render(); }, e => console.warn('WexUmzug Termine', e));
   unsub.umzSeat = F.onSnapshot(c('umzSeat'), s => { S.umz.seat = docs(s); render(); }, e => console.warn('WexUmzug Busplätze', e));
@@ -1029,6 +1033,13 @@ function vHome() {
       kpi(seats.length + (cap ? ' / ' + cap : ''), 'Busplätze belegt (kommend)', 'links', cap && seats.length >= cap ? 'warn' : '') + kpi(selfs.length, 'fahren selbst (kommend)', 'links') +
       kpi(S.umz.seat.filter(x => x.offer && ids.has(x.eid)).length, 'Plätze zur Übernahme angeboten', 'links') +
       kpi(umU.length, 'freigegebene Mitglieder', 'members:umz') + kpi(adm.length, 'Umzug-Admins', 'rights') + '</div>';
+  }
+  { // WexApps (Start-App, Vorbereitung)
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const la = id => (seenOf('ap', id) || {}).t || 0;
+    const act = live.filter(u => status(u) === 'aktiv'), n3 = act.filter(u => u.std === true && !u.stdBlock && u.umz === true && !u.slBlock).length;
+    h += '<h3>WexApps</h3><div class="grid">' + kpi(live.filter(u => isOn('ap', u.id)).length, 'jetzt in WexApps', 'online:on') + kpi(live.filter(u => la(u.id) >= d0.getTime()).length, 'heute genutzt', 'online:today') +
+      kpi(live.filter(u => la(u.id) >= Date.now() - 7 * 864e5).length, 'in den letzten 7 Tagen', 'online:7') + kpi(live.filter(u => la(u.id)).length, 'schon mal geöffnet', 'online') +
+      kpi(n3, 'sehen dort alle 3 Apps', 'members:umz') + '</div>';
   }
 
   // Mein Konto
@@ -1667,10 +1678,10 @@ function vInbox() {
 /* ---------- Online / zuletzt aktiv ----------
    Strichliste schreibt slseen/{uid} alle 5 Min, der Stundentracker stdseen/{uid} etwa alle 2 Min, solange die App offen ist.
    „online“ = App offen und Lebenszeichen frisch genug. */
-const SEEN_TTL = { sl: 6.5 * 60000, st: 4 * 60000, um: 4 * 60000 };
-const APPN = { sl: 'Strichliste', st: 'Stundentracker', um: 'WexUmzug' };
+const SEEN_TTL = { sl: 6.5 * 60000, st: 4 * 60000, um: 4 * 60000, ap: 4 * 60000 };
+const APPN = { sl: 'Strichliste', st: 'Stundentracker', um: 'WexUmzug', ap: 'WexApps' };
 // Neue App? Hier in APPN/APPURL/APPS, in S.seen/appCfg/liveVer, beim Laden (…seen + config/…app) und in forceApp eintragen.
-const APPS = ['sl', 'st', 'um'];
+const APPS = ['sl', 'st', 'um', 'ap'];
 const seenOf = (app, id) => S.seen[app][id] || null;
 const lastSeen = id => Math.max((seenOf('sl', id) || {}).t || 0, (seenOf('st', id) || {}).t || 0); // zuletzt aktiv in einer der beiden Apps
 const isOn = (app, id) => { const x = seenOf(app, id); return !!(x && x.on && Date.now() - x.t < SEEN_TTL[app]); };
@@ -1701,8 +1712,9 @@ function seenCell(app, id) {
 /* ---------- Versionen & Update erzwingen ----------
    Strichliste: config/app = { force, v, by, byName } – Handys mit älterer Version als v laden neu, sobald dort niemand tippt.
    Stundentracker: config/stdapp = { force, by, v } – alle gerade offenen Apps laden neu.
-   WexUmzug: config/umzapp = { force, by, v } – alle gerade offenen Apps laden neu. */
-const APPURL = { sl: URL_SL, st: URL_ST, um: URL_UM };
+   WexUmzug: config/umzapp = { force, by, v } – alle gerade offenen Apps laden neu.
+   WexApps (Start-App): config/appsapp = { force, by, v } – alle gerade offenen Apps laden neu. */
+const APPURL = { sl: URL_SL, st: URL_ST, um: URL_UM, ap: URL_AP };
 const verLess = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 async function loadLiveVersions() {
   await Promise.all(APPS.map(async a => {
@@ -1721,6 +1733,10 @@ async function forceApp(a) {
   } else if (a === 'um') {
     if (!await ask('WexUmzug: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
     try { checkPop(document.querySelector('[data-a="force_um"]')); await F.setDoc(F.doc(db, 'config', 'umzapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen WexUmzug-Apps aus'); toast('Update an alle WexUmzug-Apps ausgelöst'); }
+    catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+  } else if (a === 'ap') {
+    if (!await ask('WexApps: alle gerade offenen Start-Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?', 'Update erzwingen')) return;
+    try { checkPop(document.querySelector('[data-a="force_ap"]')); await F.setDoc(F.doc(db, 'config', 'appsapp'), { force: Date.now(), by: (S.me || '').slice(0, 40), v: lv && lv !== '?' ? lv : '' }, { merge: true }); logEv('löst ein Update aller offenen WexApps aus'); toast('Update an alle WexApps ausgelöst'); }
     catch (e) { toast('Fehler: ' + (e.code || e.message)); }
   } else {
     if (!await ask('Stundentracker: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
@@ -1892,7 +1908,7 @@ function versionsCard() {
       '<div style="margin:8px 0">' + (vers.length ? vers.map(v => '<span class="chip" title="' + esc(by[v].map(u => u.name).join(', ')) + '"><b>v' + esc(v) + '</b> ' + by[v].length + '×' + (lv && lv !== '?' && verLess(v, lv) ? ' <span class="warnTxt">alt</span>' : '') + '</span>').join('') : '<span class="mut">Keine Nutzung in den letzten 7 Tagen.</span>') + '</div>' +
       '<small class="mut">Zuletzt erzwungen: ' + (cfg && cfg.force ? dtt(cfg.force) + (cfg.byName || cfg.by ? ' von ' + esc(a === 'sl' ? (cfg.byName || uname(cfg.by)) : cfg.by) : '') + (cfg.v ? ' (v' + esc(cfg.v) + ')' : '') : 'noch nie') + '</small>' +
       '<div class="acts"><button class="btn pri" data-a="force_' + a + '">⬆️ Update erzwingen</button></div>' +
-      '<small class="mut">' + (a === 'sl' ? 'Lädt alle Strichlisten neu, die älter als ' + (lv && lv !== '?' ? 'v' + esc(lv) : 'die aktuelle Version') + ' sind – sobald dort niemand tippt.' : 'Lädt alle gerade offenen ' + (a === 'um' ? 'WexUmzug-Apps' : 'Stundentracker') + ' neu.') + '</small></div>';
+      '<small class="mut">' + (a === 'sl' ? 'Lädt alle Strichlisten neu, die älter als ' + (lv && lv !== '?' ? 'v' + esc(lv) : 'die aktuelle Version') + ' sind – sobald dort niemand tippt.' : 'Lädt alle gerade offenen ' + (a === 'um' ? 'WexUmzug-Apps' : a === 'ap' ? 'WexApps (Start-App)' : 'Stundentracker') + ' neu.') + '</small></div>';
   });
   return h + '</div></div>';
 }
@@ -1963,7 +1979,7 @@ function vOnline() {
   const on = users.filter(u => onAny(u.id));
   const cnt = f => users.filter(f).length;
   let h = '<h1>Online &amp; Versionen</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
-  h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') + kpi(cnt(u => isOn('um', u.id)), 'in WexUmzug', 'online:on') +
+  h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') + kpi(cnt(u => isOn('um', u.id)), 'in WexUmzug', 'online:on') + kpi(cnt(u => isOn('ap', u.id)), 'in WexApps', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
     kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Strichliste, WS = WexStunden)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
   h += versionsCard();
@@ -1984,10 +2000,10 @@ function vOnline() {
   const o = (v, l) => '<option value="' + v + '"' + (f === v ? ' selected' : '') + '>' + l + '</option>';
   h += '<div class="bar"><input type="search" id="onQ" placeholder="Name oder E-Mail" value="' + esc(S.onQ) + '" /><select id="onF">' + o('', 'Alle') + o('on', 'Jetzt online') + o('today', 'Heute aktiv') + o('7', 'Letzte 7 Tage') + o('30', 'Länger als 30 Tage weg') + o('never', 'Noch nie gesehen') + o('push', 'Push aktiviert') + o('nopush', 'Push nicht aktiviert') + '</select><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
-  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>WexUmzug</th><th>Zuletzt irgendwo</th><th>Push</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>WexUmzug</th><th>WexApps</th><th>Zuletzt irgendwo</th><th>Push</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
   list.forEach(u => {
     const l = lastAny(u.id), login = Math.max(...APPS.map(a => (seenOf(a, u.id) || {}).login || 0));
-    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td><td>' + (u.umz === true || seenOf('um', u.id) ? seenCell('um', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td>' +
+    h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td><td>' + (u.umz === true || seenOf('um', u.id) ? seenCell('um', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td><td>' + seenCell('ap', u.id) + '</td>' +
       '<td>' + (l ? '<span title="' + esc(new Date(l).toLocaleString('de-DE')) + '">' + ago(l) + '</span>' : '<span class="mut">nie</span>') + '</td><td>' + pushCell(u.id) + '</td><td><small>' + (login ? dtt(login) : '–') + '</small></td></tr>';
   });
   return h + '</tbody></table></div>';
@@ -2106,6 +2122,7 @@ function vLinks() {
     L(URL_SL + '?go=admin', 'Strichliste → Admin-Bereich', 'Direkt in die Verwaltung der Strichliste (z. B. Backup einspielen, Rechte der Getränke-Admins)') +
     L(URL_ST, 'Wexhainer Stundentracker', 'Stunden, Einsätze, Erinnerungen, Rechnungen, individuelles Soll') +
     L(URL_UM, 'WexUmzug', 'Umzugstermine, Busplätze, Selbstfahrer, Narrenfahrplan') +
+    L(URL_AP, 'WexApps', 'Start-App: anmelden und alle freigeschalteten Apps öffnen (Vorbereitung, noch ohne Push)') +
     L('https://firestorm1902.github.io/wexhainis-admin/', 'WexSuperAdmin', 'Diese Seite – Link zum Teilen oder Installieren') +
     '<h2 style="margin-top:14px">Anleitungen (PDF)</h2>' +
     L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Mitglieder.pdf'), 'Strichliste – Anleitung für Mitglieder', '') +
@@ -2116,6 +2133,7 @@ function vLinks() {
     L(GH + 'wexhainis-strichliste', 'Repo Strichliste', 'Enthält auch die Server-Funktionen (functions/: Push, Backups) und storage.rules') +
     L(GH + 'wexhainis-stundentracker', 'Repo Stundentracker', 'Maßgebliche firestore.rules für alle Apps') +
     L(GH + 'wexhainis-umzug', 'Repo WexUmzug', '') +
+    L(GH + 'wexhainis-apps', 'Repo WexApps', 'Start-App für alle Mitglieder-Apps') +
     L(GH + 'wexhainis-admin', 'Repo WexSuperAdmin', 'Diese Seite') +
     L(GH + 'wexhainis-strichliste/deployments', 'Veröffentlichungen (GitHub Pages)', 'Ob die letzte Version online ist – gleiche Seite gibt es für jedes Repo') +
     '</div><div class="card"><h2>Firebase-Konsole</h2>' +
@@ -2163,6 +2181,7 @@ function renderDrawer() {
     '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
   h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
+  h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd><dt>Sieht dort</dt><dd>' + esc(['Strichliste'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : []).filter(n => n !== 'Strichliste' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
   h += '<h3>WexUmzug</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('um', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.umz === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" data-f="umz" data-id="' + id + '"' + (u.umz === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd></dl>';
   h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
     '<dt>Insgesamt</dt><dd>' + (ms.stdAll != null ? nf(ms.stdAll) + ' h in ' + ms.stdN + ' Einträgen' : '…') + '</dd><dt>Rechnung ' + y + '</dt><dd>' + (inv ? esc(inv.nr || '') + ' · ' + eur(inv.betrag) + ' · ' + (inv.paid ? 'bezahlt' : 'offen') : '–') + '</dd></dl>';
@@ -2543,7 +2562,7 @@ document.addEventListener('click', async e => {
   if (a === 'usLoad') return usageLoad();
   if (a === 'usSave') { const v = ($('usCid') || {}).value || ''; if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v.trim())) return toast('Das sieht nicht wie eine OAuth-Client-ID aus (…apps.googleusercontent.com).'); F.setDoc(F.doc(db, 'config', 'usage'), { clientId: v.trim(), t: Date.now(), by: S.me || '' }).then(() => { U.tc = null; toast('Client-ID gespeichert'); }).catch(e => toast('Fehler: ' + (e.code || e.message))); return; }
   if (a === 'usForget') { U.token = null; U.exp = 0; U.data = null; try { sessionStorage.removeItem('wsa_mon'); } catch (e) { } return render(); }
-  if (a === 'verReload') { S.liveVer = { sl: null, st: null, um: null }; render(); return loadLiveVersions(); }
+  if (a === 'verReload') { S.liveVer = { sl: null, st: null, um: null, ap: null }; render(); return loadLiveVersions(); }
   if (a === 'xlsRecon') return xls('Abgleich', [['Abgleich', S.days.filter(d => S.recon.list[d.id]).flatMap(d => S.recon.list[d.id].rows.map(x => ({ Datum: d.date, Ort: d.place || '', Getränk: x.name, Mitgenommen: x.l, Gebucht: x.u, 'Müsste übrig sein': x.sl, 'Übrig gezählt': x.c == null ? '' : x.c, Differenz: x.diff == null ? '' : x.diff, 'Wert fehlend': x.diff < 0 ? -x.diff * x.price : '' })))]]);
   if (a === 'bulkClear') { S.sel.clear(); return render(); }
   if (a.startsWith('bulk')) return bulk(a);
