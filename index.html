@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="theme-color" content="#141414" />
-<script>try{var __m=localStorage.getItem("wexadmin_theme");if(__m==="dark"||__m==="light")document.documentElement.dataset.theme=__m}catch(e){}</script>
+<script>try{var __m=(localStorage.getItem("wex_theme")||localStorage.getItem("wexadmin_theme"));if(__m==="dark"||__m==="light")document.documentElement.dataset.theme=__m}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="WexSuperAdmin" />
@@ -31,7 +31,19 @@ h1{font-size:1.5rem}h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;ma
 a{color:var(--blu)}.mut{color:var(--mu)}small{font-size:.8rem}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;background:#141414;color:#f1ede2;padding:10px 18px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
 header h1{font-size:1.15rem;flex:1}header h1 b{color:var(--wy)}
-header .who{font-size:.85rem;opacity:.85}
+header{flex-wrap:wrap}
+/* Kopfzeile wie in allen Wex-Apps: Hilfe „?“, Hell/Dunkel mit Symbol und Text, Online-Anzeige, Konto-Knopf mit Initialen/Profilbild und „Name · Rolle ▾“ */
+header .hside{display:flex;gap:6px;align-items:center}
+header .hacct{display:flex;gap:8px;align-items:center}
+header .hb{font:600 .84rem/1.2 inherit;font-family:inherit;border:1.5px solid #f1ede2;background:#141414;color:#fff;border-radius:10px;padding:4px 10px;min-height:34px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+header #hHelp{min-width:34px;justify-content:center;font-weight:800}
+header .hb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header .whoami{gap:7px;max-width:min(100%,360px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header .whoami .av{--s:22px;width:22px;height:22px;flex:none;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:#3a3215;border:1px solid #f5c000;color:#f1ede2;font-weight:700;font-size:.6rem}
+header .whoami .av img{width:100%;height:100%;object-fit:cover}
+header .net{font-size:.78rem;font-weight:700;border:1.5px solid #f5c000;color:#f5c000;border-radius:999px;padding:4px 10px}
+header .net::before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#2bb24c;margin-right:.45em;vertical-align:.05em;box-shadow:0 0 0 3px rgba(43,178,76,.25)}
+header .net.off{border-color:#ff7366;color:#ff7366}header .net.off::before{background:#ff7366;box-shadow:none}
 header button{background:transparent;border:1px solid rgb(255 255 255 / .12);color:#f1ede2;border-radius:8px;padding:6px 10px;font:inherit;font-size:.85rem;cursor:pointer}
 .wrap{display:flex;min-height:calc(100vh - 52px);min-height:calc(100dvh - 52px)}
 aside{width:210px;flex:none;border-right:1px solid var(--line);padding:14px 10px;background:var(--card)}
@@ -137,7 +149,7 @@ html.nmenu.oh body{padding-top:32vh}
   html.nmenu #toast{bottom:84px}
   html.nmenu .sel-bar{bottom:76px}
   main{padding:14px 12px 60px}html.nmenu main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
-  header .who{display:none}
+  header .hacct{width:100%;justify-content:flex-end}
 }
 
 html.nmenu .tag::before{content:'';display:inline-block;width:.5em;height:.5em;border-radius:50%;background:currentColor;margin-right:.4em;vertical-align:.05em}
@@ -297,9 +309,8 @@ html.vt-out :is(#main){opacity:0;transition:opacity 110ms ease-in}
 <div id="vApp" hidden>
   <header>
     <img src="./favicon-32.png?v=4" alt="" width="26" height="26" style="border-radius:6px" /><h1>Wex<b>SuperAdmin</b> <small id="ver" role="button" tabindex="0" title="Versionsverlauf" style="font:500 .72rem system-ui,sans-serif;color:#aaa392;margin-left:4px;cursor:pointer;text-decoration:underline dotted"></small></h1>
-    <span class="who" id="who"></span>
-    <button id="bInst" hidden>App installieren</button>
-    <button id="bOut">Abmelden</button>
+    <span class="hside"><button type="button" class="hb" id="hHelp" aria-label="Hilfe und Links">?</button><button type="button" class="hb" id="hTheme" aria-label="Hell- oder Dunkelmodus"></button><span class="net" id="hNet">online</span></span>
+    <span class="hacct"><button type="button" class="hb whoami" id="who" aria-label="Mein Konto"></button><button id="bInst" hidden>App installieren</button><button id="bOut" hidden>Abmelden</button></span>
   </header>
   <div class="wrap">
     <aside id="nav">
@@ -348,7 +359,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.75.1';
+const APP_VERSION = '1.76.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -369,6 +380,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.76.0", ["Kopfzeile wie in allen Wex-Apps: Hilfe „?“ (öffnet Links & Hilfe), Hell/Dunkel-Knopf, Online-Anzeige und Konto-Knopf mit Initialen/Profilbild und „Name · Super-Admin“ (öffnet Mein Konto; Abmelden dort).", "Hell/Dunkel gilt jetzt für alle Wex-Apps gemeinsam."]],
   ["1.75.1", ["Konto → Darstellung: gleiches Symbol wie in allen Wex-Apps (Halbkreis = Auto, Sonne = Hell, Mond = Dunkel)."]],
   ["1.75.0", ["Neue Start-App WexApps überall ergänzt: Versionen & Update erzwingen, Online (Zähler und Spalte), Übersicht (Nutzung, wer alle 3 Apps sieht), Mitglied-Detail (zuletzt aktiv, welche Apps er dort sieht), Links (App und Repo)."]],
   ["1.74.1", ["Push-Verlauf: Bei Meldungen, die das Handy schon über die Strichliste bekommen hat, steht jetzt „schon über die Strichliste zugestellt“ statt „nicht gesendet“. Solche doppelten Stunden-Einträge legt der Server künftig gar nicht mehr an."]],
@@ -963,7 +975,7 @@ function renderNow() {
   if (!S.isSuper) return;
   if (S.view === 'log') needLogs();
   if (S.view === 'inbox') needMsgs();
-  $('who').textContent = S.me;
+  whoRender();
   const users = userList();
   const pend = users.filter(u => status(u) === 'wartend').length;
   const delr = users.filter(u => u.delreq && !u.deleted).length;
@@ -2224,6 +2236,23 @@ $('fLogin').onsubmit = async e => {
   catch (err) { $('lErr').hidden = false; $('lErr').textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code) ? 'E-Mail oder Passwort falsch.' : 'Anmeldung fehlgeschlagen: ' + (err.code || err.message); if (window.wexFail) wexFail($('fLogin').querySelector('button[type=submit], button:not([type])') || $('fLogin'), $('lErr').textContent, { noMsg: true });   /* Wackeln, Felder rot; Meldung steht schon in lErr */ }
 };
 const doLogout = () => byeAnim(S.me || '', () => F.signOut(auth));
+/* Kopfzeile: Konto-Knopf (öffnet „Mein Konto“), Hilfe (Links & Hilfe), Hell/Dunkel, Online */
+const initials = n => { const p = String(n || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); };
+let hAvImg = null, hAvFor = '';
+function whoRender() {
+  const w = $('who'); if (!S.user) return;
+  if (hAvFor !== S.user.uid) { hAvFor = S.user.uid; const uid = S.user.uid; F.getDoc(F.doc(db, 'avatars', uid)).then(x => { if (x.exists() && x.data().img) { hAvImg = x.data().img; whoRender(); } }).catch(() => {}); }
+  const nm = String(S.me || ''), html = '<span class="av" aria-hidden="true">' + (hAvImg ? '<img src="' + esc(hAvImg) + '" alt="">' : esc(initials(nm))) + '</span><span>' + esc(nm) + ' · Super-Admin ▾</span>';
+  if (w.dataset.h !== html) { w.dataset.h = html; w.innerHTML = html; }
+}
+const TH_IC = { auto: '<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 3a9 9 0 000 18z\" fill=\"currentColor\"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>', dark: '<path d="M12 3a6 6 0 009 9 9 9 0 11-9-9z"/>' }, TH_N = { auto: 'Auto', light: 'Hell', dark: 'Dunkel' };
+function hThemeRender() { const m = themeMode(); $('hTheme').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + TH_IC[m] + '</svg><span>' + TH_N[m] + '</span>'; $('hTheme').title = m === 'auto' ? 'Automatisch (folgt dem Handy)' : m === 'light' ? 'Immer hell' : 'Immer dunkel'; }
+$('hTheme').onclick = () => { themeCycle(); setTimeout(hThemeRender, 30); };
+$('hHelp').onclick = () => go('links');
+$('who').onclick = () => go('konto');
+const hNet = () => { const on = navigator.onLine; $('hNet').textContent = on ? 'online' : 'offline'; $('hNet').classList.toggle('off', !on); };
+addEventListener('online', hNet); addEventListener('offline', hNet); setTimeout(() => { hNet(); hThemeRender(); }, 0);   // nach dem Laden aller Funktionen (themeMode steht weiter unten)
+addEventListener('storage', e => { if (e.key === 'wex_theme') hThemeRender(); });
 const logoutAsk = async () => { if (await ask('Wirklich abmelden?\nDu wirst meist auch in den anderen Apps abgemeldet.', 'Abmelden', true, 'Abmelden')) doLogout(); };
 $('bOut').onclick = $('bDeniedOut').onclick = logoutAsk;
 $('shade').onclick = closeDrawer;
@@ -2357,17 +2386,19 @@ function themeSwap(cur, next, set) {
   R.classList.add('thx'); set(); setTimeout(function () { R.classList.remove('thx'); }, 500);
 }
 
-const themeMode = () => { try { const m = localStorage.getItem('wexadmin_theme'); return m === 'dark' || m === 'light' ? m : 'auto'; } catch (e) { return 'auto'; } };
+const themeMode = () => { try { const m = (localStorage.getItem('wex_theme') || localStorage.getItem('wexadmin_theme')); return m === 'dark' || m === 'light' ? m : 'auto'; } catch (e) { return 'auto'; } };
 const themeEff = m => m === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : m;
 function themeCycle() {
   const cur = themeMode(), nx = cur === 'auto' ? 'light' : cur === 'light' ? 'dark' : 'auto';
   themeSwap(themeEff(cur), themeEff(nx), function () {
-    try { if (nx === 'auto') localStorage.removeItem('wexadmin_theme'); else localStorage.setItem('wexadmin_theme', nx); } catch (e) { }
+    try { localStorage.setItem('wex_theme', nx); localStorage.removeItem('wexadmin_theme'); } catch (e) { }
     if (nx === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = nx;
     renderNow();
   });
   toast(nx === 'auto' ? 'Darstellung: wie das Handy' : nx === 'light' ? 'Heller Modus' : 'Dunkler Modus');
 }
+// Hell/Dunkel gilt für alle Wex-Apps (wex_theme): Änderung in einer anderen App/einem anderen Tab übernehmen
+addEventListener('storage', e => { if (e.key !== 'wex_theme') return; const m = themeMode(); if (m === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = m; renderNow(); });
 function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Strichliste und WexStunden'); renderNow(); }
 
 /* Neues Menü: Bereichsauswahl klappt auf und zu; breite Tabellen werden auf dem Handy zu Karten */
