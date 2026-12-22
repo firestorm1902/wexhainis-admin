@@ -364,7 +364,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.80.0';
+const APP_VERSION = '1.80.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -385,6 +385,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.80.1", ["Freigaben und Sperren als Schieberegler: Mitgliederliste (Stundentracker, WexUmzug, Sperren, U18) und Mitglied-Detail (Stundentracker und WexUmzug freigeben)."]],
   ["1.80.0", ["Posteingang: Fehlermeldungen per „An Claude geben“ weiterleiten – Server legt ein GitHub-Issue an, Claude schlägt eine Korrektur als Pull Request vor (Freigabe per Merge). Status und Link am Eintrag.", "System → Claude & GitHub: GitHub-Schlüssel hinterlegen (nur der Server liest ihn) und Einrichtung."]],
   ["1.79.2", ["In WexApps kein leerer Streifen mehr über der Kopfzeile (Abstand für die Statusleiste nur außerhalb von WexApps)."]],
   ["1.79.1", ["Gemeinsame Bausteine werden immer frisch geladen – Korrekturen wie gegen nicht angezeigte Bereiche wirken sofort statt erst nach bis zu 10 Minuten."]],
@@ -1156,12 +1157,12 @@ function vMembers() {
       '<td>' + tagStatus(u) + '</td>' +
       '<td><select data-f="grp" data-id="' + u.id + '"' + dis + '>' + opt('', '–', u.grp || '') + groups().map(g => opt(g.id, g.name, u.grp || '')).join('') + '</select></td>' +
       '<td><select data-f="role" data-id="' + u.id + '"' + dis + '>' + Object.entries(ROLE).map(([k, l]) => opt(k, l, u.role || '')).join('') + '</select></td>' +
-      '<td><input type="checkbox" title="Nur Strichliste sperren" data-f="slBlock" data-id="' + u.id + '"' + (u.slBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
-      '<td><input type="checkbox" data-f="minor" data-id="' + u.id + '"' + (u.minor ? ' checked' : '') + dis + ' /></td>' +
-      '<td><input type="checkbox" data-f="std" data-id="' + u.id + '"' + (u.std === true ? ' checked' : '') + dis + ' /></td>' +
+      '<td><input type="checkbox" class="wsw" title="Nur Strichliste sperren" data-f="slBlock" data-id="' + u.id + '"' + (u.slBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
+      '<td><input type="checkbox" class="wsw" title="Minderjährig (U18)" data-f="minor" data-id="' + u.id + '"' + (u.minor ? ' checked' : '') + dis + ' /></td>' +
+      '<td><input type="checkbox" class="wsw" title="Für den Stundentracker freigeben" data-f="std" data-id="' + u.id + '"' + (u.std === true ? ' checked' : '') + dis + ' /></td>' +
       '<td><select data-f="sr" data-id="' + u.id + '"' + dis + '>' + Object.entries(SR).map(([k, l]) => opt(k, l, u.sr || '')).join('') + '</select></td>' +
-      '<td><input type="checkbox" title="Nur Stundentracker sperren" data-f="stdBlock" data-id="' + u.id + '"' + (u.stdBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
-      '<td><input type="checkbox" title="Für WexUmzug freigeben" data-f="umz" data-id="' + u.id + '"' + (u.umz === true ? ' checked' : '') + dis + ' /></td>' +
+      '<td><input type="checkbox" class="wsw" title="Nur Stundentracker sperren" data-f="stdBlock" data-id="' + u.id + '"' + (u.stdBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
+      '<td><input type="checkbox" class="wsw" title="Für WexUmzug freigeben" data-f="umz" data-id="' + u.id + '"' + (u.umz === true ? ' checked' : '') + dis + ' /></td>' +
       '<td class="num">' + (u.std === true ? '<span class="' + (ist >= soll ? 'okTxt' : '') + '">' + nf(ist) + '</span><small class="mut"> / ' + nf(soll) + '</small>' : '<span class="mut">–</span>') + '</td>' +
       '<td><small>' + ((isOn('sl', u.id) || isOn('st', u.id)) ? '<span class="dot on"></span><b class="okTxt">online</b>' : ago(lastAny(u.id))) + '</small></td><td><small>' + dt(u.t) + '</small></td></tr>';
   });
@@ -2335,8 +2336,8 @@ function renderDrawer() {
   h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
   h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd><dt>Sieht dort</dt><dd>' + esc(['Strichliste'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : []).filter(n => n !== 'Strichliste' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
-  h += '<h3>WexUmzug</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('um', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.umz === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" data-f="umz" data-id="' + id + '"' + (u.umz === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd></dl>';
-  h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
+  h += '<h3>WexUmzug</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('um', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.umz === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für WexUmzug freigeben" data-f="umz" data-id="' + id + '"' + (u.umz === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd></dl>';
+  h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für den Stundentracker freigeben" data-f="std" data-id="' + id + '"' + (u.std === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
     '<dt>Insgesamt</dt><dd>' + (ms.stdAll != null ? nf(ms.stdAll) + ' h in ' + ms.stdN + ' Einträgen' : '…') + '</dd><dt>Rechnung ' + y + '</dt><dd>' + (inv ? esc(inv.nr || '') + ' · ' + eur(inv.betrag) + ' · ' + (inv.paid ? 'bezahlt' : 'offen') : '–') + '</dd></dl>';
   if (ms.last && ms.last.length) h += '<small class="mut">Letzte Einträge: ' + ms.last.map(e => esc(e.datum.slice(8, 10) + '.' + e.datum.slice(5, 7) + '.' + e.datum.slice(2, 4)) + ' ' + nf(e.stunden) + ' h ' + esc(e.taetigkeit || '')).join(' · ') + '</small>';
   h += '<h3>Push-Geräte</h3><dl class="dl">' + pushDevList(id) + '</dl>';
