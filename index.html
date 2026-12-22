@@ -364,7 +364,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.81.1';
+const APP_VERSION = '1.81.2';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -386,6 +386,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.81.2", ["Push-Liste: We(x) Chat – @Erwähnungen kommen auch bei stummgeschaltetem Chat, Umfragen."]],
   ["1.81.1", ["Push-Liste: We(x) Chat – „Später senden“ und still ersetzte Benachrichtigung bei bearbeiteten Nachrichten."]],
   ["1.81.0", ["Neue App We(x) Chat überall ergänzt: Mitglieder (Freigabe als Schieberegler, Filter, Sammelaktionen; legt den Eintrag im Chat-Verzeichnis an), Mitglied-Detail, Rechte (We(x) Chat, Chat-Moderator), Übersicht (online, genutzt, Freigegebene, Kanäle, Moderatoren), Online & Versionen (Spalte, Zähler, Update erzwingen), Links & Hilfe, Push-Liste."]],
   ["1.80.1", ["Freigaben und Sperren als Schieberegler: Mitgliederliste (Stundentracker, WexUmzug, Sperren, U18) und Mitglied-Detail (Stundentracker und WexUmzug freigeben)."]],
@@ -2083,7 +2084,7 @@ document.addEventListener('change', e => { const t = e.target; if (t && (t.id ==
    Felder: [App, Empfänger-Gruppe, Titel, Wann, Empfänger, nachgesendet (bis das Gerät sie anzeigt)] */
 const PUSH_STAND = '2026-12-22';
 const PUSH_LIST = [
-  ['ch', 'mit', 'We(x) Chat: neue Nachricht', 'Neue Nachricht in einem Einzel- oder Gruppenchat, Vereinskanal oder in „Ankündigungen“. Titel: Absender bzw. Chat-Name. Auch für „Später senden“: Der Server schickt geplante Nachrichten zur gewählten Zeit (jede Minute geprüft), dann kommt diese Push. Nicht an stummgeschaltete Chats und nicht, wenn man den Chat gerade offen hat. Pro Chat wird die Benachrichtigung ersetzt statt gestapelt.', 'alle Mitglieder des Chats außer dem Absender'],
+  ['ch', 'mit', 'We(x) Chat: neue Nachricht', 'Neue Nachricht in einem Einzel- oder Gruppenchat, Vereinskanal oder in „Ankündigungen“. Titel: Absender bzw. Chat-Name. Auch für „Später senden“: Der Server schickt geplante Nachrichten zur gewählten Zeit (jede Minute geprüft), dann kommt diese Push. Nicht an stummgeschaltete Chats (außer man wird mit @Name erwähnt) und nicht, wenn man den Chat gerade offen hat. Umfragen kommen als „📊 Frage“. Pro Chat wird die Benachrichtigung ersetzt statt gestapelt.', 'alle Mitglieder des Chats außer dem Absender'],
   ['ch', 'mit', 'We(x) Chat: Nachricht bearbeitet (✏️, still)', 'Die letzte Nachricht eines Chats wird bearbeitet: Die vorhandene Benachrichtigung wird ohne Ton mit dem neuen Text ersetzt.', 'Empfänger, die den Chat noch nicht gelesen haben'],
   ['sl', 'mit', '✅ Freigeschaltet', 'Ein Admin schaltet die Anmeldung frei.', 'das Mitglied', 1],
   ['sl', 'mit', 'Konto gesperrt / Konto entsperrt', 'Zugang zur Strichliste gesperrt oder wieder freigegeben.', 'das Mitglied'],
