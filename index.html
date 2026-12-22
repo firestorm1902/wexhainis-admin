@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<script>/* Hell/Dunkel gemeinsam für alle Wex-Apps: alte App-Einstellung einmalig in wex_theme übernehmen (die zuerst geöffnete App gibt sie vor) */try{if(!localStorage.getItem('wex_theme')){var __o=localStorage.getItem('wexadmin_theme');localStorage.setItem('wex_theme',__o==='dark'||__o==='light'?__o:'auto')}}catch(e){}</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
@@ -35,7 +36,7 @@ header{flex-wrap:wrap}
 /* Kopfzeile wie in allen Wex-Apps: Hilfe „?“, Hell/Dunkel mit Symbol und Text, Online-Anzeige, Konto-Knopf mit Initialen/Profilbild und „Name · Rolle ▾“ */
 header .hside{display:flex;gap:6px;align-items:center}
 header .hacct{display:flex;gap:8px;align-items:center}
-header .hb{font:600 .84rem/1.2 inherit;font-family:inherit;border:1.5px solid #f1ede2;background:#141414;color:#fff;border-radius:10px;padding:4px 10px;min-height:34px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+header .hb{font-weight:600;font-size:.84rem;line-height:1.2;font-family:inherit;border:1.5px solid #f1ede2;background:#141414;color:#fff;border-radius:10px;padding:4px 10px;min-height:34px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 header #hHelp{min-width:34px;justify-content:center;font-weight:800}
 header .hb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 header .whoami{gap:7px;max-width:min(100%,360px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -361,7 +362,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.77.0';
+const APP_VERSION = '1.77.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -382,6 +383,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.77.1", ["Kopfzeile: Schrift der Knöpfe wie in den anderen Wex-Apps.", "Hell/Dunkel: bisherige Einstellung wird einmalig für alle Wex-Apps übernommen."]],
   ["1.77.0", ["Neue Seite „Push-Liste“ (Menü Mitglieder): alle Push-Nachrichten der Apps mit Anlass, Empfängern und Nachsenden, filterbar nach App und durchsuchbar."]],
   ["1.76.0", ["Kopfzeile wie in allen Wex-Apps: Hilfe „?“ (öffnet Links & Hilfe), Hell/Dunkel-Knopf, Online-Anzeige und Konto-Knopf mit Initialen/Profilbild und „Name · Super-Admin“ (öffnet Mein Konto; Abmelden dort).", "Hell/Dunkel gilt jetzt für alle Wex-Apps gemeinsam."]],
   ["1.75.1", ["Konto → Darstellung: gleiches Symbol wie in allen Wex-Apps (Halbkreis = Auto, Sonne = Hell, Mond = Dunkel)."]],
