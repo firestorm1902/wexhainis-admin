@@ -364,7 +364,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.79.2';
+const APP_VERSION = '1.80.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -385,6 +385,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.80.0", ["Posteingang: Fehlermeldungen per „An Claude geben“ weiterleiten – Server legt ein GitHub-Issue an, Claude schlägt eine Korrektur als Pull Request vor (Freigabe per Merge). Status und Link am Eintrag.", "System → Claude & GitHub: GitHub-Schlüssel hinterlegen (nur der Server liest ihn) und Einrichtung."]],
   ["1.79.2", ["In WexApps kein leerer Streifen mehr über der Kopfzeile (Abstand für die Statusleiste nur außerhalb von WexApps)."]],
   ["1.79.1", ["Gemeinsame Bausteine werden immer frisch geladen – Korrekturen wie gegen nicht angezeigte Bereiche wirken sofort statt erst nach bis zu 10 Minuten."]],
   ["1.79.0", ["Intro (Maske mit Trommelschlag) jetzt auch beim Öffnen der App, wenn man schon angemeldet ist – einmal pro Start, nicht nach Updates und nicht in WexApps eingebettet."]],
@@ -1682,7 +1683,47 @@ const msgPushApp = m => /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
 const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = a === 'std' ? 'WexStunden' : 'der Strichliste'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
 // Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
 const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d ? esc(dayLabel(d) + (d.place ? ' · ' + d.place : '')) : '<span class="mut">unbekannter Tag</span>'; };
+/* Fehlermeldung an Claude geben: msgs/{id}.claude → Server-Funktion claudeIssue legt ein GitHub-Issue an,
+   die GitHub-Action „Claude“ im Repo schlägt eine Korrektur als Pull Request vor (Freigabe per Merge auf GitHub). */
+const CL_REPOS = [['wexhainis-strichliste', 'Strichliste'], ['wexhainis-stundentracker', 'Stundentracker'], ['wexhainis-umzug', 'WexUmzug'], ['wexhainis-apps', 'WexApps'], ['wexhainis-admin', 'Admin']];
+function claudeCfgLoad() { if (S.claudeCfg !== undefined || !S.user) return; S.claudeCfg = null; F.getDoc(F.doc(db, 'config', 'claude')).then(d => { S.claudeCfg = d.exists() ? d.data() : {}; render(); }).catch(() => { S.claudeCfg = {}; }); }
+const claudeBtn = m => m.kind !== 'bug' ? '' : !m.claude || m.claude.st === 'err' ? '<button class="btn" data-m="claude" data-id="' + m.id + '">🤖 ' + (m.claude ? 'Nochmal an Claude' : 'An Claude geben') + '</button>' : '';
+const claudeLine = m => { const c = m.claude; if (!c) return '';
+  const repo = (CL_REPOS.find(r => r[0] === c.repo) || [, c.repo])[1];
+  if (c.st === 'queued') return '<div class="mut" style="margin-top:6px">🤖 Wird an GitHub (' + esc(repo) + ') übergeben …</div>';
+  if (c.st === 'issue') return '<div style="margin-top:6px">🤖 Bei Claude: <a href="' + esc(c.url) + '" target="_blank" rel="noopener">Issue #' + esc(c.n) + ' in ' + esc(repo) + ' ↗</a> <small class="mut">Vorschlag kommt dort als Pull Request – erst dein Merge macht ihn live.</small></div>';
+  return '<div style="margin-top:6px;color:var(--bad,#c0392b)">🤖 Nicht übergeben: ' + esc(c.err || 'Fehler') + '</div>'; };
+async function claudeEdit() {
+  if (document.getElementById('claudeEd')) return;
+  claudeCfgLoad(); const c = S.claudeCfg || {}, w = document.createElement('div'); w.className = 'modal'; w.id = 'claudeEd';
+  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">🤖 Claude &amp; GitHub</h3><p class="mut" style="margin:0 0 10px;font-size:.88rem">Fehlermeldungen aus dem Posteingang kannst du per „An Claude geben“ weiterleiten. Daraus wird ein GitHub-Issue, Claude untersucht es und schlägt eine Korrektur als Pull Request vor. Live geht nur, was du auf GitHub mergst.</p>' +
+    '<p style="margin:0 0 10px"><b>GitHub-Schlüssel:</b> ' + (c.ghSet ? 'hinterlegt am ' + esc(dtt(c.ghSet)) : '<span style="color:var(--bad,#c0392b)">noch keiner</span>') + '</p>' +
+    '<details style="margin:0 0 12px"><summary><b>Einmalige Einrichtung</b></summary><ol style="font-size:.88rem;padding-left:20px">' +
+    '<li>GitHub → Settings → Developer settings → <b>Fine-grained token</b>: Zugriff nur auf die 5 Wex-Repos, Berechtigung <b>Issues: Read and write</b>. Unten eintragen (wird nur vom Server gelesen).</li>' +
+    '<li>Claude-GitHub-App installieren (in Claude Code: <code>/install-github-app</code>, oder github.com/apps/claude) für die 5 Repos.</li>' +
+    '<li>In jedem Repo unter Settings → Secrets → Actions das Geheimnis <b>ANTHROPIC_API_KEY</b> (API-Schlüssel, Kosten je Durchlauf) <i>oder</i> <b>CLAUDE_CODE_OAUTH_TOKEN</b> (Claude-Abo, mit <code>claude setup-token</code> erzeugen) anlegen.</li>' +
+    '<li>Die Action <code>.github/workflows/claude.yml</code> liegt schon in allen Repos.</li></ol></details>' +
+    '<label style="display:block;margin:0 0 10px;font-size:.9rem"><b>Neuer GitHub-Schlüssel</b><input id="ceTok" type="password" autocomplete="off" placeholder="github_pat_…" style="display:block;width:100%;margin-top:4px;box-sizing:border-box"></label>' +
+    '<div class="acts" style="margin-top:12px">' + (c.ghSet ? '<button type="button" class="btn dng" data-i="del">Schlüssel löschen</button>' : '') + '<button type="button" class="btn" data-i="x">Schließen</button><button type="button" class="btn pri" data-i="save">Speichern</button></div></div>';
+  document.body.appendChild(w);
+  w.addEventListener('click', async e => {
+    if (e.target === w) return w.remove();
+    const b = e.target.closest('[data-i]'); if (!b) return; const k = b.dataset.i;
+    if (k === 'x') return w.remove();
+    try {
+      if (k === 'save') {
+        const t = $('ceTok').value.trim(); if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) return toast('Das sieht nicht wie ein GitHub-Schlüssel aus (github_pat_… oder ghp_…).');
+        b.disabled = true; await F.setDoc(F.doc(db, 'srv', 'gh'), { tok: t, t: Date.now() }); await F.setDoc(F.doc(db, 'config', 'claude'), { ghSet: Date.now(), by: String(S.me || '').slice(0, 40) }, { merge: true });
+        S.claudeCfg = undefined; claudeCfgLoad(); logEv('hinterlegt GitHub-Schlüssel für Claude'); w.remove(); toast('GitHub-Schlüssel gespeichert');
+      }
+      if (k === 'del' && await ask('GitHub-Schlüssel löschen?', 'Löschen', true)) {
+        await F.deleteDoc(F.doc(db, 'srv', 'gh')); await F.setDoc(F.doc(db, 'config', 'claude'), { ghSet: null }, { merge: true }); S.claudeCfg = undefined; claudeCfgLoad(); w.remove(); toast('Schlüssel gelöscht');
+      }
+    } catch (x) { b.disabled = false; toast('Fehler: ' + ((x && x.code) || x.message)); }
+  });
+}
 function vInbox() {
+  claudeCfgLoad();
   const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' : m.status === 'done'));
   let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus beiden Apps. Antworten sieht das Mitglied in der App.</p>';
   h += '<div class="bar"><select id="iF"><option value="open"' + (f === 'open' ? ' selected' : '') + '>Offen</option><option value="done"' + (f === 'done' ? ' selected' : '') + '>Erledigt</option><option value="all"' + (f === 'all' ? ' selected' : '') + '>Alle</option></select><span class="mut">' + list.length + ' Nachrichten</span></div>';
@@ -1692,8 +1733,8 @@ function vInbox() {
     '<div class="acts"><button class="btn" data-m="reply" data-id="' + m.id + '">' + (m.reply ? 'Antwort ändern' : 'Antworten') + '</button>' +
     (m.read ? '<button class="btn" data-m="unread" data-id="' + m.id + '">Ungelesen</button>' : '<button class="btn" data-m="read" data-id="' + m.id + '">Gelesen</button>') +
     (m.status === 'done' ? '<button class="btn" data-m="reopen" data-id="' + m.id + '">Wieder öffnen</button>' : '<button class="btn pri" data-m="done" data-id="' + m.id + '">Erledigt</button>') +
-    (S.users[m.uid] ? '<button class="btn" data-open="' + m.uid + '">Profil</button>' : '') +
-    '<button class="btn dng" data-m="del" data-id="' + m.id + '">Löschen</button></div></div>').join('') || '<div class="card empty">Keine Nachrichten.</div>';
+    (S.users[m.uid] ? '<button class="btn" data-open="' + m.uid + '">Profil</button>' : '') + claudeBtn(m) +
+    '<button class="btn dng" data-m="del" data-id="' + m.id + '">Löschen</button></div>' + claudeLine(m) + '</div>').join('') || '<div class="card empty">Keine Nachrichten.</div>';
   h += '<h2 style="margin-top:22px">Offene Korrekturanträge (Strichliste)</h2>';
   h += S.reqs.length ? '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Notiz</th><th>Gestellt</th></tr></thead><tbody>' +
     S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
@@ -2367,7 +2408,7 @@ function vKonto() {
     '<h3 class="kh">Profil</h3><div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
     '<h3 class="kh">Darstellung &amp; Bedienung <small>nur auf diesem Gerät</small></h3><div class="kg">' + kRow('themeToggle', themeMode() === 'auto' ? 'half' : themeMode() === 'light' ? 'sun' : 'moon', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + kRow('fxToggle', 'look', 'Effekte', fxMode() === 'normal' ? 'Normal – alle Animationen' : fxMode() === 'dezent' ? 'Dezent – nur Haken, Zahlen, Überblenden' : 'Aus – keine Animationen') + kRow('wspTest', 'egg', 'Wespen testen', 'Jede Wespe und den Papierflieger einzeln zeigen') + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') +
     '<div class="kgx"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. ' + (menuNew() ? 'Gilt für alle drei Apps auf diesem Handy.' : 'Nur mit dem neuen Menü verfügbar.') + '</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div></div>' +
-    '<h3 class="kh">Für alle Apps <small>Strichliste, WexStunden, Admin</small></h3><div class="kg">' + kRow('introEd', 'look', 'Intro nach dem Anmelden', 'Überschrift, Begrüßung, Trommelschlag') + '</div>' +
+    '<h3 class="kh">Für alle Apps <small>Strichliste, WexStunden, Admin</small></h3><div class="kg">' + kRow('introEd', 'look', 'Intro nach dem Anmelden', 'Überschrift, Begrüßung, Trommelschlag') + kRow('claudeEd', 'look', 'Claude & GitHub', 'Fehlermeldungen an Claude geben (GitHub-Schlüssel, Einrichtung)') + '</div>' +
     '<div class="kg" style="margin-top:22px">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
 }
 /* Login-Intro (Maske mit Trommelschlag): Texte für alle Apps, gespeichert in config/intro */
@@ -2685,6 +2726,7 @@ document.addEventListener('click', async e => {
   if (a === 'ptRe') return ptResend(b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
   if (a === 'introEd') return introEdit();
+  if (a === 'claudeEd') return claudeEdit();
   if (a === 'wspTest') { try { wexEgg.test(); } catch (e) {} return; }
   if (a === 'out') return logoutAsk();
   if (a === 'pushRefresh') return pushRefresh(id);
@@ -2724,6 +2766,14 @@ async function msgAct(a, id) {
     const r = await dialog('Antwort an ' + m.name + ' (erscheint in der App). ' + msgPushHint(m), ['Senden', 'Abbrechen'], { input: m.reply || '', textarea: true });
     if (r.i !== 0) return; const t = (r.v || '').trim().slice(0, 1000); if (!t) return toast('Bitte eine Antwort schreiben.');
     await u({ reply: t, replyAt: Date.now(), replyBy: S.me, read: true }); logEv('antwortet ' + m.name + ' im Posteingang'); toast('Antwort gespeichert');
+  }
+  if (a === 'claude') {
+    claudeCfgLoad(); if (S.claudeCfg && !S.claudeCfg.ghSet) { toast('Zuerst den GitHub-Schlüssel hinterlegen (System → Claude & GitHub).'); return claudeEdit(); }
+    const guess = msgPushApp(m) === 'std' ? 1 : 0, opts = CL_REPOS.map(r => r[1]);
+    const r = await dialog('Fehlermeldung an Claude geben. In welcher App liegt der Fehler? (Vorschlag: ' + opts[guess] + ')\nOptional: Hinweis für Claude (wo, was erwartet wird). Name und E-Mail des Mitglieds werden nicht weitergegeben.', opts.concat(['Abbrechen']), { input: '', textarea: true });
+    if (r.i < 0 || r.i >= CL_REPOS.length) return;
+    await u({ claude: { st: 'queued', repo: CL_REPOS[r.i][0], note: (r.v || '').trim().slice(0, 1500), by: String(S.me || '').slice(0, 40), t: Date.now() }, read: true });
+    logEv('gibt Fehlermeldung von ' + m.name + ' an Claude (' + CL_REPOS[r.i][1] + ')'); toast('An Claude übergeben – Issue wird angelegt');
   }
   if (a === 'del' && await ask('Nachricht von ' + m.name + ' löschen?', 'Löschen', true)) F.deleteDoc(F.doc(db, 'msgs', id)).catch(e => toast('Fehler: ' + (e.code || e.message)));
 }
