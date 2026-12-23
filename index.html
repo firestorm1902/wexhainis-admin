@@ -397,7 +397,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.95.0';
+const APP_VERSION = '1.95.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -419,6 +419,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.95.1", ["Kosten: Bauzeit der Server-Updates nach dem tatsächlichen Ablauf korrigiert."]],
   ["1.95.0", ["Mehr → Kosten & Nutzung: Schätzung, was alle Apps im Monat kosten, mit vier Szenarien und Anteil je App.", "Alle Annahmen lassen sich ändern (Mitglieder, Nutzung, Festtage, Budget, eigene Posten wie Abos). Mit Google verbunden, übernimmt ein Knopf die gemessenen Werte."]],
   ["1.94.0", ["Neu geordnet, fünf Bereiche: Übersicht, Mitglieder, Nachrichten, Abrechnung und Mehr.", "Übersicht: Zu erledigen steht jetzt ganz oben, darunter die wichtigsten Zahlen und jede App zum Aufklappen. Kacheln öffnen direkt die passende App.", "Push (Tests, Zustand, Liste) und Protokoll (Apps, Server) sind je ein Menüpunkt mit Reitern.", "Mehr → Einstellungen: Ansprechpartner, Gruppen, App-Links, Intro und Claude an einer Stelle. Versionen & Update hat eine eigene Seite, Mein Konto findest du auch oben über deinen Namen."]],
   ["1.93.0", ["Neu: Datenschutz für alle Apps an einer Stelle (Mitglieder → Datenschutz): Angaben, Zusätze je App, Vorschau, neue Fassung und wer was bestätigt hat, mit Erinnern.", "Neu: Verein & Kontakt (System): Ansprechpartner, Gruppen und Links zu anderen Apps. Das war bisher in Strichliste und Stundentracker."]],
@@ -1744,7 +1745,7 @@ const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und 
 const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
 const KO_DEF = { n: '', rate: 1.069, vat: 19, budget: '', cr: 1, cw: 1,
   apps: { sl: { o: 0.3, r: 100, w: 4 }, st: { o: 0.1, r: 60, w: 1 }, um: { o: 0.1, r: 40, w: 1 }, ch: { o: 3, r: 80, w: 4 }, ap: { o: 1, r: 40, w: 1 } },
-  fest: { p: 50, r: 400, w: 40 }, srv: { bk: '', adm: 5000, sec: 0.5, mem: 0.3, dbGb: 0.2, stGb: 1, outGb: 1, arGb: 2, bmin: 1.5 }, sc: {}, items: [] };
+  fest: { p: 50, r: 400, w: 40 }, srv: { bk: '', adm: 5000, sec: 0.5, mem: 0.3, dbGb: 0.2, stGb: 1, outGb: 1, arGb: 2, bmin: 0.8 }, sc: {}, items: [] };
 const KO = { sv: null, d: null, ok: false, sel: 'normal' };
 const koNum = (v, max) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.min(n, max || 1e9) : 0; };
 function koCfg() {
