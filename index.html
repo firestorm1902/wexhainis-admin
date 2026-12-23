@@ -400,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.100.0';
+const APP_VERSION = '1.101.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -422,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.101.0", ["Ein Posteingang für alles: Strichliste und Stundentracker verweisen jetzt hierher. Neu dabei sind die Nachrichten an Stunden-Admins.", "Posteingang: nach Art filtern (Nachrichten, Fehler, Ideen, an Stunden-Admins) und alle erledigten auf einmal löschen."]],
   ["1.100.0", ["An Claude geben: Korrekturen kannst du jetzt direkt im Posteingang live stellen, ohne GitHub. Der Server prüft vorher auf Programmfehler.", "Direkt live: Auf Wunsch gehen fertige Korrekturen von selbst live, einstellbar unter Mehr → Claude & GitHub und an jeder Meldung. Bei Fragen, Server-Funktionen und Zugriffsregeln wartet es auf dich.", "Liegt ein Fehler auch in einer anderen App oder im gemeinsamen Kern, macht Claude dort automatisch weiter."]],
   ["1.99.1", ["Zurücksetzen lässt sich aus Strichliste und Stundentracker direkt öffnen, die App ist dann schon ausgewählt."]],
   ["1.99.0", ["Zurücksetzen: fertige Vorschläge für jede App, zum Beispiel „Neue Saison“ oder „Vorjahre aufräumen“.", "Zurücksetzen: Mit „Nur Älteres“ löschst du nur Einträge vor einem Datum.", "Zurücksetzen: Hinweis, wenn Buchungen ohne Kasse gelöscht würden."]],
@@ -787,7 +788,7 @@ const S = {
   users: {}, groups: [], msgs: [], reqs: [], log: [], std: [], soll: [], inv: [], rem: [], cfg: {},
   stdYear: curYear(), counts: {}, err: {}, seen: { sl: {}, st: {}, um: {}, ap: {}, ch: {} }, umz: { ev: [], seat: [], self: [], cfg: {} }, chat: { cfg: {}, chans: [], reps: [] }, onF: '', onQ: '', appCfg: { sl: null, st: null, um: null, ap: null, ch: null }, push: {}, pays: [], payreq: [], payask: [], rechn: [], belege: [], kasse: null, kasseBusy: false, liveVer: { sl: null, st: null, um: null, ap: null, ch: null },
   mf: { q: '', status: '', role: '', std: '', grp: '', nr: '', sort: 'name' }, sel: new Set(),
-  inboxF: 'open', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 100, logHome: [], stdlogHome: [], msgsNew: [], msgsAll: false, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
+  inboxF: 'open', inboxK: '', days: [], products: [], activeDay: null, recon: { list: {}, busy: false, t: 0, n: 0, done: 0 }, reconF: 'diff', logF: { app: '', type: '', q: '' }, logLim: 100, logHome: [], stdlogHome: [], msgsNew: [], msgsAll: false, logMore: false, stdLog: [], stdlogs: [], stdPush: {}, einsLog: [], meldLog: [], hoursF: '', drawer: null, memberStats: {}
 };
 let F = {}, db, auth;
 const unsub = {};
@@ -803,7 +804,15 @@ function subOldStd() {
   unsub.meldLog = F.onSnapshot(F.query(c('einsatzMeld'), F.where('t', '<', STDLOG_START), F.orderBy('t', 'desc'), F.limit(300)), s => { S.meldLog = docs(s); render(); }, e => console.warn('Einsatz-Meldungen', e));
 }
 // Posteingang: ungelesene immer (klein), alle erst im Posteingang oder in der Personenkarte
-function needMsgs() { if (!unsub.msgs && S.user) { const c = n => F.collection(db, n); unsub.msgs = F.onSnapshot(F.query(c('msgs'), F.orderBy('t', 'desc'), F.limit(300)), s => { S.msgs = s.docs.map(d => ({ id: d.id, ...d.data() })); S.msgsAll = true; render(); }, e => console.warn('Posteingang', e)); } }
+// Nachrichten an Stunden-Admins (stdmsgs, .col) stehen mit in der Liste, zählen aber nicht als „neu“: gelesen setzt sie nur der Empfänger
+function needMsgs() {
+  if (unsub.msgs || !S.user) return;
+  const L = { msgs: [], stdmsgs: [] }, on = n => F.onSnapshot(F.query(F.collection(db, n), F.orderBy('t', 'desc'), F.limit(300)), s => {
+    L[n] = s.docs.map(d => ({ id: d.id, ...d.data(), ...(n === 'stdmsgs' ? { col: n } : {}) }));
+    S.msgs = L.msgs.concat(L.stdmsgs).sort((a, b) => (b.t || 0) - (a.t || 0)); if (n === 'msgs') S.msgsAll = true; render();
+  }, e => console.warn('Posteingang ' + n, e));
+  unsub.msgs = on('msgs'); unsub.stdmsgs = on('stdmsgs');
+}
 function subLogs() {
   const c = n => F.collection(db, n), docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
   stop('log'); stop('stdlogs');
@@ -2094,7 +2103,7 @@ function pushStTxt(x, who) {
   if (!k.length) return '';
   return '<small class="mut" title="angenommen = Google hat den Push entgegengenommen; ob das Handy ihn angezeigt hat, erfährt der Server nicht">' + who + ': ' + k.map(a => { const s = x[a]; return L[a] + ' ' + (s.g ? s.ok + ' von ' + s.g + ' Gerät' + (s.g > 1 ? 'en' : '') + ' angenommen' + (s.bad ? ', ' + s.bad + ' ungültig' : '') : s.h ? 'zurückgehalten (Nicht stören)' : '<b>kein Push-Gerät</b>'); }).join(' · ') + '</small>';
 }
-const msgPushApp = m => /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
+const msgPushApp = m => m.col || /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
 const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = a === 'std' ? 'WexStunden' : 'der Strichliste'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
 // Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
 const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d ? esc(dayLabel(d) + (d.place ? ' · ' + d.place : '')) : '<span class="mut">unbekannter Tag</span>'; };
@@ -2103,7 +2112,7 @@ const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d
    Muss auch in einem anderen Repo etwas geändert werden (claude.next), macht der Server dort mit einem neuen Issue weiter (claude.st = move). */
 const CL_REPOS = [['wexhainis-strichliste', 'Strichliste'], ['wexhainis-stundentracker', 'Stundentracker'], ['wexhainis-umzug', 'WexUmzug'], ['wexhainis-chat', 'We(x) Chat'], ['wexhainis-apps', 'WexApps'], ['wexhainis-admin', 'Admin']];
 function claudeCfgLoad() { if (S.claudeCfg !== undefined || !S.user) return; S.claudeCfg = null; F.getDoc(F.doc(db, 'config', 'claude')).then(d => { S.claudeCfg = d.exists() ? d.data() : {}; render(); }).catch(() => { S.claudeCfg = {}; }); }
-const claudeBtn = m => m.kind !== 'bug' ? '' : !m.claude || m.claude.st === 'err' ? '<button class="btn" data-m="claude" data-id="' + m.id + '">🤖 ' + (m.claude ? 'Nochmal an Claude' : 'An Claude geben') + '</button>' : '';
+const claudeBtn = m => m.kind !== 'bug' || m.col ? '' : !m.claude || m.claude.st === 'err' ? '<button class="btn" data-m="claude" data-id="' + m.id + '">🤖 ' + (m.claude ? 'Nochmal an Claude' : 'An Claude geben') + '</button>' : '';
 // Screenshot zur Meldung (msgShots/{gleiche ID}); bleibt in der Admin-App und geht nie an GitHub
 const msgErr = m => (m.err ? '<details style="margin:6px 0"><summary class="mut" style="cursor:pointer">Technische Details</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;margin:6px 0">' + esc(m.err) + '</pre></details>' : '');
 const shotBtn = m => m.shot ? '<button class="btn" data-m="shot" data-id="' + m.id + '">📷 Screenshot</button>' : '';
@@ -2244,17 +2253,18 @@ async function claudeEdit() {
 }
 function vInbox() {
   claudeCfgLoad();
-  const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' || (m.claude && (['fix', 'wait', 'fail'].includes(m.claude.st) || (m.claude.st === 'live' && (m.claude.next || []).length))) : m.status === 'done'));
-  let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus allen Wex-Apps. Antworten sieht das Mitglied in der App.</p>';
-  h += '<div class="bar"><select id="iF"><option value="open"' + (f === 'open' ? ' selected' : '') + '>Offen</option><option value="done"' + (f === 'done' ? ' selected' : '') + '>Erledigt</option><option value="all"' + (f === 'all' ? ' selected' : '') + '>Alle</option></select><span class="mut">' + list.length + ' Nachrichten</span></div>';
-  h += list.map(m => '<div data-mid="' + esc(m.id) + '" class="card msg' + (m.read ? '' : ' new') + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + kindIcon(m.kind) + ' ' + esc(m.name) + '</b> <span class="mut">' + esc(m.email) + '</span> <small class="mut">Push:</small> ' + pushCell(m.uid) + '</div><small class="mut">' + dtt(m.t) + (m.status === 'done' ? ' · erledigt' : '') + '</small></div>' +
+  const f = S.inboxF, k = S.inboxK, list = S.msgs.filter(m => !k || (k === 'std' ? !!m.col : !m.col && m.kind === k)).filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' || (m.claude && (['fix', 'wait', 'fail'].includes(m.claude.st) || (m.claude.st === 'live' && (m.claude.next || []).length))) : m.status === 'done'));
+  let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus allen Wex-Apps, auch die an Stunden-Admins. Antworten sieht das Mitglied in der App.</p>';
+  h += '<div class="bar"><select id="iF"><option value="open"' + (f === 'open' ? ' selected' : '') + '>Offen</option><option value="done"' + (f === 'done' ? ' selected' : '') + '>Erledigt</option><option value="all"' + (f === 'all' ? ' selected' : '') + '>Alle</option></select><select id="iK" aria-label="Art">' + [['', 'Alle Arten'], ['msg', 'Nachrichten'], ['bug', 'Fehler'], ['idea', 'Ideen'], ['std', 'An Stunden-Admins']].map(([v, t]) => '<option value="' + v + '"' + (k === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><span class="mut">' + list.length + (list.length === 1 ? ' Nachricht' : ' Nachrichten') + '</span></div>';
+  h += list.map(m => '<div data-mid="' + esc(m.id) + '" class="card msg' + (m.read || m.col ? '' : ' new') + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + kindIcon(m.kind) + ' ' + esc(m.name) + '</b> <span class="mut">' + (m.col ? 'an ' + esc(m.toName || '?') + ' (Stunden-Admin)' : esc(m.email)) + '</span> <small class="mut">Push:</small> ' + pushCell(m.uid) + '</div><small class="mut">' + dtt(m.t) + (m.status === 'done' ? ' · erledigt' : m.col && !m.read ? ' · noch nicht gelesen' : '') + '</small></div>' +
     '<p>' + esc(m.text) + '</p>' + (m.info ? '<small class="mut">' + esc(m.info) + '</small>' : '') + msgErr(m) + (m.pushSt ? '<div>' + pushStTxt(m.pushSt, 'Push an dich') + '</div>' : '') +
     (m.reply ? '<div class="reply"><b>Antwort ' + esc(m.replyBy || '') + ' · ' + dtt(m.replyAt) + ':</b>\n' + esc(m.reply) + '</div>' + (m.replySt ? '<div>' + pushStTxt(m.replySt, 'Push an ' + esc(m.name)) + '</div>' : '') : '') +
     '<div class="acts"><button class="btn" data-m="reply" data-id="' + m.id + '">' + (m.reply ? 'Antwort ändern' : 'Antworten') + '</button>' +
-    (m.read ? '<button class="btn" data-m="unread" data-id="' + m.id + '">Ungelesen</button>' : '<button class="btn" data-m="read" data-id="' + m.id + '">Gelesen</button>') +
+    (m.col ? '' : m.read ? '<button class="btn" data-m="unread" data-id="' + m.id + '">Ungelesen</button>' : '<button class="btn" data-m="read" data-id="' + m.id + '">Gelesen</button>') +
     (m.status === 'done' ? '<button class="btn" data-m="reopen" data-id="' + m.id + '">Wieder öffnen</button>' : '<button class="btn pri" data-m="done" data-id="' + m.id + '">Erledigt</button>') +
     (S.users[m.uid] ? '<button class="btn" data-open="' + m.uid + '">Profil</button>' : '') + shotBtn(m) + claudeBtn(m) +
     '<button class="btn dng" data-m="del" data-id="' + m.id + '">Löschen</button></div>' + claudeLine(m) + '</div>').join('') || '<div class="card empty">Keine Nachrichten.</div>';
+  if (f !== 'open' && list.some(m => m.status === 'done')) h += '<p><button class="btn dng" data-m="delDone">Alle erledigten löschen</button></p>';
   h += '<h2 style="margin-top:22px">Offene Korrekturanträge (Strichliste)</h2>';
   h += S.reqs.length ? '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Notiz</th><th>Gestellt</th></tr></thead><tbody>' +
     S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
@@ -3332,7 +3342,7 @@ function pushGo(to) {
     if (id && (end || now - t0 < 8000)) setTimeout(wait, 150);
   })(); };
   const q = id ? CSS.escape(id) : '';
-  if (k === 'inbox') { S.inboxF = 'open'; go('inbox'); show('.msg[data-mid="' + q + '"]', () => { if (S.view === 'inbox' && S.inboxF === 'open' && S.msgs.some(m => m.id === id)) { S.inboxF = 'all'; renderNow(); } }); return; }
+  if (k === 'inbox') { S.inboxF = 'open'; S.inboxK = ''; go('inbox'); show('.msg[data-mid="' + q + '"]', () => { if (S.view === 'inbox' && S.inboxF === 'open' && S.msgs.some(m => m.id === id)) { S.inboxF = 'all'; renderNow(); } }); return; }
   if (k === 'reg') { go('home'); show('.todo:has([data-a=approve][data-id="' + q + '"])'); return; }
   if (k === 'user') { go('members'); (function wait() { if (S.users[id]) return openDrawer(id); if (id && Date.now() - t0 < 8000) setTimeout(wait, 200); })(); return; }
   if (k === 'reset') { go('reset'); if (RSAPPS.some(a => a[0] === id) && !(RS.run && RS.run.s !== 'ok' && RS.run.s !== 'err')) resetLoad(id); return; }
@@ -3476,8 +3486,15 @@ async function bulk(a) {
   catch (e) { toast('Fehler: ' + (e.code || e.message)); }
 }
 async function msgAct(a, id) {
+  if (a === 'delDone') {   // nur, was gerade in der Liste steht (Art); Meldungen, an denen Claude noch arbeitet, bleiben
+    const k = S.inboxK, L = S.msgs.filter(m => m.status === 'done' && (!k || (k === 'std' ? !!m.col : !m.col && m.kind === k)) && !(m.claude && !['closed', 'err'].includes(m.claude.st)));
+    if (!L.length) return toast('Hier ist nichts zu löschen.');
+    if (!await ask(L.length + (L.length === 1 ? ' erledigte Nachricht' : ' erledigte Nachrichten') + ' endgültig löschen?', 'Löschen', true)) return;
+    try { for (let i = 0; i < L.length; i += 400) { const b = F.writeBatch(db); L.slice(i, i + 400).forEach(m => b.delete(F.doc(db, m.col || 'msgs', m.id))); await b.commit(); } logEv('löscht ' + L.length + ' erledigte Nachrichten im Posteingang'); toast(L.length + ' gelöscht'); } catch (e) { toast('Fehler: ' + (e.code || e.message)); }
+    return;
+  }
   const m = S.msgs.find(x => x.id === id) || S.msgsNew.find(x => x.id === id); if (!m) return;
-  const u = d => F.updateDoc(F.doc(db, 'msgs', id), d).catch(e => toast('Fehler: ' + (e.code || e.message)));
+  const u = d => F.updateDoc(F.doc(db, m.col || 'msgs', id), d).catch(e => toast('Fehler: ' + (e.code || e.message)));
   if (a === 'read') { u({ read: true }); toast('Als gelesen markiert'); } if (a === 'unread') { u({ read: false }); toast('Als ungelesen markiert'); }
   if (a === 'done') { u({ status: 'done', read: true }); toast('Als erledigt markiert'); } if (a === 'reopen') { u({ status: 'open' }); toast('Wieder geöffnet'); }
   if (a === 'reply') {
@@ -3513,7 +3530,7 @@ async function msgAct(a, id) {
   }
   if (a === 'clMove') { await u({ 'claude.st': 'move', 'claude.go': 'me', 'claude.err': null, read: true }); logEv('lässt Claude in ' + clRepo(m.claude.next[0].repo) + ' weitermachen'); return; }
   if (a === 'clClose') { if (await ask('Issue auf GitHub schließen? Claude arbeitet dann nicht weiter daran.', 'Issue schließen')) await u({ 'claude.st': 'close', 'claude.err': null, read: true }); return; }
-  if (a === 'del' && await ask('Nachricht von ' + m.name + ' löschen?', 'Löschen', true)) F.deleteDoc(F.doc(db, 'msgs', id)).catch(e => toast('Fehler: ' + (e.code || e.message)));
+  if (a === 'del' && await ask('Nachricht von ' + m.name + ' löschen?', 'Löschen', true)) F.deleteDoc(F.doc(db, m.col || 'msgs', id)).catch(e => toast('Fehler: ' + (e.code || e.message)));
 }
 document.addEventListener('change', e => {
   const t = e.target;
@@ -3561,6 +3578,7 @@ document.addEventListener('change', e => {
   if (t.id === 'bkKindF') { BK.kind = t.value; return render(); }
   if (t.id === 'onF') { S.onF = t.value; return render(); }
   if (t.id === 'iF') { S.inboxF = t.value; return render(); }
+  if (t.id === 'iK') { S.inboxK = t.value; return render(); }
   if (t.id === 'lgT') { S.logF.type = t.value; return render(); }
   if (t.id === 'lgA') { S.logF.app = t.value; S.logF.type = ''; return render(); }
 });
