@@ -115,6 +115,11 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
 .sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
+/* Datenschutz, Verein & Kontakt */
+.vf{display:block;margin:0 0 12px}.vf b{display:block;font-size:.88rem;margin:0 0 4px}.vf input,.vf textarea{width:100%;min-height:44px}.pvL{max-height:60vh;overflow:auto;overscroll-behavior:contain}
+.veG{flex-wrap:nowrap}.veG input{flex:1;min-width:0;min-height:44px}.veG small{flex:none}.veG .btn{flex:none;min-height:44px}.veK{display:flex;align-items:center;gap:10px;min-height:44px}
+.veA{border-top:1px solid var(--line);padding:14px 0 4px}.veP{display:flex;align-items:center;gap:8px;margin-bottom:10px}.veP img,.veP i{width:48px;height:48px;border-radius:12px;flex:none}.veP i{display:grid;place-items:center;background:var(--wy);color:#141414;font:700 1.3rem Oswald,system-ui,sans-serif}
+#main details[data-k=pvtx]>summary{padding:11px 0;cursor:pointer;font-weight:600}
 /* Zugriffe */
 .acG{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}.acG span{flex:1 1 220px;min-width:0}.acG b,.acG small{display:block}
 .bkL>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.bkL>div:first-child{border-top:0;padding-top:0}.bkL>div:last-child{padding-bottom:0}.bkL span{flex:1;min-width:0}.bkL b{display:block}.bkL small b{display:inline}.bkL .btn{flex:none}
@@ -350,9 +355,11 @@ html.wex-emb header{padding-top:10px}
       <button data-v="online">Online <span class="badge" id="nbOnline" hidden style="background:#2bb24c"></span></button>
       <button data-v="pushtests">Push-Tests</button>
       <button data-v="pushlist">Push-Liste</button>
+      <button data-v="priv">Datenschutz</button>
       <button data-v="recon">Abgleich <span class="badge" id="nbRecon" hidden></span></button>
       <button data-v="kasse">Kasse <span class="badge" id="nbKasse" hidden></span></button>
       <button data-v="hours">Pflichtstunden</button>
+      <button data-v="verein">Verein &amp; Kontakt</button>
       <button data-v="backups">Backups</button>
       <button data-v="usage">Nutzung <span class="badge" id="nbUsage" hidden></span></button>
       <button data-v="log">Protokoll</button>
@@ -389,7 +396,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.92.0';
+const APP_VERSION = '1.93.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -411,6 +418,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.93.0", ["Neu: Datenschutz für alle Apps an einer Stelle (Mitglieder → Datenschutz): Angaben, Zusätze je App, Vorschau, neue Fassung und wer was bestätigt hat, mit Erinnern.", "Neu: Verein & Kontakt (System): Ansprechpartner, Gruppen und Links zu anderen Apps. Das war bisher in Strichliste und Stundentracker."]],
   ["1.92.0", ["Push-Tests auch für We(x) Chat und WexApps: Test-Push, Geräteauswahl, Nachsenden, Empfang und Messung.", "Mitglieder-Nachricht simulieren: auch wie aus We(x) Chat, WexUmzug und WexApps.", "Test-Push an ein Mitglied prüft We(x) Chat mit; Chat-Geräte stehen in der Geräteliste und lassen sich entfernen."]],
   ["1.91.1", ["Übersicht WexUmzug: Zahl der Absagen für kommende Termine."]],
   ["1.91.0", ["Posteingang: Prompts und andere fertige Texte in Claudes Antwort stehen in einem eigenen Kasten mit „Kopieren“. Dazu gibt es „Antwort kopieren“ für den ganzen Text.", "Die letzte Antwort von Claude bleibt lesbar, auch wenn das Issue schon geschlossen ist."]],
@@ -847,6 +855,7 @@ function start() {
   const c = n => F.collection(db, n);
   unsub.users = F.onSnapshot(c('users'), s => { S.users = {}; s.docs.forEach(d => { S.users[d.id] = d.data(); }); const me = S.users[S.user.uid]; S.me = (me && me.name) || S.user.email; render(); }, fail('Mitglieder'));
   unsub.groups = F.onSnapshot(F.doc(db, 'config', 'groups'), s => { const d = s.exists() ? s.data() : null; S.groups = d && Array.isArray(d.list) ? d.list : []; render(); }, fail('Gruppen'));
+  ['privacy', 'contact', 'applinks'].forEach(k => { unsub['cfg_' + k] = F.onSnapshot(F.doc(db, 'config', k), s => { S[k === 'applinks' ? 'appLinks' : k] = s.exists() ? s.data() : null; render(); }, e => console.warn('config/' + k, e)); });   // für alle Apps gleich: Datenschutz, Verein & Kontakt
   unsub.msgsNew = F.onSnapshot(F.query(c('msgs'), F.where('read', '==', false)), s => { S.msgsNew = docs(s).sort((a, b) => (b.t || 0) - (a.t || 0)); render(); }, fail('Posteingang'));
   // Übersicht „Letzte Aktivität“: nur die neuesten 8 je Protokoll
   unsub.logHome = F.onSnapshot(F.query(c('log'), F.orderBy('t', 'desc'), F.limit(8)), s => { S.logHome = docs(s); render(); }, e => console.warn('Protokoll (Übersicht)', e));
@@ -1076,7 +1085,7 @@ function renderNow() {
   document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   navGroups(); navPill(); ndNotice();
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, konto: vKonto }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, priv: vPriv, verein: vVerein, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   /* 1.73.0: Aufgeklapptes und Scrollposition beim Neuzeichnen behalten (WexBase wexKeepUI) */
   const draw = () => { $('main').innerHTML = errBox() + V(); autoColl(); };
@@ -2626,7 +2635,7 @@ function renderDrawer() {
   let h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">' + esc(u.name) + '</h2><button class="btn" data-a="close">✕</button></div>';
   h += '<p>' + tagStatus(u) + (isMe(id) ? '<span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? '<span class="tag warn">Löschantrag seit ' + dt(u.delreq) + '</span>' : '') + '</p>';
   h += '<dl class="dl"><dt>E-Mail</dt><dd>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '–') + '</dd><dt>Nutzer-ID</dt><dd><code>' + esc(id) + '</code></dd><dt>Registriert</dt><dd>' + dt(u.t) + '</dd>' +
-    '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt') + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
+    '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (pvAppsOf(Object.assign({ id }, u)).map(k => wexPriv.APPS[k].n + ' ' + (pvOpenOf(Object.assign({ id }, u)).includes(k) ? '<b>offen</b>' : dt(wexPriv.at(u, k)))).join(', ') || (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt')) + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
   h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (beide Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
   h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd>' + [['apps', 'Freigegeben', u.apps === true], ['appsGo', 'Weiterleitung', u.apps === true && u.appsGo === true]].map(x => '<dt>' + x[1] + '</dt><dd>' + yes(x[2]) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="WexApps: ' + x[1] + '" data-f="' + x[0] + '" data-id="' + id + '"' + (x[2] ? ' checked' : '') + (status(u) === 'aktiv' ? '' : ' disabled') + '></label>' + (x[0] === 'apps' && !acGate() ? ' <small class="mut">zurzeit offen für alle</small>' : '') + '</dd>').join('') + '<dt>Sieht dort</dt><dd>' + esc(['Strichliste'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : [], u.chat === true ? ['We(x) Chat'] : []).filter(n => n !== 'Strichliste' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
@@ -2698,13 +2707,145 @@ const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old';
 /* Konto-Reiter: gleiche Liste wie in Strichliste und WexStunden */
 const KI = { half: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>', moon: '<path d="M12 3a6 6 0 009 9 9 9 0 11-9-9z"/>', egg: '<path d="M12 3c4 0 6.5 6 6.5 10a6.5 6.5 0 01-13 0C5.5 9 8 3 12 3z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>', bell: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4"/>', look: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 010 18"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 17h.01"/>', out: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>' };
 const kRow = (a, ic, t, d, go) => '<button type="button" class="kr' + (go === false ? '' : ' go') + '" data-a="' + a + '" data-id="' + (S.user ? S.user.uid : '') + '"><span class="ki"><svg viewBox="0 0 24 24" aria-hidden="true">' + KI[ic] + '</svg></span><span class="kt"><b>' + t + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span></button>';
+/* ---------- Datenschutz für alle Apps (config/privacy, Text im Kern: WexBase wexPriv) ----------
+   Hier: Angaben des Vereins, Zusätze je App, neue Fassung, wer was bestätigt hat, Erinnern. Mitglieder lesen und bestätigen in WexApps. */
+const PV = { f: 'open', app: '', prev: '', d: null, dirty: false };
+const pvApps = () => Object.keys(wexPriv.APPS), pvOpenOf = u => wexPriv.open(u, S.privacy, isMe(u.id)), pvAppsOf = u => wexPriv.apps(u, isMe(u.id));
+const pvUsers = () => userList().filter(u => status(u) === 'aktiv' && pvAppsOf(u).length).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
+const pvLeft = () => pvUsers().filter(u => { const o = pvOpenOf(u); return PV.app ? o.includes(PV.app) : o.length; });
+function pvDraft() { if (!PV.d || !PV.dirty) { const c = wexPriv.cfg(S.privacy); PV.d = { org: c.org, keep: c.keep, extra: c.extra || '', tx: Object.assign({}, c.tx) }; } return PV.d; }
+const pvPrevHTML = () => wexPriv.html({ apps: PV.prev ? [PV.prev] : pvApps(), mine: true, cfg: Object.assign({}, S.privacy, pvDraft()), contact: S.contact });
+const cfgSet = async (id, data, what, log) => { try { await F.setDoc(F.doc(db, 'config', id), data); logEv(log); return true; } catch (e) { console.error(what, e); toast('Fehler bei „' + what + '“: ' + (e.code || e.message)); return false; } };
+function vPriv() {
+  if (S.privacy === undefined) return '<h1>Datenschutz</h1><p class="empty">Wird geladen …</p>';
+  const d = pvDraft(), A = wexPriv.APPS, U = pvUsers(), all = U.filter(u => pvOpenOf(u).length), inApp = PV.app ? U.filter(u => pvAppsOf(u).includes(PV.app)) : U, left = pvLeft(), show = PV.f === 'open' ? left : inApp, c = S.privacy || {};
+  const sel = (id, cur, first) => '<select id="' + id + '" aria-label="App"><option value="">' + first + '</option>' + pvApps().map(k => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(A[k].n) + '</option>').join('') + '</select>';
+  const ta = (f, l, v, r, max) => '<label class="vf"><b>' + l + '</b><textarea id="pv_' + f + '" data-pvf="' + f + '" rows="' + r + '" maxlength="' + max + '">' + esc(v) + '</textarea></label>';
+  return '<h1>Datenschutz</h1><p class="sub mut">Ein Hinweis für alle Apps. Mitglieder lesen und bestätigen ihn in WexApps und sehen nur die Apps, für die sie freigeschaltet sind. Kommt eine App dazu, werden sie einmal danach gefragt.</p>' +
+    '<div class="card"><h2>Bestätigungen</h2><p style="margin:0 0 8px"><b>' + (inApp.length - left.length) + ' von ' + inApp.length + '</b> ' + (PV.app ? 'für ' + esc(A[PV.app].n) : 'haben alles') + ' bestätigt.</p><div class="progress" style="margin-bottom:12px"><i class="ok" style="width:' + (inApp.length ? Math.round((inApp.length - left.length) / inApp.length * 100) : 0) + '%"></i></div>' +
+      '<div class="acF"><select id="pvF" aria-label="Anzeige"><option value="open"' + (PV.f === 'open' ? ' selected' : '') + '>Offen (' + left.length + ')</option><option value="all"' + (PV.f === 'all' ? ' selected' : '') + '>Alle (' + inApp.length + ')</option></select>' + sel('pvApp', PV.app, 'Alle Apps') + '</div>' +
+      '<div class="pvL">' + (show.map(u => { const o = pvOpenOf(u); return '<div class="todo"><div class="t"><button class="nm" data-open="' + esc(u.id) + '">' + esc(u.name || u.email || '?') + '</button><br>' + pvAppsOf(u).map(k => '<span class="tag ' + (o.includes(k) ? 'y">' + esc(A[k].n) + ' offen' : 'ok">' + esc(A[k].n) + ' ' + dt(wexPriv.at(u, k))) + '</span>').join('') + (o.length && u.dsremind > (u.dsgvo || 0) ? '<br><small class="mut">erinnert am ' + dt(u.dsremind) + '</small>' : '') + '</div>' + (o.length && !isMe(u.id) ? '<button class="btn" data-a="pvRem" data-id="' + esc(u.id) + '">Erinnern</button>' : '') + '</div>'; }).join('') || '<p class="empty">' + (U.length ? 'Hier ist nichts offen.' : 'Noch keine Mitglieder.') + '</p>') + '</div>' +
+      (left.some(u => !isMe(u.id)) ? '<div class="acts"><button class="btn pri" data-a="pvRemAll">Alle Offenen in der App erinnern</button>' + (left.some(u => u.email) ? '<button class="btn" data-a="pvMail">E-Mail an alle Offenen</button>' : '') + '<button class="btn" data-a="pvShare">Text für WhatsApp</button></div>' : '') + '</div>' +
+    '<div class="card"><h2>Angaben und Zusätze</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Was die Apps technisch speichern, steht fest im Hinweis und wird mit den Apps gepflegt. Bitte vom Vorstand oder Datenschutz-Verantwortlichen prüfen lassen.</p>' +
+      '<label class="vf"><b>Verantwortlicher Verein</b><input id="pv_org" data-pvf="org" maxlength="120" value="' + esc(d.org) + '"></label>' + ta('keep', 'Wie lange werden Daten aufbewahrt?', d.keep, 4, 800) + ta('extra', 'Zusätzlicher Text für alle (optional)', d.extra, 3, 1500) +
+      '<details data-k="pvtx"><summary>Zusatz nur für eine App</summary>' + pvApps().map(k => ta('tx_' + k, esc(A[k].n), d.tx[k] || '', 2, 1500)).join('') + '</details>' +
+      '<div class="acts"><button class="btn pri" id="pvSave" data-a="pvSave"' + (PV.dirty ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button><button class="btn" id="pvUndo" data-a="pvUndo"' + (PV.dirty ? '' : ' hidden') + '>Verwerfen</button></div></div>' +
+    '<div class="card"><h2>Neue Fassung</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Bei wichtigen Änderungen: Die Betroffenen müssen dann erneut bestätigen, du auch.' + (c.ver ? ' Letzte Fassung für alle Apps: ' + dt(c.ver) + '.' : '') + '</p><div class="acts"><button class="btn" data-a="pvVer" data-k="">Alle Apps</button>' + pvApps().map(k => '<button class="btn" data-a="pvVer" data-k="' + k + '">Nur ' + esc(A[k].n) + ((c.av || {})[k] ? ' <small class="mut">(' + dt(c.av[k]) + ')</small>' : '') + '</button>').join('') + '</div></div>' +
+    '<div class="card"><h2>Vorschau</h2><div class="bar">' + sel('pvPrev', PV.prev, 'Mit allen Apps') + '</div><div id="pvBox">' + pvPrevHTML() + '</div></div>';
+}
+const pvText = () => 'Hallo! Bitte öffnet kurz WexApps, lest den Datenschutzhinweis und tippt auf „Gelesen und einverstanden“. Danke!\nhttps://firestorm1902.github.io/wexhainis-apps/\n– ' + ((S.contact || {}).name || S.me || '');
+async function pvRemind(ids) {
+  if (!ids.length || (ids.length > 1 && !await ask(ids.length + ' Personen beim nächsten Öffnen erinnern?', 'Erinnern'))) return;
+  const t = Date.now(), r = await Promise.all(ids.map(id => upd(id, { dsremind: t }, 'Erinnerung'))), n = r.filter(Boolean).length; if (!n) return;
+  logEv('erinnert an den Datenschutzhinweis: ' + ids.filter((x, i) => r[i]).map(id => (S.users[id] || {}).name || id).join(', '));
+  toast(n === 1 ? ((S.users[ids[r.indexOf(true)]] || {}).name || 'Person') + ' wird erinnert' : n + ' Personen werden erinnert');
+}
+async function pvAct(a, b) {
+  if (a === 'pvRem') return pvRemind([b.dataset.id]);
+  if (a === 'pvRemAll') return pvRemind(pvLeft().filter(u => !isMe(u.id)).map(u => u.id));
+  if (a === 'pvMail') { location.href = 'mailto:?bcc=' + encodeURIComponent(pvLeft().map(u => u.email).filter(Boolean).join(',')) + '&subject=' + encodeURIComponent('Bitte Datenschutzhinweis der Wex-Apps bestätigen') + '&body=' + encodeURIComponent(pvText()); return; }
+  if (a === 'pvShare') { try { if (navigator.share) return void await navigator.share({ text: pvText() }); } catch (e) { if (e && e.name === 'AbortError') return; } window.open('https://wa.me/?text=' + encodeURIComponent(pvText()), '_blank', 'noopener'); return; }
+  if (a === 'pvUndo') { PV.dirty = false; PV.d = null; return render(); }
+  const cur = Object.assign({}, S.privacy, { t: Date.now() });
+  if (a === 'pvSave') {
+    const d = pvDraft(), tx = {}; pvApps().forEach(k => { const v = (d.tx[k] || '').trim(); if (v) tx[k] = v; }); b.disabled = true;
+    if (await cfgSet('privacy', Object.assign(cur, { org: d.org.trim() || wexPriv.DEF.org, keep: d.keep.trim() || wexPriv.DEF.keep, extra: d.extra.trim(), tx }), 'Datenschutz', 'ändert den Datenschutzhinweis')) { PV.dirty = false; PV.d = null; toast('Gespeichert. Sollen alle erneut bestätigen, wähle „Neue Fassung“.'); }
+    return render();
+  }
+  if (a === 'pvVer') {
+    const k = b.dataset.k, n = k ? wexPriv.APPS[k].n : 'alle Apps', cnt = pvUsers().filter(u => !k || pvAppsOf(u).includes(k)).length;
+    if (PV.dirty) return toast('Bitte zuerst die Änderungen am Text speichern.');
+    if (!await ask(cnt + ' Personen müssen den Hinweis für ' + n + ' dann erneut bestätigen.', 'Neue Fassung', false, 'Neue Fassung für ' + n + '?')) return;
+    const t = Date.now(); if (k) cur.av = Object.assign({}, cur.av, { [k]: t }); else cur.ver = t;
+    if (await cfgSet('privacy', cur, 'Neue Fassung', 'neue Fassung des Datenschutzhinweises (' + n + ')')) toast('Neue Fassung für ' + n + ' gilt ab jetzt');
+  }
+}
+/* ---------- Verein & Kontakt: was in allen Apps gleich ist (config/contact, config/groups, config/applinks) ---------- */
+const VE = { c: null, cd: false, al: null, ad: false };
+const AL_PRESETS = [['WexApps', 'Alle Wexhainer Apps an einem Ort', 'apps', 'icon-192.png'], ['Strichliste', 'Getränke per Scan buchen', 'strichliste', 'icons/icon-192.png'], ['Stundentracker', 'Arbeitsstunden für den Verein erfassen', 'stundentracker', 'icon-192.png'], ['WexUmzug', 'Umzüge, Bus und Narrenfahrplan', 'umzug', 'icon-192.png'], ['We(x) Chat', 'Chat des Vereins', 'chat', 'icon-192.png']].map(([name, desc, r, i]) => ({ name, desc, url: 'https://firestorm1902.github.io/wexhainis-' + r + '/', img: 'https://firestorm1902.github.io/wexhainis-' + r + '/' + i }));
+const alUrlOk = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')), alImgOk = u => /^data:image\/(jpeg|png|webp);base64,/.test(String(u || '')) || alUrlOk(u);
+const veC = () => { if (!VE.c || !VE.cd) { const c = S.contact || {}; VE.c = { name: c.name || '', tel: c.tel || '', noAdmin: c.noAdmin || '' }; } return VE.c; };
+const veAl = () => { if (!VE.al || !VE.ad) { VE.al = JSON.parse(JSON.stringify(Object.assign({ login: true, home: true, title: 'Weitere Apps vom Verein', items: [] }, S.appLinks || {}))); VE.al.items = VE.al.items || []; } return VE.al; };
+const alPic = x => alImgOk(x.img) ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '<i>' + esc((x.name || '?').trim().slice(0, 1).toUpperCase()) + '</i>';
+function vVerein() {
+  if (S.contact === undefined || S.appLinks === undefined) return '<h1>Verein &amp; Kontakt</h1><p class="empty">Wird geladen …</p>';
+  const c = veC(), al = veAl(), U = userList().filter(u => !u.deleted), f = (k, l, v, x) => '<label class="vf"><b>' + l + '</b><input id="ve_' + k + '" data-vef="' + k + '" value="' + esc(v) + '" ' + x + '></label>';
+  const save = (id, a, dirty) => '<div class="acts"><button class="btn pri" id="' + id + '" data-a="' + a + '"' + (dirty ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button></div>', miss = AL_PRESETS.filter(p => !al.items.some(x => x.url === p.url));
+  return '<h1>Verein &amp; Kontakt</h1><p class="sub mut">Gilt für alle Apps.</p>' +
+    '<div class="card"><h2>Ansprechpartner</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Steht bei „wartet auf Freischaltung“, „gesperrt“, in der Hilfe und im Datenschutzhinweis.</p>' + f('name', 'Name', c.name, 'maxlength="40"') + f('tel', 'Telefon (optional)', c.tel, 'maxlength="30" inputmode="tel"') +
+      f('noAdmin', 'Strichliste: Weiterleitung, wenn Mitglieder 5× auf den Titel tippen (leer = aus)', c.noAdmin, 'maxlength="300" inputmode="url" autocapitalize="off" placeholder="https://"') + save('veCS', 'veContact', VE.cd) + '</div>' +
+    '<div class="card"><h2>Gruppen</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Für Zugriffe, Bestenliste und die Gruppenkanäle im Chat. Wer in welcher Gruppe ist, stellst du beim Mitglied ein.</p>' +
+      groups().map(g => '<div class="todo veG"><input id="veg_' + esc(g.id) + '" data-veg="' + esc(g.id) + '" value="' + esc(g.name) + '" maxlength="40" aria-label="Name der Gruppe"><small class="mut">' + U.filter(u => u.grp === g.id).length + ' Pers.</small><button class="btn dng" data-a="veGDel" data-id="' + esc(g.id) + '">Löschen</button></div>').join('') +
+      '<div class="todo veG"><input id="veGNew" maxlength="40" placeholder="Neue Gruppe" aria-label="Neue Gruppe"><button class="btn" data-a="veGAdd">Hinzufügen</button></div></div>' +
+    '<div class="card"><h2>Links zu anderen Apps</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Kacheln in Strichliste und Stundentracker. In WexApps erscheinen sie nicht, dort wechselt man über die Leiste.</p>' +
+      '<label class="veK"><input type="checkbox" class="wsw" data-val="login"' + (al.login ? ' checked' : '') + '> auf der Anmeldeseite zeigen</label><label class="veK"><input type="checkbox" class="wsw" data-val="home"' + (al.home ? ' checked' : '') + '> nach dem Anmelden auf der Startseite zeigen</label>' +
+      '<label class="vf"><b>Überschrift</b><input id="val_title" data-valt maxlength="40" value="' + esc(al.title || '') + '"></label>' +
+      al.items.map((x, i) => '<div class="veA" data-ali="' + i + '"><div class="veP">' + alPic(x) + '<button class="btn" data-a="alImg">Bild wählen</button>' + (x.img ? '<button class="btn" data-a="alNoImg">Bild weg</button>' : '') + '</div>' +
+        [['name', 'Name', 30], ['desc', 'Kurzbeschreibung', 60], ['url', 'Link', 300]].map(([k, l, m]) => '<label class="vf"><b>' + l + '</b><input id="al_' + i + '_' + k + '" data-alf="' + k + '" maxlength="' + m + '" value="' + esc(x[k] || '') + '"' + (k === 'url' ? ' inputmode="url" autocapitalize="off" placeholder="https://"' : '') + '></label>').join('') +
+        '<label class="veK"><input type="checkbox" class="wsw" data-alsoon' + (x.soon ? ' checked' : '') + '> Coming soon (nicht antippbar)</label><div class="acts"><button class="btn" data-a="alUp"' + (i ? '' : ' disabled') + ' data-why="Steht schon ganz oben.">Nach oben</button><button class="btn" data-a="alDown"' + (i < al.items.length - 1 ? '' : ' disabled') + ' data-why="Steht schon ganz unten.">Nach unten</button><button class="btn dng" data-a="alDel">Entfernen</button></div></div>').join('') +
+      '<div class="acts"><button class="btn" data-a="alAdd">Eigenen Link hinzufügen</button>' + miss.map(p => '<button class="btn" data-a="alPre" data-k="' + esc(p.url) + '">+ ' + esc(p.name) + '</button>').join('') + '</div>' + save('veAS', 'alSave', VE.ad) + '</div>';
+}
+async function alImage(file) { // quadratisch zuschneiden, 192 px, möglichst klein
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild konnte nicht gelesen werden')); i.src = url; }), w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h), N = 192, cv = document.createElement('canvas');
+    cv.width = cv.height = N; cv.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, N, N);
+    let data = cv.toDataURL('image/png'); const wp = cv.toDataURL('image/webp', .85); if (wp.startsWith('data:image/webp') && wp.length < data.length) data = wp;
+    if (data.length > 60000) { const c2 = document.createElement('canvas'), x = c2.getContext('2d'); c2.width = c2.height = N; x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.drawImage(cv, 0, 0); let q = .85; data = c2.toDataURL('image/jpeg', q); while (data.length > 60000 && q > .4) { q -= .1; data = c2.toDataURL('image/jpeg', q); } }
+    return data;
+  } finally { URL.revokeObjectURL(url); }
+}
+const grpSave = (list, log) => cfgSet('groups', { list, t: Date.now() }, 'Gruppen', log);
+async function veAct(a, b) {
+  if (a === 'veContact') {
+    const c = veC(), na = c.noAdmin.trim(); if (na && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(na)) return toast('Weiterleitung: bitte einen Link mit https:// eintragen');
+    if (await cfgSet('contact', { name: c.name.trim(), tel: c.tel.trim(), noAdmin: na, t: Date.now() }, 'Kontakt', 'ändert den Kontakt: ' + c.name.trim())) { VE.cd = false; VE.c = null; toast('Gespeichert, gilt in allen Apps'); } return render();
+  }
+  if (a === 'veGAdd') {
+    const n = $('veGNew').value.trim().replace(/\s+/g, ' '); if (!n) return toast('Bitte einen Namen eingeben'); if (groups().some(g => g.name.toLowerCase() === n.toLowerCase())) return toast('Diese Gruppe gibt es schon');
+    if (await grpSave(groups().concat([{ id: 'g' + Date.now().toString(36), name: n }]), 'legt Gruppe „' + n + '“ an')) { if ($('veGNew')) $('veGNew').value = ''; toast('Gruppe angelegt'); } return;
+  }
+  if (a === 'veGDel') {
+    const g = groups().find(x => x.id === b.dataset.id); if (!g) return; const ids = Object.keys(S.users).filter(k => S.users[k].grp === g.id);
+    if (!await ask('Gruppe „' + g.name + '“ löschen?' + (ids.length ? ' ' + (ids.length === 1 ? '1 Person hat' : ids.length + ' Personen haben') + ' danach keine Gruppe mehr.' : ''), 'Löschen', true)) return;
+    if (!await grpSave(groups().filter(x => x.id !== g.id), 'löscht Gruppe „' + g.name + '“')) return;
+    await Promise.all(ids.map(id => upd(id, { grp: F.deleteField() }, 'Gruppe'))); return toast('Gruppe gelöscht');
+  }
+  const d = veAl(), L = d.items, box = b.closest('[data-ali]'), i = box ? +box.dataset.ali : -1, ch = () => { VE.ad = true; render(); };
+  if (a === 'alAdd') { L.push({ name: '', desc: '', url: '', img: '' }); return ch(); }
+  if (a === 'alPre') { L.push(Object.assign({}, AL_PRESETS.find(p => p.url === b.dataset.k))); return ch(); }
+  if (a === 'alUp' || a === 'alDown') { const j = i + (a === 'alUp' ? -1 : 1); if (!L[j]) return; [L[i], L[j]] = [L[j], L[i]]; return ch(); }
+  if (a === 'alNoImg') { L[i].img = ''; return ch(); }
+  if (a === 'alDel') { if (await ask('„' + (L[i].name || 'Link') + '“ entfernen?', 'Entfernen', true)) { L.splice(i, 1); ch(); } return; }
+  if (a === 'alImg') { const x = L[i], inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.append(inp); inp.onchange = () => { const fl = inp.files[0]; inp.remove(); if (fl) alImage(fl).then(im => { x.img = im; VE.ad = true; render(); }).catch(e => toast(e.message)); }; inp.oncancel = () => inp.remove(); inp.click(); return; }
+  if (a === 'alSave') {
+    if (L.find(x => !x.name.trim() || (!x.soon && !alUrlOk(x.url)) || (x.soon && x.url && !alUrlOk(x.url)))) return toast('Bitte bei jeder App Name und einen Link mit https:// eintragen (bei „Coming soon“ darf der Link leer sein)');
+    const v = { login: !!d.login, home: !!d.home, title: String(d.title || '').trim(), items: L.map(x => Object.assign({ name: x.name.trim(), desc: (x.desc || '').trim(), url: x.url || '', img: alImgOk(x.img) ? x.img : '' }, x.soon ? { soon: true } : {})), t: Date.now() };
+    if (JSON.stringify(v).length > 900000) return toast('Zu groß, bitte kleinere Bilder verwenden');
+    if (await cfgSet('applinks', v, 'App-Links', 'ändert die Links zu anderen Apps (' + v.items.map(x => x.name).join(', ') + ')')) { VE.ad = false; VE.al = null; toast('Gespeichert'); } return render();
+  }
+}
+document.addEventListener('input', e => {
+  const t = e.target, x = t.dataset; if (!x) return; const on = id => { const b = $(id); if (b) b.disabled = false; };
+  if (x.pvf) { const d = pvDraft(); PV.dirty = true; if (x.pvf.startsWith('tx_')) d.tx[x.pvf.slice(3)] = t.value; else d[x.pvf] = t.value; on('pvSave'); $('pvUndo').hidden = false; $('pvBox').innerHTML = pvPrevHTML(); }
+  else if (x.vef) { const c = veC(); VE.cd = true; c[x.vef] = t.value; on('veCS'); }
+  else if (x.valt != null) { const d = veAl(); VE.ad = true; d.title = t.value; on('veAS'); }
+  else if (x.alf) { const d = veAl(); VE.ad = true; d.items[+t.closest('[data-ali]').dataset.ali][x.alf] = x.alf === 'url' ? t.value.trim() : t.value; on('veAS'); }
+});
+document.addEventListener('change', async e => {
+  const t = e.target, x = t.dataset; if (!x) return;
+  if (t.id === 'pvF') { PV.f = t.value; render(); } else if (t.id === 'pvApp') { PV.app = t.value; render(); } else if (t.id === 'pvPrev') { PV.prev = t.value; $('pvBox').innerHTML = pvPrevHTML(); }
+  else if (x.val) { const d = veAl(); VE.ad = true; d[x.val] = t.checked; $('veAS').disabled = false; }
+  else if (x.alsoon != null) { const d = veAl(); VE.ad = true; d.items[+t.closest('[data-ali]').dataset.ali].soon = t.checked; $('veAS').disabled = false; }
+  else if (x.veg) { const g = groups().find(y => y.id === x.veg), n = t.value.trim().replace(/\s+/g, ' '); if (!g || n === g.name) return; if (!n) { t.value = g.name; return toast('Der Name darf nicht leer sein'); } if (await grpSave(groups().map(y => y.id === g.id ? { id: y.id, name: n } : y), 'benennt Gruppe um: ' + g.name + ' → ' + n)) toast('Gruppe umbenannt'); }
+});
 function vKonto() {
   const me = S.user ? S.user.uid : '';
   return '<h2 style="margin:0 0 12px">Mein Konto</h2><div class="kp"><span class="kav">' + esc(String(S.me || '?').trim().charAt(0).toUpperCase()) + '</span><div class="kpt"><b>' + esc(S.me || '') + '</b><small>Super-Admin</small><small>' + esc((S.user && S.user.email) || '') + '</small></div></div>' +
     '<h3 class="kh">Profil</h3><div class="kg">' + kRow('rename', 'edit', 'Name ändern', 'Gilt in allen Apps') + kRow('pushTest', 'bell', 'Test-Push an mich', 'Prüft, ob Meldungen auf diesem Handy ankommen') + '</div>' +
     '<h3 class="kh">Darstellung &amp; Bedienung <small>nur auf diesem Gerät</small></h3><div class="kg">' + kRow('themeToggle', themeMode() === 'auto' ? 'half' : themeMode() === 'light' ? 'sun' : 'moon', 'Darstellung', themeMode() === 'auto' ? 'Automatisch – folgt dem Handy' : themeMode() === 'light' ? 'Immer hell' : 'Immer dunkel') + kRow('fxToggle', 'look', 'Effekte', fxMode() === 'normal' ? 'Normal – alle Animationen' : fxMode() === 'dezent' ? 'Dezent – nur Haken, Zahlen, Überblenden' : 'Aus – keine Animationen') + kRow('wspTest', 'egg', 'Wespen testen', 'Jede Wespe und den Papierflieger einzeln zeigen') + kRow('menuToggle', 'look', 'Neues Menü unten', menuNew() ? 'An – antippen für die klassische Leiste oben' : 'Aus – antippen für die Leiste unten mit Symbolen') +
     '<div class="kgx"><b>Einhandmodus</b><small class="mut" style="display:block;margin:2px 0 8px">Die Bereichsauswahl sitzt unten an der gewählten Seite. ' + (menuNew() ? 'Gilt für alle drei Apps auf diesem Handy.' : 'Nur mit dem neuen Menü verfügbar.') + '</small><div class="hseg">' + [['', 'Aus'], ['right', 'Rechts'], ['left', 'Links']].map(([k, l]) => '<button type="button" data-a="hand" data-h="' + k + '" class="' + (handMode() === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div></div>' +
-    '<h3 class="kh">Für alle Apps <small>Strichliste, WexStunden, Admin</small></h3><div class="kg">' + kRow('introEd', 'look', 'Intro nach dem Anmelden', 'Überschrift, Begrüßung, Trommelschlag') + kRow('claudeEd', 'look', 'Claude & GitHub', 'Fehlermeldungen an Claude geben (GitHub-Schlüssel, Einrichtung)') + '</div>' +
+    '<h3 class="kh">Für alle Apps </h3><div class="kg">' + kRow('goPriv', 'look', 'Datenschutz', 'Hinweis, Bestätigungen, Erinnern') + kRow('goVerein', 'look', 'Verein &amp; Kontakt', 'Ansprechpartner, Gruppen, App-Links') + kRow('introEd', 'look', 'Intro nach dem Anmelden', 'Überschrift, Begrüßung, Trommelschlag') + kRow('claudeEd', 'look', 'Claude & GitHub', 'Fehlermeldungen an Claude geben (GitHub-Schlüssel, Einrichtung)') + '</div>' +
     '<div class="kg" style="margin-top:22px">' + kRow('signout', 'out', 'Abmelden', '', false) + '</div>';
 }
 /* Login-Intro (Maske mit Trommelschlag): Texte für alle Apps, gespeichert in config/intro */
@@ -2858,7 +2999,7 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
       t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(main, { childList: true, subtree: true });
 })();
-const NG = { home: 'h', members: 'm', access: 'm', rights: 'm', inbox: 'm', online: 'm', pushtests: 'm', pushlist: 'm', recon: 'a', kasse: 'a', hours: 'a', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
+const NG = { home: 'h', members: 'm', access: 'm', rights: 'm', inbox: 'm', online: 'm', pushtests: 'm', pushlist: 'm', priv: 'm', recon: 'a', kasse: 'a', hours: 'a', verein: 's', backups: 's', usage: 's', log: 's', slog: 's', links: 's', konto: 'k' };
 const NGL = { h: 'Übersicht', m: 'Mitglieder', a: 'Abrechnung', s: 'System', k: 'Konto' };   // höchstens 5 Bereiche: Posteingang, Online und Push-Tests gehören zu Mitglieder
 const NGI = {
   h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
@@ -2942,7 +3083,7 @@ function go(v) {
   S.view = view; renderNow(); window.scrollTo(0, 0);
 }
 /* Ziel einer angetippten Push-Nachricht (kommt über WexApps, Liste der Ziele: functions/index.js im Strichliste-Repo über pushTo):
-   inbox[:Nachricht], reg:Person, user:Person, backup, log, push, home */
+   inbox[:Nachricht], reg:Person, user:Person, backup, log, push, home; aus den anderen Apps (wexAdm): priv = Datenschutz, verein = Verein & Kontakt */
 function pushGo(to) {
   const [k, id] = String(to).split(':'), t0 = Date.now();
   closeDrawer();
@@ -2958,7 +3099,7 @@ function pushGo(to) {
   if (k === 'inbox') { S.inboxF = 'open'; go('inbox'); show('.msg[data-mid="' + q + '"]', () => { if (S.view === 'inbox' && S.inboxF === 'open' && S.msgs.some(m => m.id === id)) { S.inboxF = 'all'; renderNow(); } }); return; }
   if (k === 'reg') { go('home'); show('.todo:has([data-a=approve][data-id="' + q + '"])'); return; }
   if (k === 'user') { go('members'); (function wait() { if (S.users[id]) return openDrawer(id); if (id && Date.now() - t0 < 8000) setTimeout(wait, 200); })(); return; }
-  go({ backup: 'backups', log: 'log', push: 'pushtests' }[k] || 'home');
+  go({ backup: 'backups', log: 'log', push: 'pushtests', priv: 'priv', verein: 'verein' }[k] || 'home');
 }
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const to = e.data && e.data.go; if (to && S.user && S.isSuper) pushGo(to); });
 (function () {
@@ -2973,6 +3114,8 @@ document.addEventListener('click', async e => {
   const o = e.target.closest('[data-open]'); if (o) return openDrawer(o.dataset.open);
   const m = e.target.closest('[data-m]'); if (m) return msgAct(m.dataset.m, m.dataset.id);
   const b = e.target.closest('[data-a]'); if (!b) return;
+  if (/^pv[A-Z]/.test(b.dataset.a)) return pvAct(b.dataset.a, b);
+  if (/^(ve|al)[A-Z]/.test(b.dataset.a)) return veAct(b.dataset.a, b);
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'close') return closeDrawer();
   if (a === 'approveStd') return A.approve(id, true);
@@ -3056,6 +3199,7 @@ document.addEventListener('click', async e => {
   if (a === 'ptClr') return ptClear(b.dataset.k, b.dataset.id);
   if (a === 'ptRe') return ptResend(b.dataset.id);
   if (a === 'pushTest') return pushTestRun(b.dataset.id, b);
+  if (a === 'goPriv') return go('priv'); if (a === 'goVerein') return go('verein');
   if (a === 'introEd') return introEdit();
   if (a === 'claudeEd') return claudeEdit();
   if (a === 'wspTest') { try { wexEgg.test(); } catch (e) {} return; }
