@@ -400,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.99.1';
+const APP_VERSION = '1.100.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -422,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.100.0", ["An Claude geben: Korrekturen kannst du jetzt direkt im Posteingang live stellen, ohne GitHub. Der Server prüft vorher auf Programmfehler.", "Direkt live: Auf Wunsch gehen fertige Korrekturen von selbst live, einstellbar unter Mehr → Claude & GitHub und an jeder Meldung. Bei Fragen, Server-Funktionen und Zugriffsregeln wartet es auf dich.", "Liegt ein Fehler auch in einer anderen App oder im gemeinsamen Kern, macht Claude dort automatisch weiter."]],
   ["1.99.1", ["Zurücksetzen lässt sich aus Strichliste und Stundentracker direkt öffnen, die App ist dann schon ausgewählt."]],
   ["1.99.0", ["Zurücksetzen: fertige Vorschläge für jede App, zum Beispiel „Neue Saison“ oder „Vorjahre aufräumen“.", "Zurücksetzen: Mit „Nur Älteres“ löschst du nur Einträge vor einem Datum.", "Zurücksetzen: Hinweis, wenn Buchungen ohne Kasse gelöscht würden."]],
   ["1.98.0", ["Neu unter Backups: „Zurücksetzen“ für jede App. Auswählen, was gelöscht wird, mit Passwort, automatischem Backup vorher und Fortschritt.", "Backups: „Auf diesen Stand setzen“ stellt bei der Strichliste auch den Zählbeginn der Bestenliste wieder her."]],
@@ -2098,7 +2099,8 @@ const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushO
 // Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
 const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d ? esc(dayLabel(d) + (d.place ? ' · ' + d.place : '')) : '<span class="mut">unbekannter Tag</span>'; };
 /* Fehlermeldung an Claude geben: msgs/{id}.claude → Server-Funktion claudeIssue legt ein GitHub-Issue an,
-   die GitHub-Action „Claude“ im Repo schlägt eine Korrektur als Pull Request vor (Freigabe per Merge auf GitHub). */
+   die GitHub-Action „Claude“ im Repo legt eine Korrektur auf einem eigenen Branch ab. „Live stellen“ (claude.st = golive) bzw. claude.auto: Der Server führt sie in main zusammen.
+   Muss auch in einem anderen Repo etwas geändert werden (claude.next), macht der Server dort mit einem neuen Issue weiter (claude.st = move). */
 const CL_REPOS = [['wexhainis-strichliste', 'Strichliste'], ['wexhainis-stundentracker', 'Stundentracker'], ['wexhainis-umzug', 'WexUmzug'], ['wexhainis-chat', 'We(x) Chat'], ['wexhainis-apps', 'WexApps'], ['wexhainis-admin', 'Admin']];
 function claudeCfgLoad() { if (S.claudeCfg !== undefined || !S.user) return; S.claudeCfg = null; F.getDoc(F.doc(db, 'config', 'claude')).then(d => { S.claudeCfg = d.exists() ? d.data() : {}; render(); }).catch(() => { S.claudeCfg = {}; }); }
 const claudeBtn = m => m.kind !== 'bug' ? '' : !m.claude || m.claude.st === 'err' ? '<button class="btn" data-m="claude" data-id="' + m.id + '">🤖 ' + (m.claude ? 'Nochmal an Claude' : 'An Claude geben') + '</button>' : '';
@@ -2186,31 +2188,44 @@ function clAsk(m) {   // ein Feld je Frage → fertiger Text fürs Issue oder nu
     sync(); const f = w.querySelector('[data-o],textarea'); if (f) f.focus({ preventScroll: true });
   });
 }
+const clRepo = r => (CL_REPOS.find(x => x[0] === r) || [, r])[1];
+const clAutoBtn = m => '<button class="btn" data-m="clAuto" data-id="' + m.id + '" aria-pressed="' + !!m.claude.auto + '">⚡ Direkt live: ' + (m.claude.auto ? 'an' : 'aus') + '</button>';
+// Was in anderen Repos schon erledigt ist und was noch kommt
+const clWay = c => { const H = c.hist || [], N = c.next || []; return !H.length && !N.length ? '' : '<div class="mut" style="margin-top:6px;font-size:.88rem">' +
+  H.map(x => (x.live ? '✓ ' : '· ') + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(clRepo(x.repo)) + '</a> ' + (x.live ? 'live' : 'weitergegeben')).concat(N.map(x => 'Danach: ' + esc(clRepo(x.repo)))).join('<br>') + '</div>'; };
 const claudeLine = m => { const c = m.claude; if (!c) return '';
-  const repo = (CL_REPOS.find(r => r[0] === c.repo) || [, c.repo])[1];
+  const repo = clRepo(c.repo), nx = (c.next || [])[0];
   if (c.st === 'queued') return '<div class="mut" style="margin-top:6px">🤖 Wird an GitHub (' + esc(repo) + ') übergeben …</div>';
-  if (c.st === 'issue') return '<div style="margin-top:6px">🤖 Bei Claude: <a href="' + esc(c.url) + '" target="_blank" rel="noopener">Issue #' + esc(c.n) + ' in ' + esc(repo) + ' ↗</a> <small class="mut">Vorschlag kommt dort als Pull Request – erst dein Merge macht ihn live.</small></div>' + clLast(m);
+  if (c.st === 'issue') return '<div style="margin-top:6px">🤖 Bei Claude: <a href="' + esc(c.url) + '" target="_blank" rel="noopener">Issue #' + esc(c.n) + ' in ' + esc(repo) + ' ↗</a> <small class="mut">' + (c.auto ? 'Ist die Korrektur fertig, geht sie direkt live. Bei Fragen meldet sich Claude.' : 'Ist die Korrektur fertig, stellst du sie hier live.') + '</small></div>' + clWay(c) + '<div class="acts" style="margin-top:8px">' + clAutoBtn(m) + '</div>' + clLast(m);
+  if (c.st === 'golive') return '<div class="mut" style="margin-top:6px">🤖 Wird geprüft und live gestellt …</div>' + clLast(m);
+  if (c.st === 'move') return '<div class="mut" style="margin-top:6px">🤖 Geht weiter in ' + esc(clRepo((nx || {}).repo || '')) + ' …</div>' + clLast(m);
   if (c.st === 'reply' || c.st === 'close') return '<div class="mut" style="margin-top:6px">🤖 ' + (c.st === 'reply' ? 'Deine Antwort wird an Claude gesendet' : 'Issue wird geschlossen') + ' …</div>';
-  if (c.st === 'closed') return '<div class="mut" style="margin-top:6px">🤖 Abgeschlossen: ' + claudeLink(c, repo) + '</div>' + clLast(m);
-  if (['fix', 'wait', 'fail'].includes(c.st)) return '<div class="reply clAns"><b>🤖 ' + ({ fix: 'Korrektur liegt bereit', wait: 'Claude hat geantwortet', fail: 'Claude kam nicht weiter' })[c.st] + '</b> <small class="mut">' + dtt(c.ansT) + ' · ' + claudeLink(c, repo) + '</small>' +
-    (c.ans ? '<div class="clTx">' + claudeMd(c.ans) + '</div>' : '') + (c.err ? '<div style="color:var(--bad,#c0392b)">Nicht gesendet: ' + esc(c.err) + '</div>' : '') +
-    '<div class="acts">' + (c.st === 'fix' && /^https:\/\/github\.com\//.test(c.pr || '') ? '<a class="btn pri" href="' + esc(c.pr) + '" target="_blank" rel="noopener">Korrektur prüfen ↗</a>' : '') +
-    '<button class="btn' + (c.st === 'fix' ? '' : ' pri') + '" data-m="clReply" data-id="' + m.id + '">' + (c.st === 'fail' ? 'Claude antworten' : (n => n > 1 ? n + ' Fragen beantworten' : n ? 'Frage beantworten' : c.st === 'fix' ? 'Änderung wünschen' : 'Claude antworten')(clQs(c.ans).length)) + '</button>' + (c.ans ? clCopyBtn(m) : '') + '<button class="btn" data-m="clClose" data-id="' + m.id + '">Issue schließen</button></div></div>';
+  if (c.st === 'closed') return '<div class="mut" style="margin-top:6px">🤖 Abgeschlossen' + (c.live ? ', live seit ' + dtt(c.live) : '') + ': ' + claudeLink(c, repo) + '</div>' + clWay(c) + clLast(m);
+  if (['fix', 'wait', 'fail', 'live'].includes(c.st)) return '<div class="reply clAns"><b>🤖 ' + ({ fix: 'Korrektur liegt bereit', wait: 'Claude hat geantwortet', fail: 'Claude kam nicht weiter', live: 'Korrektur ist live' })[c.st] + '</b> <small class="mut">' + dtt(c.st === 'live' ? c.live : c.ansT) + ' · ' + claudeLink(c, repo) + '</small>' +
+    (c.ans ? '<div class="clTx">' + claudeMd(c.ans) + '</div>' : '') + (c.err ? '<div style="color:var(--bad,#c0392b)">' + (c.st === 'fix' ? 'Nicht live: ' : c.next && c.next.length ? 'Nicht weitergegeben: ' : 'Nicht gesendet: ') + esc(c.err) + '</div>' : '') +
+    (c.st === 'live' ? '<div class="mut" style="margin-top:6px;font-size:.88rem">In den Apps nach etwa 2 Minuten.</div>' : '') +
+    (c.st === 'fix' && c.sens ? '<div class="mut" style="margin-top:6px;font-size:.88rem">Ändert Server-Funktionen oder Zugriffsregeln, darum geht das nur mit deinem Tipp live.</div>' : '') + clWay(c) +
+    '<div class="acts">' + (c.st === 'fix' ? '<button class="btn pri" data-m="clLive" data-id="' + m.id + '">Live stellen</button>' : '') +
+    (nx && (c.st === 'wait' || c.st === 'live') ? '<button class="btn pri" data-m="clMove" data-id="' + m.id + '">Weiter in ' + esc(clRepo(nx.repo)) + '</button>' : '') +
+    (c.st === 'fix' && /^https:\/\/github\.com\//.test(c.pr || '') ? '<a class="btn" href="' + esc(c.pr) + '" target="_blank" rel="noopener">Ansehen ↗</a>' : '') +
+    '<button class="btn' + (c.st === 'fix' || c.st === 'live' || nx ? '' : ' pri') + '" data-m="clReply" data-id="' + m.id + '">' + (c.st === 'fail' ? 'Claude antworten' : (n => c.st === 'live' ? 'Noch etwas ändern' : n > 1 ? n + ' Fragen beantworten' : n ? 'Frage beantworten' : c.st === 'fix' ? 'Änderung wünschen' : 'Claude antworten')(clQs(c.ans).length)) + '</button>' + (c.ans ? clCopyBtn(m) : '') + '<button class="btn" data-m="clClose" data-id="' + m.id + '">Issue schließen</button></div></div>';
   return '<div style="margin-top:6px;color:var(--bad,#c0392b)">🤖 Nicht übergeben: ' + esc(c.err || 'Fehler') + '</div>'; };
 let ERR_UI = null;   // Fehler melden mit Screenshot: wexContact({ silent: true })
 async function claudeEdit() {
   if (document.getElementById('claudeEd')) return;
   claudeCfgLoad(); const c = S.claudeCfg || {}, w = document.createElement('div'); w.className = 'modal'; w.id = 'claudeEd';
-  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">🤖 Claude &amp; GitHub</h3><p class="mut" style="margin:0 0 10px;font-size:.88rem">Fehlermeldungen aus dem Posteingang kannst du per „An Claude geben“ weiterleiten. Daraus wird ein GitHub-Issue, Claude untersucht es und schlägt eine Korrektur als Pull Request vor. Live geht nur, was du auf GitHub mergst.</p>' +
+  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">🤖 Claude &amp; GitHub</h3><p class="mut" style="margin:0 0 10px;font-size:.88rem">Fehlermeldungen aus dem Posteingang kannst du per „An Claude geben“ weiterleiten. Daraus wird ein GitHub-Issue, Claude untersucht es und korrigiert den Fehler. Betrifft er auch andere Apps, geht es dort automatisch weiter.</p>' +
+    '<label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 12px"><input type="checkbox" id="ceAuto"' + (c.auto === false ? '' : ' checked') + ' style="margin-top:3px"><span><b>Fertige Korrekturen direkt live stellen</b><br><small class="mut">Gilt für neue Meldungen. Der Server prüft vorher auf Programmfehler. Bei Fragen von Claude und bei Änderungen an Server-Funktionen oder Zugriffsregeln wartet er auf deinen Tipp.</small></span></label>' +
     '<p style="margin:0 0 10px"><b>GitHub-Schlüssel:</b> ' + (c.ghSet ? 'hinterlegt am ' + esc(dtt(c.ghSet)) : '<span style="color:var(--bad,#c0392b)">noch keiner</span>') + '</p>' +
     '<details style="margin:0 0 12px"><summary><b>Einmalige Einrichtung</b></summary><ol style="font-size:.88rem;padding-left:20px">' +
-    '<li>GitHub → Settings → Developer settings → <b>Fine-grained token</b>: Zugriff nur auf die 6 Wex-Repos, Berechtigung <b>Issues: Read and write</b>. Unten eintragen (wird nur vom Server gelesen).</li>' +
+    '<li>GitHub → Settings → Developer settings → <b>Fine-grained token</b>: Zugriff nur auf die 6 Wex-Repos, Berechtigungen <b>Issues: Read and write</b> und <b>Contents: Read and write</b> (zum Live-Stellen). Bei einem vorhandenen Schlüssel reicht es, ihn auf GitHub zu bearbeiten, er bleibt gleich. Unten eintragen (wird nur vom Server gelesen).</li>' +
     '<li>Claude-GitHub-App installieren (in Claude Code: <code>/install-github-app</code>, oder github.com/apps/claude) für die 6 Repos.</li>' +
     '<li>In jedem Repo unter Settings → Secrets → Actions das Geheimnis <b>ANTHROPIC_API_KEY</b> (API-Schlüssel, Kosten je Durchlauf) <i>oder</i> <b>CLAUDE_CODE_OAUTH_TOKEN</b> (Claude-Abo, mit <code>claude setup-token</code> erzeugen) anlegen.</li>' +
     '<li>Die Action <code>.github/workflows/claude.yml</code> liegt schon in allen Repos.</li></ol></details>' +
     '<label style="display:block;margin:0 0 10px;font-size:.9rem"><b>Neuer GitHub-Schlüssel</b><input id="ceTok" type="password" autocomplete="off" placeholder="github_pat_…" style="display:block;width:100%;margin-top:4px;box-sizing:border-box"></label>' +
     '<div class="acts" style="margin-top:12px">' + (c.ghSet ? '<button type="button" class="btn dng" data-i="del">Schlüssel löschen</button>' : '') + '<button type="button" class="btn" data-i="x">Schließen</button><button type="button" class="btn pri" data-i="save">Speichern</button></div></div>';
   document.body.appendChild(w);
+  w.querySelector('#ceAuto').addEventListener('change', async e => { const on = e.target.checked; try { await F.setDoc(F.doc(db, 'config', 'claude'), { auto: on }, { merge: true }); S.claudeCfg = Object.assign({}, S.claudeCfg, { auto: on }); toast('Gespeichert'); } catch (x) { e.target.checked = !on; toast('Fehler: ' + (x.code || x.message)); } });
   w.addEventListener('click', async e => {
     if (e.target === w) return w.remove();
     const b = e.target.closest('[data-i]'); if (!b) return; const k = b.dataset.i;
@@ -2229,7 +2244,7 @@ async function claudeEdit() {
 }
 function vInbox() {
   claudeCfgLoad();
-  const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' || (m.claude && ['fix', 'wait', 'fail'].includes(m.claude.st)) : m.status === 'done'));
+  const f = S.inboxF, list = S.msgs.filter(m => f === 'all' || (f === 'open' ? m.status !== 'done' || (m.claude && (['fix', 'wait', 'fail'].includes(m.claude.st) || (m.claude.st === 'live' && (m.claude.next || []).length))) : m.status === 'done'));
   let h = '<h1>Posteingang</h1><p class="sub mut">Nachrichten, Fehlermeldungen und Ideen aus allen Wex-Apps. Antworten sieht das Mitglied in der App.</p>';
   h += '<div class="bar"><select id="iF"><option value="open"' + (f === 'open' ? ' selected' : '') + '>Offen</option><option value="done"' + (f === 'done' ? ' selected' : '') + '>Erledigt</option><option value="all"' + (f === 'all' ? ' selected' : '') + '>Alle</option></select><span class="mut">' + list.length + ' Nachrichten</span></div>';
   h += list.map(m => '<div data-mid="' + esc(m.id) + '" class="card msg' + (m.read ? '' : ' new') + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + kindIcon(m.kind) + ' ' + esc(m.name) + '</b> <span class="mut">' + esc(m.email) + '</span> <small class="mut">Push:</small> ' + pushCell(m.uid) + '</div><small class="mut">' + dtt(m.t) + (m.status === 'done' ? ' · erledigt' : '') + '</small></div>' +
@@ -2594,7 +2609,7 @@ const PUSH_LIST = [
   ['sl', 'sup', 'Konto gesperrt / entsperrt, Rolle geändert', 'Info über Änderungen an Konten.', 'Super-Admin'],
   ['sl', 'sup', '⚠️ (Name des Admins)', 'Ein Getränke-Admin macht eine kritische Aktion (Getränk/Preis, Buchung/Zahlung löschen, Tag löschen/wieder öffnen, Person entfernen, Import).', 'Super-Admin'],
   ['sl', 'sup', 'Neue Nachricht / Fehlermeldung / Feedback von … (App)', 'Kontakt & Feedback aus Strichliste, WexUmzug, We(x) Chat oder WexApps (App steht im Titel).', 'Super-Admin'],
-  ['sl', 'sup', '🤖 Korrektur von Claude liegt bereit / Claude hat geantwortet / Claude kam nicht weiter', 'Claude ist mit einer weitergegebenen Fehlermeldung fertig oder fragt nach (alle 2 Minuten geprüft). Antworten geht im Posteingang.', 'Super-Admin'],
+  ['sl', 'sup', '🤖 Korrektur ist live / Korrektur von Claude liegt bereit / Claude hat geantwortet / Claude kam nicht weiter', 'Claude ist mit einer weitergegebenen Fehlermeldung fertig, hat sie live gestellt oder fragt nach (alle 2 Minuten geprüft). Antworten geht im Posteingang.', 'Super-Admin'],
   ['sl', 'sup', '⏰ Nachrichten ohne Antwort', '3 Tage unbeantwortet, gesammelt, täglich 10 Uhr.', 'Super-Admin'],
   ['sl', 'sup', '📊 Wochenübersicht', 'Am eingestellten Wochentag 18 Uhr (wenn eingeschaltet): Umsatz, offene Beträge und Anträge.', 'Super-Admin'],
   ['sl', 'sup', 'Zeit für ein Backup', 'Letztes Backup älter als eingestellt (Standard 30 Tage), täglich 9 Uhr.', 'Super-Admin'],
@@ -3475,14 +3490,14 @@ async function msgAct(a, id) {
   if (a === 'claude') {
     claudeCfgLoad(); if (S.claudeCfg && !S.claudeCfg.ghSet) { toast('Zuerst den GitHub-Schlüssel hinterlegen (System → Claude & GitHub).'); return claudeEdit(); }
     const guess = clGuess(m), reps = [CL_REPOS[guess]].concat(CL_REPOS.filter((x, i) => i !== guess)), opts = reps.map(r => r[1]);   // Vorschlag zuerst (gelb)
-    const r = await dialog('Der Text der Meldung' + (m.err ? ' und die technischen Details sind' : ' ist') + ' danach auf GitHub öffentlich lesbar. Name und E-Mail des Kontos werden nicht mitgeschickt.' + (m.shot ? ' Der Screenshot auch nicht, darauf können Namen stehen. Beschreib im Hinweis kurz, was man darauf sieht.' : '') + '\n\nTippe unten auf die App, in der der Fehler liegt.', opts.concat(['Abbrechen']), { title: '🤖 An Claude geben', input: '', textarea: true, placeholder: 'Hinweis für Claude (freiwillig): Wo passiert es? Was sollte passieren?' });
+    const r = await dialog('Der Text der Meldung' + (m.err ? ' und die technischen Details sind' : ' ist') + ' danach auf GitHub öffentlich lesbar. Name und E-Mail des Kontos werden nicht mitgeschickt.' + (m.shot ? ' Der Screenshot auch nicht, darauf können Namen stehen. Beschreib im Hinweis kurz, was man darauf sieht.' : '') + '\n\n' + ((S.claudeCfg || {}).auto === false ? 'Die fertige Korrektur stellst du selbst live.' : 'Die fertige Korrektur geht direkt live. Ändern unter Mehr → Claude & GitHub oder danach an der Meldung.') + '\n\nTippe unten auf die App, in der der Fehler liegt.', opts.concat(['Abbrechen']), { title: '🤖 An Claude geben', input: '', textarea: true, placeholder: 'Hinweis für Claude (freiwillig): Wo passiert es? Was sollte passieren?' });
     if (r.i < 0 || r.i >= reps.length) return;
-    await u({ claude: { st: 'queued', repo: reps[r.i][0], note: (r.v || '').trim().slice(0, 1500), by: String(S.me || '').slice(0, 40), t: Date.now() }, read: true });
+    await u({ claude: { st: 'queued', repo: reps[r.i][0], note: (r.v || '').trim().slice(0, 1500), by: String(S.me || '').slice(0, 40), t: Date.now(), auto: (S.claudeCfg || {}).auto !== false }, read: true });
     logEv('gibt Fehlermeldung von ' + m.name + ' an Claude (' + reps[r.i][1] + ')'); toast('An Claude übergeben – Issue wird angelegt');
   }
   if (a === 'clReply') {
-    const fix = m.claude && m.claude.st === 'fix';
-    if (m.claude && m.claude.st !== 'fail' && clQs(m.claude.ans).length) {
+    const fix = m.claude && ['fix', 'live'].includes(m.claude.st);
+    if (m.claude && !['fail', 'live'].includes(m.claude.st) && clQs(m.claude.ans).length) {
       const x = await clAsk(m); if (!x) return;
       try { await F.updateDoc(F.doc(db, 'msgs', id), { 'claude.st': 'reply', 'claude.ask': x.text.slice(0, 8000), 'claude.err': null, read: true }); } catch (e) { return toast('Fehler: ' + (e.code || e.message)); }
       delete CLD[x.key]; logEv('beantwortet Claudes Fragen zur Fehlermeldung von ' + m.name); toast('Antworten gesendet'); return;
@@ -3491,6 +3506,12 @@ async function msgAct(a, id) {
     if (r.i !== 0) return; const t = (r.v || '').trim(); if (!t) return toast('Bitte eine Antwort eingeben.');
     await u({ 'claude.st': 'reply', 'claude.ask': t.slice(0, 3000), 'claude.err': null, read: true }); logEv('antwortet Claude zur Fehlermeldung von ' + m.name); return;
   }
+  if (a === 'clAuto') { const on = !(m.claude || {}).auto; await u({ 'claude.auto': on }); return toast(on ? 'Fertige Korrektur geht direkt live' : 'Du stellst die Korrektur selbst live'); }
+  if (a === 'clLive') {
+    const n = clQs((m.claude || {}).ans).length; if (!await ask('Korrektur für ' + clRepo(m.claude.repo) + ' für alle live stellen?' + (n ? ' Claude hat dazu noch ' + (n === 1 ? 'eine Frage' : n + ' Fragen') + '.' : ''), 'Live stellen')) return;
+    await u({ 'claude.st': 'golive', 'claude.go': 'me', 'claude.err': null, read: true }); logEv('stellt Korrektur von Claude live (' + clRepo(m.claude.repo) + ')'); return;
+  }
+  if (a === 'clMove') { await u({ 'claude.st': 'move', 'claude.go': 'me', 'claude.err': null, read: true }); logEv('lässt Claude in ' + clRepo(m.claude.next[0].repo) + ' weitermachen'); return; }
   if (a === 'clClose') { if (await ask('Issue auf GitHub schließen? Claude arbeitet dann nicht weiter daran.', 'Issue schließen')) await u({ 'claude.st': 'close', 'claude.err': null, read: true }); return; }
   if (a === 'del' && await ask('Nachricht von ' + m.name + ' löschen?', 'Löschen', true)) F.deleteDoc(F.doc(db, 'msgs', id)).catch(e => toast('Fehler: ' + (e.code || e.message)));
 }
