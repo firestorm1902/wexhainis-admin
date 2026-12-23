@@ -97,7 +97,8 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:60}
 .modal>div{background:var(--dlg);border:1px solid var(--line);box-shadow:var(--edge);border-radius:16px;padding:18px;width:100%;max-width:420px}
 .modal p{white-space:pre-line;margin-top:0}
-.clAns .clTx{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;max-height:46vh;overflow:auto;font-size:.92rem}.clAns .clTx code{font-size:.9em}.clAns .acts{margin-bottom:0}
+.clAns .clTx{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;max-height:46vh;overflow:auto;font-size:.92rem}.clAns .clTx code{font-size:.9em}.clAns .acts{margin-bottom:0}details.clAns{margin-top:6px}details.clAns summary{cursor:pointer;padding:6px 0}
+.clCode{white-space:normal;border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:8px}.clCode .btn{display:block;margin:0 0 8px auto}.clCode pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem;user-select:text;-webkit-user-select:text}
 .clQ>div{max-width:560px;max-height:calc(100dvh - 40px);overflow:auto;padding-bottom:0}.clQi{border-top:1px solid var(--line);padding:12px 0}.clQi label{display:block;overflow-wrap:anywhere}.clQi textarea{width:100%;box-sizing:border-box;margin-top:8px}.clQo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.clQo .btn{min-height:40px;margin:0;width:auto!important;max-width:100%;white-space:normal;text-align:left}
 .clQa{position:sticky;bottom:0;background:var(--dlg);margin:0 -18px;padding:12px 18px;border-top:1px solid var(--line)}
 #modal #mB.many{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -388,7 +389,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.90.0';
+const APP_VERSION = '1.91.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -410,6 +411,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.91.0", ["Posteingang: Prompts und andere fertige Texte in Claudes Antwort stehen in einem eigenen Kasten mit „Kopieren“. Dazu gibt es „Antwort kopieren“ für den ganzen Text.", "Die letzte Antwort von Claude bleibt lesbar, auch wenn das Issue schon geschlossen ist."]],
   ["1.90.0", ["Push-Nachrichten für dich öffnen in WexApps jetzt die Admin-App an der passenden Stelle: Fehlermeldungen und Antworten von Claude im Posteingang, neue Anmeldungen, geänderte Konten, Backups und Protokoll."]],
   ["1.89.0", ["Claude antworten: Stellt Claude mehrere Fragen, bekommt jede ein eigenes Antwortfeld, bei Ja/Nein-Fragen und festen Möglichkeiten auch zum Antippen. Offene Fragen kannst du leer lassen."]],
   ["1.88.1", ["Push-Liste: „Test-Nachricht“ aus WexApps ergänzt."]],
@@ -1887,7 +1889,18 @@ async function shotOpen(m) {
 const clGuess = m => { const i = String(m.info || ''), k = [[/^WexStunden/, 1], [/^WexUmzug/, 2], [/^We\(x\) Chat/, 3], [/^WexApps/, 4], [/^WexSuperAdmin/, 5]].find(x => x[0].test(i)); return k ? k[1] : 0; };
 const claudeLink = (c, repo) => '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">Issue #' + esc(c.n) + ' in ' + esc(repo) + ' ↗</a>';
 // Claudes Antwort: erst maskieren, dann nur Fett, Code, Überschriften und Listen darstellen
-const claudeMd = t => esc(t).replace(/^#{1,6} +(.*)$/gm, '<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/^(\s*)- \[x\] /gm, '$1☑ ').replace(/^(\s*)- \[ \] /gm, '$1☐ ').replace(/^(\s*)[-*] /gm, '$1• ').replace(/\n{3,}/g, '\n\n');
+const claudeMd0 = t => esc(t).replace(/^#{1,6} +(.*)$/gm, '<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/^(\s*)- \[x\] /gm, '$1☑ ').replace(/^(\s*)- \[ \] /gm, '$1☐ ').replace(/^(\s*)[-*] /gm, '$1• ').replace(/\n{3,}/g, '\n\n');
+// Codeblöcke (``` … ```), z. B. fertige Prompts: eigener Kasten mit „Kopieren“, Inhalt unverändert
+const claudeMd = t => {
+  const B = [], s = String(t || '').replace(/\u0000/g, '').replace(/^[ \t]*(`{3,})[^`\n]*\n([\s\S]*?)(?:\n?^[ \t]*\1`*[ \t]*$|$(?![\s\S]))/gm, (x, f, c) => { B.push(c); return '\u0000' + (B.length - 1) + '\u0000'; });
+  return claudeMd0(s).replace(/\n*\u0000(\d+)\u0000\n*/g, (x, i) => '<div class="clCode"><button type="button" class="btn sm" data-clc>Kopieren</button><pre>' + esc(B[i]) + '</pre></div>');
+};
+async function clCopy(t) { try { await navigator.clipboard.writeText(t); toast('Kopiert'); } catch (e) { toast('Kopieren ging nicht. Bitte Text gedrückt halten und kopieren.'); } }
+document.addEventListener('click', e => { const b = e.target.closest('[data-clc]'); if (b) clCopy(b.parentElement.querySelector('pre').textContent); });
+document.addEventListener('toggle', e => { const d = e.target, id = d.dataset && d.dataset.clo; if (id) (S.clOpen = S.clOpen || {})[id] = d.open; }, true);
+const clCopyBtn = m => '<button type="button" class="btn" data-m="clCopy" data-id="' + m.id + '">Antwort kopieren</button>';
+// Letzte Antwort auch zeigen, wenn Claude gerade weiterarbeitet oder das Issue zu ist (sonst käme man an einen Prompt darin nicht mehr heran)
+const clLast = m => m.claude.ans ? '<details class="clAns" data-clo="' + m.id + '"' + ((S.clOpen || {})[m.id] ? ' open' : '') + '><summary>Letzte Antwort von Claude</summary><div class="clTx">' + claudeMd(m.claude.ans) + '</div><div class="acts">' + clCopyBtn(m) + '</div></details>' : '';
 /* Einzelne Fragen aus Claudes Antwort: [{ q, o: [Möglichkeiten] }]. Bevorzugt der Abschnitt „### Fragen“ (Vorgabe ASKFMT in functions/claude.js),
    dazu alle übrigen Sätze mit Fragezeichen. Codeblöcke und Zitate zählen nicht. */
 function clQs(t) {
@@ -1946,13 +1959,13 @@ function clAsk(m) {   // ein Feld je Frage → fertiger Text fürs Issue oder nu
 const claudeLine = m => { const c = m.claude; if (!c) return '';
   const repo = (CL_REPOS.find(r => r[0] === c.repo) || [, c.repo])[1];
   if (c.st === 'queued') return '<div class="mut" style="margin-top:6px">🤖 Wird an GitHub (' + esc(repo) + ') übergeben …</div>';
-  if (c.st === 'issue') return '<div style="margin-top:6px">🤖 Bei Claude: <a href="' + esc(c.url) + '" target="_blank" rel="noopener">Issue #' + esc(c.n) + ' in ' + esc(repo) + ' ↗</a> <small class="mut">Vorschlag kommt dort als Pull Request – erst dein Merge macht ihn live.</small></div>';
+  if (c.st === 'issue') return '<div style="margin-top:6px">🤖 Bei Claude: <a href="' + esc(c.url) + '" target="_blank" rel="noopener">Issue #' + esc(c.n) + ' in ' + esc(repo) + ' ↗</a> <small class="mut">Vorschlag kommt dort als Pull Request – erst dein Merge macht ihn live.</small></div>' + clLast(m);
   if (c.st === 'reply' || c.st === 'close') return '<div class="mut" style="margin-top:6px">🤖 ' + (c.st === 'reply' ? 'Deine Antwort wird an Claude gesendet' : 'Issue wird geschlossen') + ' …</div>';
-  if (c.st === 'closed') return '<div class="mut" style="margin-top:6px">🤖 Abgeschlossen: ' + claudeLink(c, repo) + '</div>';
+  if (c.st === 'closed') return '<div class="mut" style="margin-top:6px">🤖 Abgeschlossen: ' + claudeLink(c, repo) + '</div>' + clLast(m);
   if (['fix', 'wait', 'fail'].includes(c.st)) return '<div class="reply clAns"><b>🤖 ' + ({ fix: 'Korrektur liegt bereit', wait: 'Claude hat geantwortet', fail: 'Claude kam nicht weiter' })[c.st] + '</b> <small class="mut">' + dtt(c.ansT) + ' · ' + claudeLink(c, repo) + '</small>' +
     (c.ans ? '<div class="clTx">' + claudeMd(c.ans) + '</div>' : '') + (c.err ? '<div style="color:var(--bad,#c0392b)">Nicht gesendet: ' + esc(c.err) + '</div>' : '') +
     '<div class="acts">' + (c.st === 'fix' && /^https:\/\/github\.com\//.test(c.pr || '') ? '<a class="btn pri" href="' + esc(c.pr) + '" target="_blank" rel="noopener">Korrektur prüfen ↗</a>' : '') +
-    '<button class="btn' + (c.st === 'fix' ? '' : ' pri') + '" data-m="clReply" data-id="' + m.id + '">' + (c.st === 'fail' ? 'Claude antworten' : (n => n > 1 ? n + ' Fragen beantworten' : n ? 'Frage beantworten' : c.st === 'fix' ? 'Änderung wünschen' : 'Claude antworten')(clQs(c.ans).length)) + '</button><button class="btn" data-m="clClose" data-id="' + m.id + '">Issue schließen</button></div></div>';
+    '<button class="btn' + (c.st === 'fix' ? '' : ' pri') + '" data-m="clReply" data-id="' + m.id + '">' + (c.st === 'fail' ? 'Claude antworten' : (n => n > 1 ? n + ' Fragen beantworten' : n ? 'Frage beantworten' : c.st === 'fix' ? 'Änderung wünschen' : 'Claude antworten')(clQs(c.ans).length)) + '</button>' + (c.ans ? clCopyBtn(m) : '') + '<button class="btn" data-m="clClose" data-id="' + m.id + '">Issue schließen</button></div></div>';
   return '<div style="margin-top:6px;color:var(--bad,#c0392b)">🤖 Nicht übergeben: ' + esc(c.err || 'Fehler') + '</div>'; };
 let ERR_UI = null;   // Fehler melden mit Screenshot: wexContact({ silent: true })
 async function claudeEdit() {
@@ -3076,6 +3089,7 @@ async function msgAct(a, id) {
     if (r.i !== 0) return; const t = (r.v || '').trim().slice(0, 1000); if (!t) return toast('Bitte eine Antwort schreiben.');
     await u({ reply: t, replyAt: Date.now(), replyBy: S.me, read: true }); logEv('antwortet ' + m.name + ' im Posteingang'); toast('Antwort gespeichert');
   }
+  if (a === 'clCopy') return clCopy(String((m.claude || {}).ans || ''));
   if (a === 'shot') return shotOpen(m);
   if (a === 'claude') {
     claudeCfgLoad(); if (S.claudeCfg && !S.claudeCfg.ghSet) { toast('Zuerst den GitHub-Schlüssel hinterlegen (System → Claude & GitHub).'); return claudeEdit(); }
