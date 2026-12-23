@@ -69,6 +69,7 @@ main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1300px}
 .chg{border-top:1px solid var(--line);padding:6px 0;text-align:left}.chg summary{cursor:pointer;padding:4px 0}.chg ul{margin:4px 0 6px;padding-left:20px;font-size:.9rem}#mT:has(.clv){max-height:60vh;overflow:auto;text-align:left}
 .todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}.todo:first-of-type{border-top:0}
 .todo .t{flex:1;min-width:200px}
+.rsH{margin:16px 0 8px;font-size:1rem}.rsS{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.rsS button{margin:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;font:inherit;color:var(--ink);cursor:pointer}.rsS button.on{border-color:var(--wy);box-shadow:inset 0 0 0 1px var(--wy);background:var(--wy2)}.rsS b,.rsS small{display:block}.rsS small{margin-top:3px;line-height:1.4}.rsL label.off{cursor:default}.rsL label.off b{opacity:.6}
 .rsL label{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}.rsL label:first-child{border-top:0}.rsL span{flex:1;min-width:0}.rsL b,.rsL small{display:block}.rsL small{margin-top:2px;line-height:1.4}.rsL small span{display:inline}.rsL input{width:22px;height:22px;flex:none;margin:0}.rsL em{font-style:normal;font-variant-numeric:tabular-nums}
 .btn{font:inherit;font-size:.85rem;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:6px 11px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--ink)}.btn.pri{background:var(--wy);border-color:var(--wy);color:#141414}.btn.dng{color:var(--pen)}.btn.big{padding:10px 16px;font-size:.95rem}
@@ -399,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.98.0';
+const APP_VERSION = '1.99.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -421,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.99.0", ["Zurücksetzen: fertige Vorschläge für jede App, zum Beispiel „Neue Saison“ oder „Vorjahre aufräumen“.", "Zurücksetzen: Mit „Nur Älteres“ löschst du nur Einträge vor einem Datum.", "Zurücksetzen: Hinweis, wenn Buchungen ohne Kasse gelöscht würden."]],
   ["1.98.0", ["Neu unter Backups: „Zurücksetzen“ für jede App. Auswählen, was gelöscht wird, mit Passwort, automatischem Backup vorher und Fortschritt.", "Backups: „Auf diesen Stand setzen“ stellt bei der Strichliste auch den Zählbeginn der Bestenliste wieder her."]],
   ["1.97.0", ["Kosten: Die zentrale Speicherzeit für private Chats ist eingerechnet, sobald du sie einschaltest.", "Kosten: Oben steht, von wann die Schätzung ist und was zuletzt eingerechnet wurde."]],
   ["1.96.0", ["Backups: Einspielen geht jetzt bei allen Apps direkt hier, auch bei Strichliste und WexStunden.", "Datenschutz: Die Liste der Bestätigungen blockiert das Scrollen nicht mehr.", "Leiste unten und Scrollen: versehentliches Zoomen verschiebt die Seite nicht mehr.", "Lange Texte in den Kacheln der Übersicht sind kleiner und laufen nicht mehr aus dem Rahmen.", "Kosten: Server-Updates bauen nur noch geänderte Funktionen, die Schätzung ist angepasst."]],
@@ -1989,13 +1991,16 @@ function vBackups() {
 
 /* Zurücksetzen je App (Server: functions/reset.js). Was es gibt und wie viele Einträge es sind, liefert der Server,
    hier steht deshalb keine Liste. Ablauf wie in der Strichliste: auswählen, Passwort, Backup, letzte Bestätigung, Fortschritt. */
-const RS = { app: '', d: null, err: '', sel: new Set(), run: null };
+const RS = { app: '', d: null, err: '', sel: new Set(), run: null, before: '', seq: 0 };
+const rsDate = k => { const d = new Date(todayISO() + 'T12:00:00'); if (k === 'year') { d.setMonth(0, 1); } if (k === 'y1') d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('sv-SE'); };
+const rsDe = d => d.split('-').reverse().join('.');
+const rsIsSet = x => RS.before === (x.before ? rsDate(x.before) : '') && x.parts.length === RS.sel.size && x.parts.every(k => RS.sel.has(k));
 const RSAPPS = BKAPPS.filter(a => a[0] !== 'rest').map(a => [a[0], a[0] === 'apps' ? 'WexApps & Gemeinsames' : a[1]]);
 const rsForced = () => { const K = new Set(RS.sel), f = new Map(); for (let n = -1; n !== K.size;) { n = K.size; RS.d.parts.forEach(x => { if (K.has(x.k)) x.needs.forEach(k => { if (!f.has(k)) f.set(k, x.t); K.add(k); }); }); } return { K, f }; };
-async function resetLoad(app) {
-  RS.run = null; RS.app = app; RS.d = null; RS.err = ''; RS.sel = new Set(); render(); if (!app) return;
-  try { const j = await serverBackupCall(app, { op: 'resetInfo', app }); if (RS.app === app) RS.d = j; } catch (e) { console.warn('resetInfo', e); if (RS.app === app) RS.err = e.message; }
-  if (S.view === 'reset') render();
+async function resetLoad(app, before = '', sel = []) {
+  const q = ++RS.seq, same = RS.app === app && RS.d; RS.run = null; RS.app = app; RS.before = before; RS.err = ''; RS.sel = new Set(sel); RS.cnt = true; if (!same) RS.d = null; render(); if (!app) return;
+  try { const j = await serverBackupCall(app, Object.assign({ op: 'resetInfo', app }, before ? { before } : {})); if (q === RS.seq) { RS.d = j; RS.cnt = false; if (before) RS.sel = new Set([...RS.sel].filter(k => (j.parts.find(x => x.k === k) || {}).old)); } } catch (e) { console.warn('resetInfo', e); if (q === RS.seq) { RS.err = e.message; RS.cnt = false; } }
+  if (q === RS.seq && S.view === 'reset' && !RS.run) render();
 }
 function vReset() {
   let h = '<h1>Zurücksetzen</h1>' + subTabs() + '<p class="sub mut">Daten einer App löschen, zum Beispiel vor einer neuen Saison. Vorher legt der Server immer ein Backup an.</p>';
@@ -2011,19 +2016,22 @@ function vReset() {
   if (!RS.d) return h + '<div class="card empty">Einträge werden gezählt …</div>';
   const { K, f } = rsForced();
   if (RS.d.note) h += '<div class="card"><b>' + esc(RS.d.note) + '</b></div>';
-  h += '<div class="card rsL">' + RS.d.parts.map(x => '<label data-rsrow="' + x.k + '"><input type="checkbox" data-rs="' + x.k + '"' + (K.has(x.k) ? ' checked' : '') + (f.has(x.k) ? ' disabled' : '') + '><span><b>' + esc(x.t) + '</b><small class="mut">' + esc(x.d) + (f.has(x.k) ? '<br>Gehört zu „' + esc(f.get(x.k)) + '“.' : '') + (x.nobk ? '<br><span class="warnTxt">Nicht im Backup, danach endgültig weg.</span>' : '') + '</small></span>' + (x.n == null ? '' : '<em class="mut">' + nf(x.n) + '</em>') + '</label>').join('') + '</div>';
+  if ((RS.d.sets || []).length) h += '<h3 class="rsH">Vorschläge</h3><div class="rsS">' + RS.d.sets.map((x, i) => '<button type="button" class="card' + (rsIsSet(x) ? ' on' : '') + '" data-a="rsSet" data-i="' + i + '" aria-pressed="' + rsIsSet(x) + '"><b>' + esc(x.t) + '</b><small class="mut">' + esc(x.d) + '</small></button>').join('') + '</div>';
+  h += '<h3 class="rsH">Zeitraum</h3><div class="hseg subv" role="group" aria-label="Zeitraum"><button type="button" data-a="rsTime" data-v="" class="' + (RS.before ? '' : 'on') + '" aria-pressed="' + !RS.before + '">Alles</button><button type="button" data-a="rsTime" data-v="1" class="' + (RS.before ? 'on' : '') + '" aria-pressed="' + !!RS.before + '">Nur Älteres</button></div>' +
+    (RS.before ? '<div class="bar"><label for="rsBef">Einträge vor dem</label><input type="date" id="rsBef" value="' + RS.before + '" min="2000-01-01"></div>' : '');
+  h += '<h3 class="rsH">Auswahl</h3><div class="card rsL"' + (RS.cnt ? ' aria-busy="true" style="opacity:.55"' : '') + '>' + RS.d.parts.map(x => '<label data-rsrow="' + x.k + '"' + (RS.before && !x.old ? ' class="off"' : '') + '><input type="checkbox" data-rs="' + x.k + '"' + (K.has(x.k) ? ' checked' : '') + (f.has(x.k) || (RS.before && !x.old) ? ' disabled' : '') + '><span><b>' + esc(x.t) + '</b><small class="mut">' + esc(x.d) + (f.has(x.k) ? '<br>Gehört zu „' + esc(f.get(x.k)) + '“.' : '') + (RS.before && !x.old ? '<br>Geht nur komplett' + (x.all ? ', ' + esc(x.all) : '') + '.' : '') + (x.warn && K.has(x.k) && !K.has(x.warn.k) ? '<br><span class="warnTxt">' + esc(x.warn.t) + '</span>' : '') + (x.nobk ? '<br><span class="warnTxt">Nicht im Backup, danach endgültig weg.</span>' : '') + '</small></span>' + (x.n == null || RS.cnt ? '' : '<em class="mut">' + nf(x.n) + '</em>') + '</label>').join('') + '</div>';
   h += '<div class="bar"><button class="btn" data-a="rsAll">Alles anhaken</button><button class="btn" data-a="rsNone"' + (RS.sel.size ? '' : ' disabled data-why="Es ist nichts angehakt."') + '>Nichts</button></div>';
-  return h + '<div class="bar"><button class="btn big dng" data-a="rsGo"' + (K.size ? '' : ' disabled data-why="Bitte zuerst anhaken, was gelöscht werden soll."') + '>' + (K.size ? K.size + ' von ' + RS.d.parts.length + ' zurücksetzen …' : 'Zurücksetzen …') + '</button></div>';
+  return h + '<div class="bar"><button class="btn big dng" data-a="rsGo"' + (RS.cnt ? ' disabled data-why="Einträge werden noch gezählt."' : K.size ? '' : ' disabled data-why="Bitte zuerst anhaken, was gelöscht werden soll."') + '>' + (RS.before ? 'Einträge vor dem ' + rsDe(RS.before) + ' löschen …' : K.size ? K.size + ' von ' + RS.d.parts.length + ' zurücksetzen …' : 'Zurücksetzen …') + '</button></div>';
 }
 async function resetGo() {
-  if (!RS.d || RS.run) return; const app = RS.app, { K } = rsForced(), P = RS.d.parts.filter(x => K.has(x.k)), all = P.length === RS.d.parts.length; if (!P.length) return;
-  const name = RSAPPS.find(a => a[0] === app)[1], lost = P.filter(x => x.nobk && x.n), list = P.map(x => '• ' + x.t + (x.n == null ? '' : ' (' + nf(x.n) + ')')).join('\n');
-  const r = await dialog('Gelöscht wird für alle Mitglieder:\n' + list + '\n\nZur Bestätigung dein Passwort:', ['Weiter', 'Abbrechen'], { title: name + (all ? ' komplett zurücksetzen' : ' zurücksetzen'), input: '', placeholder: 'Passwort', pw: true });
+  if (!RS.d || RS.run || RS.cnt) return; const before = RS.before, app = RS.app, { K } = rsForced(), P = RS.d.parts.filter(x => K.has(x.k)), all = !before && P.length === RS.d.parts.length; if (!P.length) return;
+  const name = RSAPPS.find(a => a[0] === app)[1], lost = P.filter(x => x.nobk && x.n !== 0), warns = P.filter(x => x.warn && !K.has(x.warn.k)).map(x => x.warn.t), list = P.map(x => '• ' + x.t + (x.n == null ? '' : ' (' + nf(x.n) + ')')).join('\n');
+  const r = await dialog('Gelöscht wird für alle Mitglieder' + (before ? ', nur Einträge vor dem ' + rsDe(before) : '') + ':\n' + list + (warns.length ? '\n\nAchtung: ' + warns.join(' ') : '') + '\n\nZur Bestätigung dein Passwort:', ['Weiter', 'Abbrechen'], { title: name + (before ? ' aufräumen' : all ? ' komplett zurücksetzen' : ' zurücksetzen'), input: '', placeholder: 'Passwort', pw: true });
   if (r.i !== 0) return; if (!r.v) return toast('Bitte dein Passwort eingeben');
   const am = await import(FB + 'firebase-auth.js');
   try { await am.reauthenticateWithCredential(auth.currentUser, am.EmailAuthProvider.credential(auth.currentUser.email, r.v)); await auth.currentUser.getIdToken(true); }
   catch (e) { return toast(/network/.test(e.code || '') ? 'Dafür wird Internet benötigt' : /too-many/.test(e.code || '') ? 'Zu viele Versuche, bitte später noch einmal' : 'Passwort falsch, bitte noch einmal eingeben'); }
-  if ((await dialog('Der Server legt zuerst ein Backup an und löscht dann.' + (lost.length ? '\n\nNicht im Backup und danach endgültig weg: ' + lost.map(x => x.t).join(', ') + '.' : ' Zurückholen kannst du alles unter „Backups“ mit „Einspielen“.'), ['Endgültig löschen', 'Abbrechen'], { danger: true, title: name + ' zurücksetzen?' })).i !== 0) return;
+  if ((await dialog('Der Server legt zuerst ein Backup an und löscht dann.' + (lost.length ? '\n\nNicht im Backup und danach endgültig weg: ' + lost.map(x => x.t).join(', ') + '.' : ' Zurückholen kannst du alles unter „Backups“ mit „Einspielen“.'), ['Endgültig löschen', 'Abbrechen'], { danger: true, title: name + (before ? ' aufräumen?' : ' zurücksetzen?') })).i !== 0) return;
   P.forEach((x, i) => { const el = document.querySelector('[data-rsrow="' + x.k + '"]'); if (el && i < 6) setTimeout(() => collapseRow(el), i * 90); });
   const R = { name, s: 'bk', n: 0, total: 0, err: '' }; let tm = 0; const t0 = Date.now();
   const show = () => { if (S.view === 'reset') render(); };
@@ -2031,7 +2039,7 @@ async function resetGo() {
   const poll = async () => { try { const x = (await serverBackupCall(app, { op: 'resetState' })).st; if (x && x.app === app && x.t > t0 - 60000 && R.s !== 'ok' && R.s !== 'err' && x.s === 'del') { R.s = 'del'; R.n = x.n; R.total = x.total; show(); } } catch (e) {} if (R.s !== 'ok' && R.s !== 'err') tm = setTimeout(poll, 2500); };
   tm = setTimeout(poll, 2500);
   let end;
-  try { const j = await serverBackupCall(app, { op: 'reset', app, parts: [...K], confirm: 'LÖSCHEN' }); end = { s: 'ok', n: j.n }; }
+  try { const j = await serverBackupCall(app, { op: 'reset', app, parts: [...K], confirm: 'LÖSCHEN', before }); end = { s: 'ok', n: j.n }; }
   catch (e) {
     console.warn('reset', e);
     // Verbindung weg (Handy gesperrt, kein Netz): Der Server macht weiter, also dort nachsehen
@@ -3351,7 +3359,9 @@ document.addEventListener('click', async e => {
   if (a === 'force_sl' || a === 'force_st' || a === 'force_um' || a === 'force_ch' || a === 'force_ap') return forceApp(a.slice(6));
   if (a === 'force_all') return forceAll();
   if (a === 'bkLoad') return backupList();
-  if (a === 'rsAll' || a === 'rsNone') { RS.sel = new Set(a === 'rsAll' && RS.d ? RS.d.parts.map(x => x.k) : []); return render(); }
+  if (a === 'rsSet') { const x = RS.d && RS.d.sets[+b.dataset.i]; if (!x) return; const v = x.before ? rsDate(x.before) : ''; if (v !== RS.before) return resetLoad(RS.app, v, x.parts); RS.sel = new Set(x.parts); return render(); }
+  if (a === 'rsTime') { const v = b.dataset.v ? RS.before || rsDate('year') : ''; return v === RS.before ? undefined : resetLoad(RS.app, v, [...RS.sel]); }
+  if (a === 'rsAll' || a === 'rsNone') { RS.sel = new Set(a === 'rsAll' && RS.d ? RS.d.parts.filter(x => !RS.before || x.old).map(x => x.k) : []); return render(); }
   if (a === 'rsLoad') return resetLoad(RS.app);
   if (a === 'rsGo') return resetGo();
   if (a === 'logMore') { S.logLim += 400; S.logMore = true; render(); return subLogs(); }
@@ -3519,6 +3529,7 @@ document.addEventListener('change', e => {
   if (t.dataset && t.dataset.ptday) { const d = ptDraft(), n = +t.dataset.ptday; d.days = t.checked ? [...new Set(d.days.concat(n))] : d.days.filter(x => x !== n); d.dirty = true; return render(); }
   if (t.dataset && t.dataset.ptdev) { const k = t.dataset.ptdev, cur = ((S.pushTest || {}).devs || []).filter(x => typeof x === 'string'), nx = t.checked ? [...new Set(cur.concat(k))] : cur.filter(x => x !== k); S.pushTest = Object.assign({}, S.pushTest, { devs: nx }); render(); F.setDoc(F.doc(db, 'config', 'pushtest'), { devs: nx }, { merge: true }).catch(e => toast('Fehler: ' + (e.code || e.message))); return; }
   if (t.dataset && t.dataset.ptapp) { const d = ptDraft(), a = t.dataset.ptapp; d.apps = t.checked ? [...new Set(d.apps.concat(a))] : d.apps.filter(x => x !== a); d.dirty = true; return render(); }
+  if (t.id === 'rsBef') { if (/^20\d\d-\d\d-\d\d$/.test(t.value) && t.value !== RS.before) resetLoad(RS.app, t.value, [...RS.sel]); return; }
   if (t.id === 'rsApp') return resetLoad(t.value);
   if (t.dataset.rs) { t.checked ? RS.sel.add(t.dataset.rs) : RS.sel.delete(t.dataset.rs); return render(); }
   if (t.id === 'slP') { SL.preset = t.value; SL.items = null; return hasLogScope() ? slogLoad() : render(); }
