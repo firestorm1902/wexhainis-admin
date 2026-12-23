@@ -41,7 +41,8 @@ Fünf Bereiche (`NG`/`NGL`): Übersicht · Mitglieder (Mitglieder, Zugriffe, Rec
 
 ## Kosten-Schätzung pflegen
 Mehr → Kosten & Nutzung (`vCosts`, `koCalc`) schätzt die Monatskosten aller Apps. Annahmen und eigene Posten liegen in `prefs/{Super-Admin}.kosten` (nicht in `config/`, das können alle Mitglieder lesen).
-- Neue App: `KO_APPS` und `KO_DEF.apps` ergänzen. Neue oder entfernte Server-Funktion: `KO_FN`; zeitgesteuerte zusätzlich `KO_JOBS`, `KO_RUNS`, `KO_SRVR`.
+- Pflicht bei jeder neuen App und Funktion: Ändert sie die Kosten (Lese-/Schreibvorgänge, Server-Funktionen, Zeitpläne, Dateien, Downloads, bezahlte Dienste), im selben Zug die Schätzung in `wexhainis-admin/index.html` anpassen, `KO_STAND` (Datum, was) setzen und dem Nutzer die Wirkung in Euro nennen – auch wenn es 0 € sind.
+- Neue App: `KO_APPS` und `KO_DEF.apps`. Server-Funktionen: `KO_FN`, `KO_JOBS`, `KO_RUNS`, `KO_SRVR`; Abgleich mit `node tools/kosten.js` (Strichliste). Kostet etwas nur bei eingeschaltetem Schalter, den Schalter mitrechnen (Beispiel `koDmR`). Neuer bezahlter Dienst: eigene Zeile in `koCalc`, Preis nur nach Prüfung auf der Preisseite.
 - Preise stehen in `KP`, `PRICE`, `SPRICE` und nur nach Prüfung auf den Google-Preisseiten ändern.
 - Ein Push auf `functions/` baut nur geänderte Funktionen (`tools/geaendert.js` in der Strichliste). Bau-Minuten kosten über dem Freikontingent: Server-Änderungen trotzdem bündeln.
 
