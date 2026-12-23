@@ -89,3 +89,8 @@ Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core
 
 ## Nur eine Kontoverwaltung (WexApps)
 Ist eine App in WexApps eingebettet (`wexOneAcct()` aus wex-base.js), gibt es Profilbild, Mitgliedsnummer, Passwort, Darstellung, Konto löschen, Abmelden und (bei Weiterleitung, `wexHubRoute(me)`) Benachrichtigungen nur im Konto auf der Startseite von WexApps (`acctOpen`/`wexAcctOpen` in `wexhainis-apps/index.html`). Die App blendet dann den Namens-Knopf oben aus, ihr Reiter „Konto“ heißt „Mehr“ und enthält `wexAcctCard()` plus nur das, was allein diese App betrifft. Eigenständig geöffnet bleibt das volle Konto. Neue Apps und neue Konto-Einstellungen genauso bauen: Allgemeines in WexApps, App-Eigenes unter „Mehr“; auf `wexav` (neues Profilbild) hören und bei Bedarf `window.wexOut`/`wexOutWarn` setzen.
+
+## Offline-Standard (gilt für alle Apps, auch neue)
+- Service Worker löscht beim Aktivieren **nur eigene** alte Caches (Namens-Präfix der App), nie alles: alle Apps teilen sich den Speicher von `firestorm1902.github.io`. Vorab gesichert werden App-Seite, WexCore (`WEXCORE`) und Firebase; offline zuerst aus dem eigenen Cache lesen.
+- Netzanzeige mit `wexNetT(online)` aus dem Kern, neu zeichnen bei `online`, `offline` und `wexpend` (zählt wartende Einträge, auch nach Neustart). Neue Hintergrund-Schreibvorgänge („gelesen“, „zuletzt da“) in `pendOk` im Kern ausnehmen.
+- Schreibvorgänge an Knöpfen über `wexSend(fn, late)` abwarten, damit ohne Netz nichts hängt. Transaktionen gehen offline nicht: vorher eine klare Meldung zeigen.

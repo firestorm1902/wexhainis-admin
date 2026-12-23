@@ -1,12 +1,13 @@
 // Bei jeder Änderung hochzählen (gleich wie APP_VERSION in index.html)
-const VERSION = '1.106.0';
+const VERSION = '1.107.0';
 const CACHE = 'verwaltung-' + VERSION;
 const FBC = 'verwaltung-firebase';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon-32.png', './icon.svg'];
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
+const WEXCORE = ['wex-core.css', 'wex-base.js', 'wex-core.js'].map(f => '/wexhainis-stundentracker/core/' + f);   // gemeinsame Bausteine, schon beim ersten Öffnen sichern
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL).then(() => Promise.all(WEXCORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FBC).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('verwaltung-') && k !== CACHE && k !== FBC).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Nur eigene Dateien: erst Netz (immer aktuell), offline aus dem Cache. Firebase-Daten laufen nie über den Cache.
 self.addEventListener('fetch', e => {
@@ -23,5 +24,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request, core ? { cache: 'no-cache' } : undefined).then(r => {
     if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); }
     return r;
-  }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
+  }).catch(() => caches.open(CACHE).then(c => c.match(e.request)).then(r => r || caches.match(e.request)).then(r => r || caches.match('./index.html'))));
 });
