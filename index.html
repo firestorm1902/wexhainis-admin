@@ -400,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.109.0';
+const APP_VERSION = '1.110.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -422,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.110.0", ["We(x) Chat: Neue Schalter für Videos und Gesichtsfilter unter Einstellungen, anfangs aus.", "Kosten & Nutzung rechnet Videos mit, sobald sie an sind."]],
   ["1.109.0", ["We(x) Chat: Unter Einstellungen schaltest du Snaps, Storys, Fotos bearbeiten und Flammen einzeln ein. Anfangs ist alles aus.", "Kosten, Push-Liste und Zurücksetzen (Storys) angepasst."]],
   ["1.108.0", ["Kosten & Nutzung: Die geteilten Soundboards aus deiner App Tonfang sind eingerechnet. Die Annahme (Links im Monat) änderst du unter „Server & Speicher“."]],
   ["1.107.0", ["Ohne Netz: Oben steht, wie viele Änderungen noch warten.", "Behoben: Ein Update von Strichliste, Stundentracker oder WexSuperAdmin löscht nicht mehr die Offline-Kopien der anderen Apps."]],
@@ -1807,15 +1808,17 @@ const KP = { fsGb: 0.117, cpu: 0.0000336, mem: 0.0000035, req: 0.4, cpu1: 0.0000
 const CH_F = [['fSnap', '👻 Snaps', 'Fotos in Einzel- und Gruppenchats, die man nur einmal ansehen kann. Danach löscht sie der Server. Screenshots lassen sich in einer Web-App weder verhindern noch melden.'],
   ['fStory', 'Storys', 'Foto für 24 Stunden. Beim Posten wählt man: alle, eigene Gruppe oder bestimmte Personen. Auswahl-Storys anderer kannst auch du nicht sehen. Moderatoren können gemeldete Storys löschen.'],
   ['fEdit', 'Fotos bearbeiten', 'Vor dem Senden malen, Text, Sticker und Farbfilter.'],
+  ['fVideo', '🎬 Videos', 'Bis 10 Sekunden, in Chats, Snaps und Storys. Aufnehmen in der App oder aus der Galerie. Jedes Video braucht bis zu 1 MB Speicher.'],
+  ['fFace', '🐝 Gesichtsfilter', '12 Filter in der Kamera der App (Wespe, Hexe, Hund, Clown …), für Fotos und mit „Videos“ auch für Videos. Die Erkennung läuft nur auf dem Gerät. Beim ersten Mal lädt jeder etwa 13 MB.'],
   ['fFire', '🔥 Flammen', 'Zählt im Einzelchat die Tage in Folge, an denen sich beide geschrieben haben. Zu sehen ab 3 Tagen. Nach dem Einschalten zählt der Server spätestens nach 5 Minuten mit.']];
 const KO_JOBS = 18, KO_FN = 74, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
-const KO_STAND = ['2026-12-23', 'We(x) Chat: Snaps, Storys und Flammen'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
+const KO_STAND = ['2026-12-23', 'We(x) Chat: Videos und Gesichtsfilter'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
 const KO_APPS = [['sl', 'Strichliste', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['ap', 'WexApps', u => u.apps === true]];
 const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und Mitglied (Busplätze, Mitgliederliste im Chat)
 const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
 const KO_DEF = { n: '', rate: 1.069, vat: 19, budget: '', cr: 1, cw: 1,
   apps: { sl: { o: 0.3, r: 100, w: 4 }, st: { o: 0.1, r: 60, w: 1 }, um: { o: 0.1, r: 40, w: 1 }, ch: { o: 3, r: 85, w: 4 }, ap: { o: 1, r: 45, w: 1 } },
-  fest: { p: 50, r: 400, w: 40 }, srv: { bk: '', adm: 5000, sec: 0.5, mem: 0.3, dbGb: 0.2, stGb: 1, outGb: 1, arGb: 2, bmin: 0.8, bfn: 17, dm: 100, tf: 20 }, sc: {}, items: [] };
+  fest: { p: 50, r: 400, w: 40 }, srv: { bk: '', adm: 5000, sec: 0.5, mem: 0.3, dbGb: 0.2, stGb: 1, outGb: 1, arGb: 2, bmin: 0.8, bfn: 17, dm: 100, tf: 20, vid: 60 }, sc: {}, items: [] };
 const KO = { sv: null, d: null, ok: false, sel: 'normal' };
 const koNum = (v, max) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.min(n, max || 1e9) : 0; };
 function koCfg() {
@@ -1836,6 +1839,8 @@ function koUsers(c) {
 const koDmR = c => +((S.chat && S.chat.cfg) || {}).dmKeep > 0 ? 48 * koNum(c.srv.dm) : 0;
 // Tonfang (eigene App ohne Vereinskonten, Sammlung tfShare): je Link im Monat im Schnitt 4 Teile zu 0,9 MB, 5-mal geöffnet, nach 30 Tagen gelöscht
 const KO_TF = { w: 4, r: 20, gb: 0.0035 };
+// We(x) Chat Videos (nur mit Schalter fVideo): je Video etwa 0,7 MB, gerechnet mit den Videos eines Jahres. Herunterladen: 10 GB im Monat frei
+const KO_VID = 0.0084, koVid = c => ((S.chat && S.chat.cfg) || {}).fVideo === true ? koNum(c.srv.vid) * KO_VID : 0;
 const koBkDocs = c => String(c.srv.bk) !== '' ? koNum(c.srv.bk) : BKAPPS.reduce((a, b) => a + (+(bkLast(b[0]) || {}).n || 0), 0) || 10000;
 // Lese-/Schreibvorgänge eines Tages: je App, dazu Server und Verwaltung
 function koDay(c, sc, fest) {
@@ -1850,7 +1855,7 @@ function koCalc(c, k) {
   const sc = c.sc[k], fd = Math.min(30, koNum(sc.fest)), nd = koDay(c, sc), xd = koDay(c, sc, true), s = c.srv;
   const day = d => Math.max(0, d.r - QUOTA.r) * PRICE.r / 1e5 + Math.max(0, d.w - QUOTA.w) * PRICE.w / 1e5;
   const W = nd.w * (30 - fd) + xd.w * fd, runs = KO_RUNS * 30 + W * 0.5, cpu = runs * koNum(s.sec), P = [];
-  P.push(['fs', 'Datenbank', day(nd) * (30 - fd) + day(xd) * fd + Math.max(0, koNum(s.dbGb) + koNum(s.tf) * KO_TF.gb - 1) * KP.fsGb, nf(Math.round(nd.r)) + ' Lesevorgänge am Tag' + (fd ? ', an Festtagen ' + nf(Math.round(xd.r)) : '') + '; frei sind ' + nf(QUOTA.r)]);
+  P.push(['fs', 'Datenbank', day(nd) * (30 - fd) + day(xd) * fd + Math.max(0, koNum(s.dbGb) + koNum(s.tf) * KO_TF.gb + koVid(c) - 1) * KP.fsGb, nf(Math.round(nd.r)) + ' Lesevorgänge am Tag' + (fd ? ', an Festtagen ' + nf(Math.round(xd.r)) : '') + '; frei sind ' + nf(QUOTA.r)]);
   P.push(['run', 'Server-Funktionen', koRunUsd(cpu, cpu * koNum(s.mem), runs), nf(Math.round(runs)) + ' Läufe, ' + nf(Math.round(cpu)) + ' Rechen-Sekunden; frei sind etwa ' + nf(KP.fCpu)]);
   P.push(['job', 'Geplante Aufgaben', Math.max(0, KO_JOBS - KP.fJob) * KP.job, KO_JOBS + ' Zeitpläne (Push nachsenden, Backups …), ' + KP.fJob + ' frei, je ' + usd(KP.job)]);
   P.push(['st', 'Dateien & Backups', koNum(s.stGb) * SPRICE.gb + 0.02 + koNum(s.outGb) * KP.out, nf(koNum(s.stGb)) + ' GB belegt, ' + nf(koNum(s.outGb)) + ' GB heruntergeladen']);
@@ -1900,7 +1905,7 @@ function koForm() {
     box('sc', ['Szenarien', 'Was unterscheidet die vier Monate?'], KO_SC.map(([k, n]) => '<h3 class="kh">' + n + '</h3>' + g(I('sc.' + k + '.f', 'Nutzung (1 = normal)', c.sc[k].f) + I('sc.' + k + '.fest', 'Festtage im Monat', c.sc[k].fest) + I('sc.' + k + '.dep', 'Server-Updates', c.sc[k].dep))).join('')) +
     box('apps', ['Nutzung je App', 'Wie oft und wie viel?'], KO_APPS.map(([k, n]) => '<h3 class="kh">' + n + ' <small>' + nf(Math.round(U0[k])) + ' Mitglieder</small></h3>' + g(I('apps.' + k + '.o', 'Öffnen je Mitglied und Tag', c.apps[k].o) + I('apps.' + k + '.r', 'Lesen je Öffnen', c.apps[k].r) + I('apps.' + k + '.w', 'Schreiben je Öffnen', c.apps[k].w))).join('') +
       '<h3 class="kh">Festtag in der Strichliste</h3>' + g(I('fest.p', 'Dabei in %', c.fest.p) + I('fest.r', 'Lesen je Person', c.fest.r) + I('fest.w', 'Schreiben je Person', c.fest.w)) + '<h3 class="kh">Korrektur aus der Messung</h3>' + g(I('cr', 'Faktor Lesen', c.cr) + I('cw', 'Faktor Schreiben', c.cw))) +
-    box('srv', ['Server &amp; Speicher', 'Backups, Dateien, Funktionen'], g(I('srv.bk', 'Dokumente im nächtlichen Backup', c.srv.bk, nf(koBkDocs(c))) + I('srv.adm', 'Lesen je Tag durch die Verwaltung', c.srv.adm) + I('srv.dm', 'Einzelchats im Chat (zählt nur mit zentraler Speicherzeit)', c.srv.dm) + I('srv.tf', 'Tonfang: geteilte Soundboards (Links) im Monat', c.srv.tf) + I('srv.sec', 'Sekunden je Server-Lauf', c.srv.sec) + I('srv.mem', 'Arbeitsspeicher je Lauf in GB', c.srv.mem) + I('srv.bfn', 'Funktionen je Server-Update (höchstens ' + KO_FN + ')', c.srv.bfn) + I('srv.bmin', 'Bau-Minuten je Funktion', c.srv.bmin) + I('srv.dbGb', 'Datenbank in GB', c.srv.dbGb) + I('srv.stGb', 'Dateien und Backups in GB', c.srv.stGb) + I('srv.outGb', 'Downloads in GB je Monat', c.srv.outGb) + I('srv.arGb', 'Programmpakete in GB', c.srv.arGb))) +
+    box('srv', ['Server &amp; Speicher', 'Backups, Dateien, Funktionen'], g(I('srv.bk', 'Dokumente im nächtlichen Backup', c.srv.bk, nf(koBkDocs(c))) + I('srv.adm', 'Lesen je Tag durch die Verwaltung', c.srv.adm) + I('srv.dm', 'Einzelchats im Chat (zählt nur mit zentraler Speicherzeit)', c.srv.dm) + I('srv.tf', 'Tonfang: geteilte Soundboards (Links) im Monat', c.srv.tf) + I('srv.vid', 'Videos im Chat je Monat (zählt nur, wenn Videos an sind)', c.srv.vid) + I('srv.sec', 'Sekunden je Server-Lauf', c.srv.sec) + I('srv.mem', 'Arbeitsspeicher je Lauf in GB', c.srv.mem) + I('srv.bfn', 'Funktionen je Server-Update (höchstens ' + KO_FN + ')', c.srv.bfn) + I('srv.bmin', 'Bau-Minuten je Funktion', c.srv.bmin) + I('srv.dbGb', 'Datenbank in GB', c.srv.dbGb) + I('srv.stGb', 'Dateien und Backups in GB', c.srv.stGb) + I('srv.outGb', 'Downloads in GB je Monat', c.srv.outGb) + I('srv.arGb', 'Programmpakete in GB', c.srv.arGb))) +
     box('own', ['Eigene Posten', c.items.length ? c.items.length + (c.items.length === 1 ? ' Posten' : ' Posten') : 'z. B. Claude-Abo, Domain'], c.items.map((x, i) => '<div class="koI"><label class="vf"><b>Name</b><input id="ko_i' + i + 'n" data-koi="' + i + '" data-f="name" maxlength="40" value="' + esc(x.name || '') + '"></label>' + g('<label class="vf"><b>Betrag in €</b><input id="ko_i' + i + 'a" data-koi="' + i + '" data-f="amt" inputmode="decimal" maxlength="10" value="' + esc(String(x.amt == null ? '' : x.amt).replace('.', ',')) + '"></label><label class="vf"><b>Zeitraum</b><select id="ko_i' + i + 'p" data-koi="' + i + '" data-f="per"><option value="m">im Monat</option><option value="y"' + (x.per === 'y' ? ' selected' : '') + '>im Jahr</option></select></label>') + '<div class="acts"><button class="btn dng" data-a="koDel" data-id="' + i + '">Entfernen</button></div></div>').join('') + '<div class="acts"><button class="btn" data-a="koAdd">Posten hinzufügen</button></div>') +
     '<div class="acts"><button class="btn pri" id="koSave" data-a="koSave"' + (KO.d ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button><button class="btn" data-a="koReset">Standardwerte</button></div>';
 }
@@ -2644,7 +2649,7 @@ document.addEventListener('change', e => { const t = e.target; if (t && (t.id ==
    Felder: [App, Empfänger-Gruppe, Titel, Wann, Empfänger, nachgesendet (bis das Gerät sie anzeigt)] */
 const PUSH_STAND = '2026-12-23';
 const PUSH_LIST = [
-  ['ch', 'mit', 'We(x) Chat: neue Nachricht', 'Neue Nachricht in einem Einzel- oder Gruppenchat, Vereinskanal oder in „Ankündigungen“. Titel: Absender bzw. Chat-Name. Snaps kommen ohne Vorschau („👻 Snap“), Storys und Flammen lösen keine Push aus. Auch für „Später senden“: Der Server schickt geplante Nachrichten zur gewählten Zeit (jede Minute geprüft), dann kommt diese Push. Nicht an stummgeschaltete Chats (außer man wird mit @Name erwähnt) und nicht, wenn man den Chat gerade offen hat. Umfragen kommen als „📊 Frage“. Pro Chat wird die Benachrichtigung ersetzt statt gestapelt.', 'alle Mitglieder des Chats außer dem Absender'],
+  ['ch', 'mit', 'We(x) Chat: neue Nachricht', 'Neue Nachricht in einem Einzel- oder Gruppenchat, Vereinskanal oder in „Ankündigungen“. Titel: Absender bzw. Chat-Name. Videos erscheinen als „🎬 Video“. Snaps kommen ohne Vorschau („👻 Snap“), Storys und Flammen lösen keine Push aus. Auch für „Später senden“: Der Server schickt geplante Nachrichten zur gewählten Zeit (jede Minute geprüft), dann kommt diese Push. Nicht an stummgeschaltete Chats (außer man wird mit @Name erwähnt) und nicht, wenn man den Chat gerade offen hat. Umfragen kommen als „📊 Frage“. Pro Chat wird die Benachrichtigung ersetzt statt gestapelt.', 'alle Mitglieder des Chats außer dem Absender'],
   ['ch', 'adm', '⚠️ Meldung in We(x) Chat', 'Ein Mitglied meldet eine Nachricht (Grund, Text der Nachricht). Tippen öffnet in We(x) Chat die Verwaltung mit den Meldungen.', 'Chat-Moderatoren und Super-Admin'],
   ['ch', 'mit', 'We(x) Chat: Nachricht bearbeitet (✏️, still)', 'Die letzte Nachricht eines Chats wird bearbeitet: Die vorhandene Benachrichtigung wird ohne Ton mit dem neuen Text ersetzt.', 'Empfänger, die den Chat noch nicht gelesen haben'],
   ['sl', 'mit', '✅ Freigeschaltet', 'Ein Admin schaltet die Anmeldung frei.', 'das Mitglied', 1],
@@ -3071,7 +3076,7 @@ function vVerein() {
     '<div class="card"><h2>Gruppen</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Für Zugriffe, Bestenliste und die Gruppenkanäle im Chat. Wer in welcher Gruppe ist, stellst du beim Mitglied ein.</p>' +
       groups().map(g => '<div class="todo veG"><input id="veg_' + esc(g.id) + '" data-veg="' + esc(g.id) + '" value="' + esc(g.name) + '" maxlength="40" aria-label="Name der Gruppe"><small class="mut">' + U.filter(u => u.grp === g.id).length + ' Pers.</small><button class="btn dng" data-a="veGDel" data-id="' + esc(g.id) + '">Löschen</button></div>').join('') +
       '<div class="todo veG"><input id="veGNew" maxlength="40" placeholder="Neue Gruppe" aria-label="Neue Gruppe"><button class="btn" data-a="veGAdd">Hinzufügen</button></div></div>' +
-    '<div class="card"><h2>We(x) Chat: Zusatzfunktionen</h2>' + CH_F.map(([k, t, d]) => '<label class="veK"><input type="checkbox" class="wsw" data-chf="' + k + '"' + (((S.chat || {}).cfg || {})[k] === true ? ' checked' : '') + '> ' + t + '</label><p class="mut" style="margin:2px 0 12px;font-size:.88rem">' + d + '</p>').join('') + '<p class="mut" style="margin:0;font-size:.88rem">Gilt sofort für alle im Chat. Beim Ausschalten bleiben gesendete Snaps lesbar, Storys sind unsichtbar und laufen ab. Vor dem Einschalten von Snaps, Storys oder Flammen am besten unter Datenschutz eine neue Fassung veröffentlichen.</p></div>' +
+    '<div class="card"><h2>We(x) Chat: Zusatzfunktionen</h2>' + CH_F.map(([k, t, d]) => '<label class="veK"><input type="checkbox" class="wsw" data-chf="' + k + '"' + (((S.chat || {}).cfg || {})[k] === true ? ' checked' : '') + '> ' + t + '</label><p class="mut" style="margin:2px 0 12px;font-size:.88rem">' + d + '</p>').join('') + '<p class="mut" style="margin:0;font-size:.88rem">Gilt sofort für alle im Chat. Beim Ausschalten bleiben gesendete Snaps lesbar, Storys sind unsichtbar und laufen ab. Vor dem Einschalten am besten unter Datenschutz eine neue Fassung veröffentlichen.</p></div>' +
     '<div class="card"><h2>Spitznamen</h2><label class="veK"><input type="checkbox" class="wsw" data-nicksw' + ((S.nameCfg || {}).nick === true ? ' checked' : '') + '> Mitglieder dürfen sich einen Spitznamen geben</label><p class="mut" style="margin:6px 0 0;font-size:.88rem">Gilt in allen Apps. Der Spitzname steht groß, der Name (bei „Nur Vorname“ der Vorname) klein darunter. Push-Nachrichten, Verwaltung und Kasse nutzen den echten Namen. Beim Ausschalten bleiben die Spitznamen gespeichert, aber unsichtbar.</p></div>' +
     '<div class="card"><h2>Links zu anderen Apps</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Kacheln in Strichliste und Stundentracker. In WexApps erscheinen sie nicht, dort wechselt man über die Leiste.</p>' +
       '<label class="veK"><input type="checkbox" class="wsw" data-val="login"' + (al.login ? ' checked' : '') + '> auf der Anmeldeseite zeigen</label><label class="veK"><input type="checkbox" class="wsw" data-val="home"' + (al.home ? ' checked' : '') + '> nach dem Anmelden auf der Startseite zeigen</label>' +
