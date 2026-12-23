@@ -39,6 +39,12 @@ Fünf Bereiche (`NG`/`NGL`): Übersicht · Mitglieder (Mitglieder, Zugriffe, Rec
 - Übersicht: zuerst „Zu erledigen“ (alles, was eine Entscheidung braucht, gehört dort hinein), dann vier Zahlen, dann je App ein Klappkasten (`appBox`) mit einer Zeile Zusammenfassung. Kacheln führen in die passende Ansicht oder mit `app:Kürzel` in die App.
 - Einstellungen, die für alle Apps gelten, kommen unter Mehr → Einstellungen (`vVerein`).
 
+## Kosten-Schätzung pflegen
+Mehr → Kosten & Nutzung (`vCosts`, `koCalc`) schätzt die Monatskosten aller Apps. Annahmen und eigene Posten liegen in `prefs/{Super-Admin}.kosten` (nicht in `config/`, das können alle Mitglieder lesen).
+- Neue App: `KO_APPS` und `KO_DEF.apps` ergänzen. Neue oder entfernte Server-Funktion: `KO_FN`; zeitgesteuerte zusätzlich `KO_JOBS`, `KO_RUNS`, `KO_SRVR`.
+- Preise stehen in `KP`, `PRICE`, `SPRICE` und nur nach Prüfung auf den Google-Preisseiten ändern.
+- Jeder Push auf `functions/` baut alle Funktionen neu (Bau-Minuten kosten über dem Freikontingent): Server-Änderungen möglichst bündeln.
+
 ## Push-Liste in der Admin-App pflegen
 Alle Push-Nachrichten der Wex-Apps stehen in WexSuperAdmin unter Nachrichten → Push → Liste (`PUSH_LIST` und `PUSH_STAND` in `wexhainis-admin/index.html`). Wird eine Push hinzugefügt, geändert (Titel, Anlass, Empfänger, Nachsenden) oder entfernt – egal in welcher App oder in `wexhainis-strichliste/functions/` –, im selben Zug die Liste anpassen, `PUSH_STAND` auf das heutige Datum setzen und die Admin-App wie üblich mit Version und Changelog veröffentlichen.
 

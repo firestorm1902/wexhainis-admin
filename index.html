@@ -157,7 +157,8 @@ html.nmenu.oh body{padding-top:32vh}
 .hseg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-top:4px}
 .hseg button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:.88rem;padding:9px 6px;cursor:pointer}
 .hseg button.on{background:var(--wy);color:#141414}.subv{margin:10px 0 14px;max-width:460px}.subv button{min-height:44px}
-.coll2 .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-bottom:0}.hoS{flex:1;min-width:0}.hoS small{display:block;font-weight:400;font-size:.86rem;color:var(--mu)}
+.coll2 .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-bottom:0}.koG{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px;align-items:end}.koR{align-items:flex-start}.koE{white-space:nowrap;font-variant-numeric:tabular-nums}.kpi.koOn{border-color:var(--wy);box-shadow:inset 0 0 0 2px var(--wy)}.koI{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
+.hoS{flex:1;min-width:0}.hoS small{display:block;font-weight:400;font-size:.86rem;color:var(--mu)}
 @media (max-width:860px){
   .wrap{display:block}
   aside{width:auto;display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:52px;z-index:15}
@@ -363,7 +364,7 @@ html.wex-emb header{padding-top:10px}
       <button data-v="versions">Versionen &amp; Update</button>
       <button data-v="backups">Backups</button>
       <button data-v="log">Protokoll</button>
-      <button data-v="usage">Nutzung &amp; Kosten <span class="badge" id="nbUsage" hidden></span></button>
+      <button data-v="costs">Kosten &amp; Nutzung <span class="badge" id="nbUsage" hidden></span></button>
       <button data-v="links">Links &amp; Hilfe</button>
       <button data-v="konto">Mein Konto</button>
     </aside>
@@ -396,7 +397,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.94.0';
+const APP_VERSION = '1.95.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -418,6 +419,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.95.0", ["Mehr → Kosten & Nutzung: Schätzung, was alle Apps im Monat kosten, mit vier Szenarien und Anteil je App.", "Alle Annahmen lassen sich ändern (Mitglieder, Nutzung, Festtage, Budget, eigene Posten wie Abos). Mit Google verbunden, übernimmt ein Knopf die gemessenen Werte."]],
   ["1.94.0", ["Neu geordnet, fünf Bereiche: Übersicht, Mitglieder, Nachrichten, Abrechnung und Mehr.", "Übersicht: Zu erledigen steht jetzt ganz oben, darunter die wichtigsten Zahlen und jede App zum Aufklappen. Kacheln öffnen direkt die passende App.", "Push (Tests, Zustand, Liste) und Protokoll (Apps, Server) sind je ein Menüpunkt mit Reitern.", "Mehr → Einstellungen: Ansprechpartner, Gruppen, App-Links, Intro und Claude an einer Stelle. Versionen & Update hat eine eigene Seite, Mein Konto findest du auch oben über deinen Namen."]],
   ["1.93.0", ["Neu: Datenschutz für alle Apps an einer Stelle (Mitglieder → Datenschutz): Angaben, Zusätze je App, Vorschau, neue Fassung und wer was bestätigt hat, mit Erinnern.", "Neu: Verein & Kontakt (System): Ansprechpartner, Gruppen und Links zu anderen Apps. Das war bisher in Strichliste und Stundentracker."]],
   ["1.92.0", ["Push-Tests auch für We(x) Chat und WexApps: Test-Push, Geräteauswahl, Nachsenden, Empfang und Messung.", "Mitglieder-Nachricht simulieren: auch wie aus We(x) Chat, WexUmzug und WexApps.", "Test-Push an ein Mitglied prüft We(x) Chat mit; Chat-Geräte stehen in der Geräteliste und lassen sich entfernen."]],
@@ -876,6 +878,7 @@ function start() {
   unsub.rechn = F.onSnapshot(c('rechnungen'), s => { S.rechn = docs(s); render(); }, e => console.warn('Rechnungen', e));
   unsub.belege = F.onSnapshot(c('belege'), s => { S.belege = docs(s); render(); }, e => console.warn('Belege', e));
   unsub.cfgApp = F.onSnapshot(F.doc(db, 'config', 'app'), s => { S.appCfg.sl = s.exists() ? s.data() : null; render(); }, e => console.warn('config/app', e));
+  unsub.kosten = F.onSnapshot(F.doc(db, 'prefs', S.user.uid), s => { KO.sv = s.exists() && s.data().kosten || null; KO.ok = true; if (!KO.d) render(); }, e => { console.warn('Kosten', e); KO.ok = true; render(); });
   unsub.cfgUsage = F.onSnapshot(F.doc(db, 'config', 'usage'), s => { U.clientId = s.exists() ? (s.data().clientId || '') : ''; render(); }, e => console.warn('config/usage', e));
   unsub.cfgBackup = F.onSnapshot(F.doc(db, 'config', 'backup'), s => { BK.cfg = s.exists() ? s.data() : null; render(); }, e => console.warn('config/backup', e));
   // WexStunden (ab 1.21/1.23): eigenes Protokoll (stdlog), eigene Push-Kennungen (stdPushTokens), eigener Backup-Stand (config/stdbackup)
@@ -1065,7 +1068,7 @@ const A = {
 };
 
 /* ---------- Rendering ---------- */
-const SUBV = { pushtests: [['pushtests', 'Tests'], ['pushstat', 'Zustand'], ['pushlist', 'Liste']], log: [['log', 'Apps'], ['slog', 'Server']] };
+const SUBV = { pushtests: [['pushtests', 'Tests'], ['pushstat', 'Zustand'], ['pushlist', 'Liste']], log: [['log', 'Apps'], ['slog', 'Server']], costs: [['costs', 'Kosten'], ['usage', 'Messung']] };
 const navOf = v => Object.keys(SUBV).find(k => SUBV[k].some(x => x[0] === v)) || v;
 const subTabs = () => '<div class="hseg subv" role="group" aria-label="Ansicht">' + SUBV[navOf(S.view)].map(([v, l]) => '<button type="button" data-go="' + v + '" class="' + (v === S.view ? 'on' : '') + '" aria-pressed="' + (v === S.view) + '">' + l + '</button>').join('') + '</div>';
 function renderNow() {
@@ -1089,7 +1092,7 @@ function renderNow() {
   document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === navOf(S.view)));
   navGroups(); navPill(); ndNotice();
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, priv: vPriv, verein: vVerein, versions: vVersions, pushstat: vPushStat, konto: vKonto }[S.view];
+  const V = { home: vHome, recon: vRecon, kasse: vKasse, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, priv: vPriv, verein: vVerein, versions: vVersions, pushstat: vPushStat, costs: vCosts, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   /* 1.73.0: Aufgeklapptes und Scrollposition beim Neuzeichnen behalten (WexBase wexKeepUI) */
   const draw = () => { $('main').innerHTML = errBox() + V(); autoColl(); };
@@ -1658,6 +1661,7 @@ async function usageLoad(quiet) {
     ['r', 'w', 'd'].forEach(k => out[k].forEach(p => { const ds = quotaDayStart(p.t - 1); if (days[ds]) days[ds][k] += p.v; }));
     for (let h = 23; h >= 0; h--) { const e = now - h * 3600e3; const b = { t: e, r: 0, w: 0, d: 0 }; ['r', 'w', 'd'].forEach(k => out[k].forEach(p => { if (p.t > e - 3600e3 && p.t <= e) b[k] += p.v; })); hours.push(b); }
     U.data = { today: days[d0], days, d0, hours }; U.t = now; U.err = null;
+    try { U.run = await runLoad(now); } catch (e) { console.warn('Server-Nutzung', e); U.run = null; }
     try { U.storage = await storageLoad(now); U.storageErr = null; } catch (e) { console.warn('Storage-Nutzung', e); U.storageErr = e.message; }
   } catch (e) {
     console.warn('Nutzung', e);
@@ -1675,7 +1679,7 @@ function usageBars(T) {
 }
 function vUsage() {
   const reset = new Date(quotaDayStart(Date.now()) + 864e5);
-  let h = '<h1>Nutzung & Kontingent</h1><p class="sub mut">Firestore-Nutzung des Projekts <code>' + esc(PROJECT_ID) + '</code> mit dem täglichen Freikontingent: pro Tag ' + nf(QUOTA.r) + ' Lese-, ' + nf(QUOTA.w) + ' Schreib- und ' + nf(QUOTA.d) + ' Löschvorgänge kostenlos, darüber wird abgerechnet (Blaze-Tarif). Der Tag wird um Mitternacht pazifischer Zeit zurückgesetzt – nächstes Mal <b>' + reset.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr</b>. Die Zahlen kommen von Google mit einigen Minuten Verzögerung.</p>';
+  let h = '<h1>Kosten &amp; Nutzung</h1>' + subTabs() + '<p class="sub mut">Firestore-Nutzung des Projekts <code>' + esc(PROJECT_ID) + '</code> mit dem täglichen Freikontingent: pro Tag ' + nf(QUOTA.r) + ' Lese-, ' + nf(QUOTA.w) + ' Schreib- und ' + nf(QUOTA.d) + ' Löschvorgänge kostenlos, darüber wird abgerechnet (Blaze-Tarif). Der Tag wird um Mitternacht pazifischer Zeit zurückgesetzt – nächstes Mal <b>' + reset.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr</b>. Die Zahlen kommen von Google mit einigen Minuten Verzögerung.</p>';
   if (!U.clientId) {
     h += '<div class="card"><h2>Einmalig einrichten</h2><p>Die Nutzungszahlen liegen in Google Cloud Monitoring. Dafür braucht diese Seite eine Anmeldung mit dem Google-Konto, dem das Firebase-Projekt gehört (nur Leserecht).</p>' +
       '<ol style="padding-left:20px;line-height:1.6"><li><a href="https://console.cloud.google.com/apis/library/monitoring.googleapis.com?project=' + PROJECT_ID + '" target="_blank" rel="noopener">Cloud Monitoring API aktivieren</a></li>' +
@@ -1727,6 +1731,128 @@ function vUsage() {
   } else h += '<div class="empty">Wird mit den Nutzungszahlen geladen …</div>';
   h += '</div>';
   return h;
+}
+
+/* ---------- Kosten: Schätzung für alle Apps, anpassbar ----------
+   Rechnet aus Annahmen (KO_DEF, je Szenario KO_SC) die Monatskosten aller Google-Dienste und nimmt eigene Posten dazu.
+   Gespeichert in prefs/{Super-Admin}.kosten, weil config/ für alle Mitglieder lesbar ist. Preise: Google-Preisseiten 12/2026, europe-west3, USD netto.
+   Neue App: Zeile in KO_APPS, Annahmen in KO_DEF.apps. Neue zeitgesteuerte Funktion: KO_JOBS und KO_RUNS anpassen. */
+const KP = { fsGb: 0.117, cpu: 0.0000336, mem: 0.0000035, req: 0.4, cpu1: 0.000024, mem1: 0.0000025, fCpu: 180000, fMem: 360000, fReq: 2e6, job: 0.1, fJob: 3, ar: 0.1, fAr: 0.5, build: 0.006, fBuild: 2500, out: 0.12 };
+const KO_JOBS = 18, KO_FN = 72, KO_RUNS = 3850, KO_SRVR = 4600;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
+const KO_APPS = [['sl', 'Strichliste', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['ap', 'WexApps', u => u.apps === true]];
+const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und Mitglied (Busplätze, Mitgliederliste im Chat)
+const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
+const KO_DEF = { n: '', rate: 1.069, vat: 19, budget: '', cr: 1, cw: 1,
+  apps: { sl: { o: 0.3, r: 100, w: 4 }, st: { o: 0.1, r: 60, w: 1 }, um: { o: 0.1, r: 40, w: 1 }, ch: { o: 3, r: 80, w: 4 }, ap: { o: 1, r: 40, w: 1 } },
+  fest: { p: 50, r: 400, w: 40 }, srv: { bk: '', adm: 5000, sec: 0.5, mem: 0.3, dbGb: 0.2, stGb: 1, outGb: 1, arGb: 2, bmin: 1.5 }, sc: {}, items: [] };
+const KO = { sv: null, d: null, ok: false, sel: 'normal' };
+const koNum = (v, max) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.min(n, max || 1e9) : 0; };
+function koCfg() {
+  if (KO.d) return KO.d;
+  const a = KO.sv || {}, D = JSON.parse(JSON.stringify(KO_DEF)), c = Object.assign({}, D, a);
+  c.apps = {}; KO_APPS.forEach(([k]) => { c.apps[k] = Object.assign({}, D.apps[k], (a.apps || {})[k]); });
+  c.fest = Object.assign({}, D.fest, a.fest); c.srv = Object.assign({}, D.srv, a.srv);
+  c.sc = {}; KO_SC.forEach(([k, , v]) => { c.sc[k] = Object.assign({}, v, (a.sc || {})[k]); });
+  c.items = (Array.isArray(a.items) ? a.items : []).map(x => Object.assign({}, x));
+  return c;
+}
+const koEdit = () => KO.d || (KO.d = koCfg());
+function koUsers(c) {
+  const L = userList().filter(u => !u.deleted && status(u) === 'aktiv'), n = String(c.n) === '' ? L.length : koNum(c.n, 1e5), q = L.length ? n / L.length : 0, o = { n };
+  KO_APPS.forEach(([k, , f]) => { o[k] = L.length ? L.filter(f).length * q : n; }); return o;
+}
+const koBkDocs = c => String(c.srv.bk) !== '' ? koNum(c.srv.bk) : BKAPPS.reduce((a, b) => a + (+(bkLast(b[0]) || {}).n || 0), 0) || 10000;
+// Lese-/Schreibvorgänge eines Tages: je App, dazu Server und Verwaltung
+function koDay(c, sc, fest) {
+  const U0 = koUsers(c), o = { apps: {}, r: 0, w: 0 };
+  KO_APPS.forEach(([k]) => { const a = c.apps[k], n = U0[k] * koNum(a.o) * koNum(sc.f, 100); o.apps[k] = { r: n * (koNum(a.r) + (KO_PER[k] || 0) * U0[k]) * koNum(c.cr), w: n * koNum(a.w) * koNum(c.cw) }; });
+  if (fest) { const n = U0.sl * Math.min(100, koNum(c.fest.p)) / 100; o.apps.sl.r += n * koNum(c.fest.r) * koNum(c.cr); o.apps.sl.w += n * koNum(c.fest.w) * koNum(c.cw); }
+  o.srv = { r: (KO_SRVR + koBkDocs(c) + koNum(c.srv.adm)) * koNum(c.cr), w: 200 * koNum(c.cw) };
+  [...Object.values(o.apps), o.srv].forEach(x => { o.r += x.r; o.w += x.w; }); return o;
+}
+const koRunUsd = (cpu, mem, req) => Math.max(0, cpu * KP.cpu + mem * KP.mem - KP.fCpu * KP.cpu1 - KP.fMem * KP.mem1) + Math.max(0, req - KP.fReq) / 1e6 * KP.req;
+function koCalc(c, k) {
+  const sc = c.sc[k], fd = Math.min(30, koNum(sc.fest)), nd = koDay(c, sc), xd = koDay(c, sc, true), s = c.srv;
+  const day = d => Math.max(0, d.r - QUOTA.r) * PRICE.r / 1e5 + Math.max(0, d.w - QUOTA.w) * PRICE.w / 1e5;
+  const W = nd.w * (30 - fd) + xd.w * fd, runs = KO_RUNS * 30 + W * 0.5, cpu = runs * koNum(s.sec), P = [];
+  P.push(['fs', 'Datenbank', day(nd) * (30 - fd) + day(xd) * fd + Math.max(0, koNum(s.dbGb) - 1) * KP.fsGb, nf(Math.round(nd.r)) + ' Lesevorgänge am Tag' + (fd ? ', an Festtagen ' + nf(Math.round(xd.r)) : '') + '; frei sind ' + nf(QUOTA.r)]);
+  P.push(['run', 'Server-Funktionen', koRunUsd(cpu, cpu * koNum(s.mem), runs), nf(Math.round(runs)) + ' Läufe, ' + nf(Math.round(cpu)) + ' Rechen-Sekunden; frei sind etwa ' + nf(KP.fCpu)]);
+  P.push(['job', 'Geplante Aufgaben', Math.max(0, KO_JOBS - KP.fJob) * KP.job, KO_JOBS + ' Zeitpläne (Push nachsenden, Backups …), ' + KP.fJob + ' frei, je ' + usd(KP.job)]);
+  P.push(['st', 'Dateien & Backups', koNum(s.stGb) * SPRICE.gb + 0.02 + koNum(s.outGb) * KP.out, nf(koNum(s.stGb)) + ' GB belegt, ' + nf(koNum(s.outGb)) + ' GB heruntergeladen']);
+  P.push(['ar', 'Programmpakete', Math.max(0, koNum(s.arGb) - KP.fAr) * KP.ar, nf(koNum(s.arGb)) + ' GB, ' + nf(KP.fAr) + ' GB frei']);
+  const bm = koNum(sc.dep) * KO_FN * koNum(s.bmin);
+  P.push(['cb', 'Server-Updates', Math.max(0, bm - KP.fBuild) * KP.build, nf(koNum(sc.dep)) + ' Updates × ' + KO_FN + ' Funktionen = ' + nf(Math.round(bm)) + ' Bau-Minuten; frei sind ' + nf(KP.fBuild)]);
+  const q = (1 + koNum(c.vat, 100) / 100) / (koNum(c.rate) || 1), rows = P.map(x => ({ k: x[0], n: x[1], e: x[2] * q, t: x[3] })), own = c.items.reduce((a, x) => a + koNum(x.amt) / (x.per === 'y' ? 12 : 1), 0), g = rows.reduce((a, x) => a + x.e, 0);
+  // Lesevorgänge je App im Monat, Anteil an der Datenbank
+  const share = KO_APPS.map(([a, n]) => ({ n, r: nd.apps[a].r * (30 - fd) + xd.apps[a].r * fd, w: nd.apps[a].w * (30 - fd) + xd.apps[a].w * fd })).concat({ n: 'Server & Verwaltung', r: nd.srv.r * 30, w: nd.srv.w * 30 });
+  return { rows, g, own, sum: g + own, q, share, nd };
+}
+// Messwerte (Google Cloud Monitoring) in Euro je Monat; nur was wirklich vorliegt
+function koReal(c) {
+  const q = (1 + koNum(c.vat, 100) / 100) / (koNum(c.rate) || 1), o = {};
+  if (U.data) { const D = U.data, ds = Object.keys(D.days).map(Number).filter(t => t !== D.d0).sort((a, b) => b - a).slice(0, 6); if (ds.length) { o.fs = ds.reduce((a, t) => a + costOf(D.days[t]).sum, 0) / ds.length * 30 * q; o.r = ds.reduce((a, t) => a + D.days[t].r, 0) / ds.length; o.w = ds.reduce((a, t) => a + D.days[t].w, 0) / ds.length; } }
+  if (U.run) { if (U.run.cpu) { o.run = koRunUsd(U.run.cpu, U.run.mem, U.run.req) * q; } if (U.run.ar) o.ar = Math.max(0, U.run.ar / 1073741824 - KP.fAr) * KP.ar * q; }
+  if (U.storage) { const B = Object.values(U.storage); o.stGb = B.reduce((a, x) => a + x.bytes, 0) / 1073741824; o.st = (o.stGb * SPRICE.gb + B.reduce((a, x) => a + x.a / 1000 * SPRICE.a + x.b / 1000 * SPRICE.b, 0)) * q; }
+  return o;
+}
+async function runLoad(now) {
+  const sum = async t => (await monQuery('metric.type="run.googleapis.com/' + t + '"', now - 30 * 864e5, now, 30 * 86400, 'ALIGN_SUM')).reduce((a, ts) => a + (ts.points || []).reduce((x, p) => x + tsVal(p), 0), 0);
+  const [cpu, mem, req] = await Promise.all([sum('container/cpu/allocation_time'), sum('container/memory/allocation_time'), sum('request_count')]); let ar = 0;
+  try { (await monQuery('metric.type="artifactregistry.googleapis.com/repository/size"', now - 3 * 864e5, now, 3600, 'ALIGN_MEAN')).forEach(ts => { const p = (ts.points || []).slice().sort((a, b) => Date.parse(b.interval.endTime) - Date.parse(a.interval.endTime))[0]; if (p) ar += tsVal(p); }); } catch (e) { console.warn('Programmpakete', e); }
+  return { cpu, mem, req, ar };
+}
+function koResult() {
+  const c = koCfg(), A = Object.fromEntries(KO_SC.map(([k]) => [k, koCalc(c, k)])), x = A[KO.sel], R = koReal(c), hasR = ['fs', 'run', 'st', 'ar'].some(k => R[k] != null), bud = koNum(c.budget), tr = Math.max(1, x.share.reduce((a, s) => a + s.r, 0)), name = KO_SC.find(s => s[0] === KO.sel)[1];
+  let h = '<div class="grid koS" role="group" aria-label="Szenario">' + KO_SC.map(([k, n]) => '<button type="button" class="kpi' + (k === KO.sel ? ' koOn' : '') + (bud && A[k].sum > bud ? ' warn' : '') + '" data-a="koSel" data-id="' + k + '" aria-pressed="' + (k === KO.sel) + '"><b>' + eur(A[k].sum) + '</b><span>' + n + '</span></button>').join('') + '</div>';
+  h += '<div class="card"><h2>' + name + ': ' + eur(x.sum) + '</h2><p class="mut" style="margin:0 0 8px;font-size:.88rem">Pro Monat, geschätzt' + (koNum(c.vat) ? ', inkl. ' + nf(koNum(c.vat)) + ' % MwSt.' : ', netto') + ' · im Jahr etwa ' + eur(x.sum * 12) + (bud ? ' · Budget ' + eur(bud) + (x.sum > bud ? ' <b class="warnTxt">überschritten</b>' : '') : '') + '</p>' +
+    x.rows.map(r => '<div class="todo koR"><div class="t"><b>' + esc(r.n) + '</b><br><small class="mut">' + esc(r.t) + '</small>' + (R[r.k] != null ? '<br><small>Gemessen: <b>' + eur(R[r.k]) + '</b></small>' : '') + '</div><b class="koE">' + eur(r.e) + '</b></div>').join('') +
+    c.items.map(i => '<div class="todo koR"><div class="t"><b>' + esc(i.name || 'Eigener Posten') + '</b><br><small class="mut">eigener Posten, ' + (i.per === 'y' ? eur(koNum(i.amt)) + ' im Jahr' : 'monatlich') + '</small></div><b class="koE">' + eur(koNum(i.amt) / (i.per === 'y' ? 12 : 1)) + '</b></div>').join('') +
+    '<small class="mut" style="display:block;margin-top:8px">Kostenlos: Push-Nachrichten, Anmeldung mit E-Mail und die Webseiten der Apps (GitHub Pages).</small></div>';
+  h += '<div class="card"><h2>Welche App braucht wie viel?</h2><p class="mut" style="margin:0 0 8px;font-size:.88rem">Anteil an den Lesevorgängen der Datenbank. Geld kostet erst, was am Tag über das Freikontingent hinausgeht.</p>' +
+    x.share.map(s => { const pc = s.r / tr * 100; return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(s.n) + '</b><span class="mut">' + nf(Math.round(s.r / 30)) + ' am Tag · ' + Math.round(pc) + ' %</span></div><div class="progress" style="height:10px;margin-top:4px"><i class="ok" style="width:' + pc.toFixed(1) + '%"></i></div></div>'; }).join('') + '</div>';
+  const on = U.token && Date.now() < U.exp;
+  h += '<div class="card"><h2>Mit echten Zahlen abgleichen</h2>' + (hasR ? '<p style="margin:0 0 8px">Gemessen: ' + (R.r != null ? nf(Math.round(R.r)) + ' Lese- und ' + nf(Math.round(R.w)) + ' Schreibvorgänge am Tag' : 'noch keine Datenbank-Zahlen') + (R.stGb != null ? ', ' + nf(R.stGb) + ' GB Dateien' : '') + (U.run && U.run.cpu ? ', ' + nf(Math.round(U.run.cpu)) + ' Rechen-Sekunden in 30 Tagen' : '') + '.</p><div class="acts"><button class="btn pri" data-a="koReal">Messwerte übernehmen</button></div><small class="mut">Passt die Annahmen so an, dass „Normaler Monat“ der Messung entspricht.</small>'
+    : '<p class="mut" style="margin:0 0 8px">Bis dahin sind es Annahmen. Mit deiner Google-Anmeldung werden sie durch gemessene Werte ersetzt.</p><div class="acts"><button class="btn pri" data-a="' + (U.clientId ? on ? 'usLoad' : 'usConnect' : 'koMess') + '"' + (U.busy ? ' disabled' : '') + '>' + (U.busy ? 'Lädt …' : U.clientId ? on ? 'Zahlen laden' : 'Mit Google verbinden' : 'Einrichten') + '</button></div>') + (U.err ? '<div class="err">' + esc(U.err) + '</div>' : '') +
+    '<p style="margin:10px 0 0"><a class="btn" href="https://console.cloud.google.com/billing?project=' + PROJECT_ID + '" target="_blank" rel="noopener">Echte Rechnung bei Google</a></p></div>';
+  return h;
+}
+function koForm() {
+  const c = koCfg(), U0 = koUsers(c), I = (p, l, v, ph) => '<label class="vf"><b>' + l + '</b><input id="ko_' + p.replace(/\./g, '_') + '" data-ko="' + p + '" inputmode="decimal" maxlength="12" value="' + esc(String(v).replace('.', ',')) + '"' + (ph != null ? ' placeholder="' + esc(ph) + '"' : '') + '></label>', g = x => '<div class="koG">' + x + '</div>';
+  const box = (k, t, b) => '<details class="card coll2" data-ck="costs|' + k + '"' + (collOpen.has('costs|' + k) ? ' open' : '') + '><summary><span class="hoS">' + t[0] + '<small>' + t[1] + '</small></span></summary><div class="cb">' + b + '</div></details>';
+  const auto = Object.assign({}, c, { n: '' });
+  return '<h2 style="margin:22px 0 10px">Annahmen anpassen</h2>' +
+    box('all', ['Grundwerte', 'Mitglieder, Budget, Umrechnung'], g(I('n', 'Mitglieder (leer = jetzige Zahl)', c.n, nf(koUsers(auto).n)) + I('budget', 'Budget je Monat in €', c.budget, 'keins') + I('vat', 'MwSt. in %', c.vat) + I('rate', 'Dollar je Euro', c.rate)) + '<small class="mut">Kurs der EZB vom 22.12.2026: 1,069. Google rechnet mit einem eigenen Kurs ab.</small>') +
+    box('sc', ['Szenarien', 'Was unterscheidet die vier Monate?'], KO_SC.map(([k, n]) => '<h3 class="kh">' + n + '</h3>' + g(I('sc.' + k + '.f', 'Nutzung (1 = normal)', c.sc[k].f) + I('sc.' + k + '.fest', 'Festtage im Monat', c.sc[k].fest) + I('sc.' + k + '.dep', 'Server-Updates', c.sc[k].dep))).join('')) +
+    box('apps', ['Nutzung je App', 'Wie oft und wie viel?'], KO_APPS.map(([k, n]) => '<h3 class="kh">' + n + ' <small>' + nf(Math.round(U0[k])) + ' Mitglieder</small></h3>' + g(I('apps.' + k + '.o', 'Öffnen je Mitglied und Tag', c.apps[k].o) + I('apps.' + k + '.r', 'Lesen je Öffnen', c.apps[k].r) + I('apps.' + k + '.w', 'Schreiben je Öffnen', c.apps[k].w))).join('') +
+      '<h3 class="kh">Festtag in der Strichliste</h3>' + g(I('fest.p', 'Dabei in %', c.fest.p) + I('fest.r', 'Lesen je Person', c.fest.r) + I('fest.w', 'Schreiben je Person', c.fest.w)) + '<h3 class="kh">Korrektur aus der Messung</h3>' + g(I('cr', 'Faktor Lesen', c.cr) + I('cw', 'Faktor Schreiben', c.cw))) +
+    box('srv', ['Server &amp; Speicher', 'Backups, Dateien, Funktionen'], g(I('srv.bk', 'Dokumente im nächtlichen Backup', c.srv.bk, nf(koBkDocs(c))) + I('srv.adm', 'Lesen je Tag durch die Verwaltung', c.srv.adm) + I('srv.sec', 'Sekunden je Server-Lauf', c.srv.sec) + I('srv.mem', 'Arbeitsspeicher je Lauf in GB', c.srv.mem) + I('srv.bmin', 'Bau-Minuten je Funktion', c.srv.bmin) + I('srv.dbGb', 'Datenbank in GB', c.srv.dbGb) + I('srv.stGb', 'Dateien und Backups in GB', c.srv.stGb) + I('srv.outGb', 'Downloads in GB je Monat', c.srv.outGb) + I('srv.arGb', 'Programmpakete in GB', c.srv.arGb))) +
+    box('own', ['Eigene Posten', c.items.length ? c.items.length + (c.items.length === 1 ? ' Posten' : ' Posten') : 'z. B. Claude-Abo, Domain'], c.items.map((x, i) => '<div class="koI"><label class="vf"><b>Name</b><input id="ko_i' + i + 'n" data-koi="' + i + '" data-f="name" maxlength="40" value="' + esc(x.name || '') + '"></label>' + g('<label class="vf"><b>Betrag in €</b><input id="ko_i' + i + 'a" data-koi="' + i + '" data-f="amt" inputmode="decimal" maxlength="10" value="' + esc(String(x.amt == null ? '' : x.amt).replace('.', ',')) + '"></label><label class="vf"><b>Zeitraum</b><select id="ko_i' + i + 'p" data-koi="' + i + '" data-f="per"><option value="m">im Monat</option><option value="y"' + (x.per === 'y' ? ' selected' : '') + '>im Jahr</option></select></label>') + '<div class="acts"><button class="btn dng" data-a="koDel" data-id="' + i + '">Entfernen</button></div></div>').join('') + '<div class="acts"><button class="btn" data-a="koAdd">Posten hinzufügen</button></div>') +
+    '<div class="acts"><button class="btn pri" id="koSave" data-a="koSave"' + (KO.d ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button><button class="btn" data-a="koReset">Standardwerte</button></div>';
+}
+function vCosts() {
+  return '<h1>Kosten &amp; Nutzung</h1>' + subTabs() + (KO.ok ? '<p class="sub mut">Was alle Apps zusammen im Monat kosten. Tippe auf ein Szenario; unten kannst du alle Annahmen ändern.</p><div id="koRes">' + koResult() + '</div>' + koForm() : '<p class="empty">Wird geladen …</p>');
+}
+function koSet(t) {
+  if (t.dataset.ko) { const c = koEdit(), P = t.dataset.ko.split('.'); let o = c; P.slice(0, -1).forEach(k => { o = o[k]; }); const v = t.value.trim(); o[P[P.length - 1]] = v === '' ? '' : koNum(v); }
+  else if (t.dataset.koi) { const x = koEdit().items[+t.dataset.koi]; if (!x) return; x[t.dataset.f] = t.dataset.f === 'amt' ? (t.value.trim() === '' ? '' : koNum(t.value, 1e6)) : t.value.slice(0, 40); }
+  else return;
+  const b = $('koSave'), e = $('koRes'); if (b) b.disabled = false; if (e) e.innerHTML = koResult();
+}
+document.addEventListener('input', e => { if (e.target && e.target.dataset && (e.target.dataset.ko || e.target.dataset.koi)) koSet(e.target); });
+async function koAct(a, id) {
+  if (a === 'koSel') { KO.sel = id; const e = $('koRes'); if (e) e.innerHTML = koResult(); return; }
+  if (a === 'koMess') return go('usage');
+  if (a === 'koAdd') { koEdit().items.push({ name: '', amt: '', per: 'm' }); render(); setTimeout(() => { const e = $('ko_i' + (KO.d.items.length - 1) + 'n'); if (e) e.focus(); }, 60); return; }
+  if (a === 'koDel') { const c = koCfg(), x = c.items[+id]; if (!x || !(await ask('„' + (x.name || 'Eigener Posten') + '“ entfernen?', 'Entfernen', true))) return; koEdit().items.splice(+id, 1); return render(); }
+  if (a === 'koReset') { if (!(await ask('Alle Annahmen auf die Standardwerte setzen? Eigene Posten und Budget bleiben. Übernommen wird es erst mit „Speichern“.', 'Zurücksetzen'))) return; const c = koCfg(), D = JSON.parse(JSON.stringify(KO_DEF)); D.items = c.items; D.budget = c.budget; KO_SC.forEach(([k, , v]) => { D.sc[k] = Object.assign({}, v); }); KO.d = D; return render(); }
+  if (a === 'koReal') { const c = koEdit(), R = koReal(c);
+    if (R.r != null) { c.cr = 1; c.cw = 1; const m = koDay(c, c.sc.normal); c.cr = Math.round(R.r / Math.max(1, m.r) * 1000) / 1000; c.cw = Math.round(R.w / Math.max(1, m.w) * 1000) / 1000; }
+    if (R.stGb != null) c.srv.stGb = Math.round(R.stGb * 100) / 100;
+    if (U.run && U.run.ar) c.srv.arGb = Math.round(U.run.ar / 1073741824 * 100) / 100;
+    if (U.run && U.run.cpu) { const f = Math.min(30, koNum(c.sc.normal.fest)), W = koDay(c, c.sc.normal).w * (30 - f) + koDay(c, c.sc.normal, true).w * f; c.srv.sec = Math.round(U.run.cpu / (KO_RUNS * 30 + W * 0.5) * 1000) / 1000; if (U.run.mem) c.srv.mem = Math.round(U.run.mem / U.run.cpu * 100) / 100; }
+    KO.sel = 'normal'; render(); return toast('Messwerte eingesetzt, bitte noch speichern'); }
+  if (a === 'koSave') { const c = KO.d; if (!c) return; c.items = c.items.filter(x => x.name || koNum(x.amt)).slice(0, 30);
+    try { await F.setDoc(F.doc(db, 'prefs', S.user.uid), { kosten: JSON.parse(JSON.stringify(c)) }, { merge: true }); KO.sv = c; if (KO.d === c) KO.d = null; toast('Gespeichert'); } catch (e) { console.warn('Kosten', e); toast('Nicht gespeichert: ' + (e.code || e.message)); } render(); }
 }
 
 /* ---------- Backups der Strichliste (Firebase Storage, Ordner backups/) ----------
@@ -2560,8 +2686,8 @@ async function slogLoad(more) {
   SL.busy = false; render();
 }
 function vSlog() {
-  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Meldungen der Server-Funktionen (Cloud Functions: Backups, Push, Erinnerungen …) direkt aus Google Cloud Logging – nur lesend, mit derselben Google-Anmeldung wie unter „Nutzung“. Daten bleiben bei Google; nichts wird gespeichert.</p>';
-  if (!U.clientId) return h + '<div class="card empty">Zuerst unter <b>Nutzung</b> die OAuth-Client-ID eintragen.</div>';
+  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Meldungen der Server-Funktionen (Cloud Functions: Backups, Push, Erinnerungen …) direkt aus Google Cloud Logging – nur lesend, mit derselben Google-Anmeldung wie unter Kosten → Messung. Daten bleiben bei Google; nichts wird gespeichert.</p>';
+  if (!U.clientId) return h + '<div class="card empty">Zuerst unter <b>Kosten → Messung</b> die OAuth-Client-ID eintragen.</div>';
   const o = (cur, v, l) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + l + '</option>';
   h += '<div class="bar"><select id="slP">' + Object.entries(SLP).map(([k, v]) => o(SL.preset, k, v[0])).join('') + '</select><select id="slD">' + [[1, 'letzte 24 Stunden'], [3, 'letzte 3 Tage'], [7, 'letzte 7 Tage'], [30, 'letzte 30 Tage']].map(x => o(SL.days, x[0], x[1])).join('') + '</select>' +
     '<input type="search" id="slQ" placeholder="Suchen (z. B. backup push)" value="' + esc(SL.q) + '" /><button class="btn pri" data-a="slLoad"' + (SL.busy ? ' disabled' : '') + '>' + (SL.busy ? 'Lädt …' : hasLogScope() ? 'Laden' : 'Mit Google verbinden') + '</button></div>';
@@ -2616,7 +2742,7 @@ function vLinks() {
     L(FC + 'storage/' + firebaseConfig.storageBucket + '/rules', 'Storage → Regeln', 'storage.rules aus dem Strichliste-Repo') +
     L(FC + 'functions', 'Functions', 'Server-Funktionen: Push-Nachrichten, automatische Backups, „Jetzt Backup erstellen“') +
     L(FC + 'functions/logs', 'Functions → Protokolle', 'Fehler der Server-Funktionen nachsehen') +
-    L(FC + 'usage', 'Nutzung & Kontingente', 'Lese-/Schreibzugriffe (auch hier unter „Nutzung“)') +
+    L(FC + 'usage', 'Nutzung & Kontingente', 'Lese-/Schreibzugriffe (auch hier unter Kosten → Messung)') +
     L(FC + 'settings/general', 'Projekteinstellungen', 'Web-App-Konfiguration, Tarif, Projekt-ID') +
     '<h2 style="margin-top:14px">Google Cloud</h2>' +
     L(GC + 'auth/clients' + P, 'Google Auth Platform → Clients', 'OAuth-Client „WexSuperAdmin“ für die Nutzungsanzeige') +
@@ -3015,7 +3141,7 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
 })();
 /* Bereiche (unten höchstens 5): Übersicht · Mitglieder (wer darf was) · Nachrichten (was kommt und geht) · Abrechnung · Mehr (Einstellungen und Technik).
    Ansichten mit Reitern (SUBV) teilen sich einen Menüpunkt; navOf() liefert ihn. Neue Ansicht: hier, in #nav und in renderNow eintragen. */
-const NG = { home: 'h', members: 'm', access: 'm', rights: 'm', online: 'm', priv: 'm', inbox: 'n', pushtests: 'n', pushstat: 'n', pushlist: 'n', kasse: 'a', recon: 'a', hours: 'a', verein: 's', versions: 's', backups: 's', log: 's', slog: 's', usage: 's', links: 's', konto: 's' };
+const NG = { home: 'h', members: 'm', access: 'm', rights: 'm', online: 'm', priv: 'm', inbox: 'n', pushtests: 'n', pushstat: 'n', pushlist: 'n', kasse: 'a', recon: 'a', hours: 'a', verein: 's', versions: 's', backups: 's', log: 's', slog: 's', costs: 's', usage: 's', links: 's', konto: 's' };
 const NGL = { h: 'Übersicht', m: 'Mitglieder', n: 'Nachrichten', a: 'Abrechnung', s: 'Mehr' };
 const NGI = {
   h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
@@ -3226,6 +3352,7 @@ document.addEventListener('click', async e => {
   if (a === 'pushRefresh') return pushRefresh(id);
   if (a === 'pushDevDel') return pushDevRemove(b.dataset.id, b.dataset.app, b.dataset.k);
   if (a === 'pushDevAll') return pushDevRemove(b.dataset.id, b.dataset.app, '');
+  if (/^ko[A-Z]/.test(a)) return koAct(a, id);
   if (a === 'usConnect') return usageConnect();
   if (a === 'slLoad') return slogLoad();
   if (a === 'slMore') return slogLoad(true);
