@@ -400,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.119.0';
+const APP_VERSION = '1.120.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -422,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.120.0", ["Zahlungsaufforderungen der Strichliste zeigen jetzt ihre Nummer (Z-2026-0001)."]],
   ["1.119.0", ["Die Lade-Wespen (Kasse, Backups) sind jetzt immer kurz zu sehen."]],
   ["1.118.0", ["Mitgliederliste: Mitglieder können sich nicht mehr selbst ausblenden, nur du beim Mitglied. Wer sich früher ausgeblendet hat, steht unter dem Filter „nicht in Mitgliederliste“.", "Push-Liste, Zurücksetzen, Backups und Kosten-Schätzung kennen Limits und Kinder ohne Handy."]],
   ["1.117.0", ["Kasse: Familien aus der Strichliste stehen als eine Zeile mit zusammengerechneten Beträgen, auch in Excel. Beim Mitglied steht, wer für wen bezahlt.", "Push-Liste, Zurücksetzen, Backups und Kosten-Schätzung kennen die neuen Familien."]],
@@ -1660,7 +1661,7 @@ function vKasse() {
     const rows = kasseRows(), tot = k => r2(rows.reduce((a, r) => a + r[k], 0)), op = rows.filter(r => r.open > 0.004);
     h += '<p class="mut" style="font-size:.85rem">Stand ' + dtt(S.kasse.t) + ' · Kosten ' + eur(tot('cost')) + ' · bezahlt ' + eur(tot('paid')) + ' · <b class="' + (tot('open') > 0.004 ? 'warnTxt' : 'okTxt') + '">offen ' + eur(r2(op.reduce((a, r) => a + r.open, 0))) + '</b> bei ' + op.length + ' Personen</p>';
     h += '<div class="tw"><table><thead><tr><th>Name</th><th class="num">Getränke</th><th class="num">Kosten</th><th class="num">Bezahlt</th><th class="num">Offen</th><th>Aufforderung</th></tr></thead><tbody>' +
-      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + esc(nrSfx(S.users[r.uid])) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + (r.fam ? '<br><small class="mut">👪 mit ' + r.fam.map(x => esc(x.name)).join(', ') + '</small>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + esc(nrSfx(S.users[r.uid])) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + (r.fam ? '<br><small class="mut">👪 mit ' + r.fam.map(x => esc(x.name)).join(', ') + '</small>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' + (a.nr ? '<br><small class="mut">' + esc(a.nr) + '</small>' : '') : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   h += '</div>';
   // Anträge
@@ -1668,7 +1669,7 @@ function vKasse() {
   // Letzte Zahlungen, Rechnungen, Belege
   const list = (title, arr, row) => '<div class="card"><h2>' + title + '</h2>' + (arr.length ? '<div class="tw"><table><tbody>' + arr.map(row).join('') + '</tbody></table></div>' : '<div class="empty">Noch keine.</div>') + '</div>';
   h += '<div class="cols">' + list('Letzte Zahlungen', (S.paysAll || S.pays).slice().sort((a, b) => b.t - a.t).slice(0, 15), p => p.storno ? '<tr style="opacity:.7"><td><small>' + dtt(p.t) + '</small></td><td><s>' + esc(p.name || uname(p.uid)) + '</s></td><td class="num"><s>' + eur(p.amt) + '</s></td><td><small class="mut">storniert von ' + esc(p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + esc(p.stornoReason || '') + payInH(p) + '</small></td></tr>' : '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.at ? ' am ' + dt(p.at) : '') + (p.note ? ' · ' + esc(p.note) : '') + payInH(p) + '</small></td></tr>') +
-    list('Zahlungsaufforderungen', S.payask.slice().sort((a, b) => b.t - a.t).slice(0, 15), a => '<tr><td><small>' + dt(a.t) + '</small></td><td>' + esc(a.name || uname(a.uid)) + '</td><td class="num">' + eur(a.amt) + '</td><td><span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen ' + dt(a.readAt) : 'ungelesen') + '</span></td></tr>') + '</div>';
+    list('Zahlungsaufforderungen', S.payask.slice().sort((a, b) => b.t - a.t).slice(0, 15), a => '<tr><td>' + (a.nr ? '<b>' + esc(a.nr) + '</b><br>' : '') + '<small>' + dt(a.t) + '</small></td><td>' + esc(a.name || uname(a.uid)) + '</td><td class="num">' + eur(a.amt) + '</td><td><span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen ' + dt(a.readAt) : 'ungelesen') + '</span></td></tr>') + '</div>';
   h += '<div class="cols">' + list('Rechnungen', S.rechn.slice().sort((a, b) => b.t - a.t).slice(0, 15), i => '<tr><td><b>' + esc(i.nr) + '</b><br><small class="mut">' + dt(i.t) + '</small></td><td>' + esc(i.name || uname(i.uid)) + '</td><td class="num">' + eur(i.sum) + '</td><td><span class="tag ' + (i.paid ? 'ok' : 'warn') + '">' + (i.paid ? 'bezahlt' : 'offen ' + eur(i.open)) + '</span></td></tr>') +
     list('Zahlungsbelege', S.belege.slice().sort((a, b) => b.t - a.t).slice(0, 15), b => '<tr><td><b>' + esc(b.nr) + '</b><br><small class="mut">' + dt(b.t) + '</small></td><td>' + esc(b.name || uname(b.uid)) + '</td><td class="num">' + eur(b.paid) + '</td><td><small class="mut">' + esc(b.byName || '') + '</small></td></tr>') + '</div>';
   return h;
