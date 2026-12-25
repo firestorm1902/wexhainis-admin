@@ -400,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.115.0';
+const APP_VERSION = '1.116.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -422,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.116.0", ["Posteingang: Auch erledigte Korrekturanträge lassen sich ansehen, mit Getränk, Entscheidung, wer entschieden hat und Grund.", "Neue Lade-Wespen beim Berechnen der offenen Beträge und bei Backups.", "Kasse: Bei Zahlungen steht auch, wann sie gebucht wurden."]],
   ["1.115.0", ["Kasse: Interne Kommentare zu Zahlungen 🔒 stehen bei den letzten Zahlungen und in Excel."]],
   ["1.114.0", ["Kasse: Kommentare aus Begleichungsanträgen erscheinen beim Mitglied, im Protokoll und in Excel."]],
   ["1.113.0", ["Push-Liste: We(x) Chat mit @alle, Veranstaltungen und Stickern."]],
@@ -917,7 +918,7 @@ function start() {
   // Übersicht „Letzte Aktivität“: nur die neuesten 8 je Protokoll
   unsub.logHome = F.onSnapshot(F.query(c('log'), F.orderBy('t', 'desc'), F.limit(8)), s => { S.logHome = docs(s); render(); }, e => console.warn('Protokoll (Übersicht)', e));
   unsub.stdlogHome = F.onSnapshot(F.query(c('stdlog'), F.orderBy('t', 'desc'), F.limit(8)), s => { S.stdlogHome = docs(s); render(); }, e => console.warn('stdlog (Übersicht)', e));
-  unsub.reqs = F.onSnapshot(F.query(c('reqs'), F.where('status', '==', 'open')), s => { S.reqs = docs(s); render(); }, fail('Anträge'));
+  unsub.reqs = F.onSnapshot(F.query(c('reqs'), F.where('status', '==', 'open')), s => { S.reqs = docs(s); render(); if (S.reqOld) reqOldLoad(true); }, fail('Anträge'));
 
   // Stundentracker schreibt kein eigenes Protokoll: Ereignisse werden aus den Stundeneinträgen abgeleitet
   // Online-Status: beide Apps schreiben je Mitglied ein Dokument (Uhrzeit vom Server)
@@ -1584,6 +1585,8 @@ function priceAt(pid, t) {
   return +p.price || 0;
 }
 const paidOf = uid => r2(S.pays.filter(p => p.uid === uid).reduce((a, p) => a + (+p.amt || 0), 0));
+// Lade-Wespe aus dem Kern (wexWait/wexWaitBox); fehlt sie noch im Zwischenspeicher, nur der Text
+const waitBox = (art, text) => window.wexWaitBox ? wexWaitBox(art, text) : { text() {}, done() {} };
 async function kasseCalc() {
   if (S.kasseBusy) return;
   if (!await ask('Offene Beträge berechnen?\nDafür werden alle Buchungen einmal gelesen (' + (S.counts.scans == null ? 'Anzahl unbekannt' : nf(S.counts.scans) + ' Lesevorgänge') + ').', 'Berechnen')) return;
@@ -1612,7 +1615,7 @@ function kasseDrawer(id) {
 function kasseEvents() {
   const ev = [], nm = (n, u) => n || uname(u);
   (S.paysAll || S.pays).filter(p => p.storno).forEach(p => ev.push({ t: p.stornoAt || p.t, uid: p.stornoBy, who: nm(p.stornoByName, p.stornoBy), type: 'kasse', text: 'storniert Zahlung ' + eur(p.amt) + ' von ' + nm(p.name, p.uid) + ' – ' + (p.stornoReason || '') }));
-  S.pays.forEach(p => { if (p.t) ev.push({ t: p.t, uid: p.by, who: nm(p.byName, p.by), type: 'kasse', text: 'bucht Zahlung ' + eur(p.amt) + ' von ' + nm(p.name, p.uid) + (p.note ? ' – ' + p.note : '') }); });
+  S.pays.forEach(p => { if (p.t) ev.push({ t: p.at || p.t, uid: p.by, who: nm(p.byName, p.by), type: 'kasse', text: 'bucht Zahlung ' + eur(p.amt) + ' von ' + nm(p.name, p.uid) + (p.note ? ' – ' + p.note : '') }); });
   S.payreq.forEach(q => {
     if (q.t) ev.push({ t: q.t, uid: q.uid, who: nm(q.name, q.uid), type: 'kasse', text: 'beantragt Begleichung ' + eur(q.amt) + (q.full ? ' (ganzer offener Betrag)' : '') + (q.note ? ' – „' + q.note + '“' : '') });
     if (q.at && q.status !== 'open') ev.push({ t: q.at, uid: q.by, who: nm(q.byName, q.by), type: 'kasse', text: (q.status === 'ok' ? 'bestätigt' : 'lehnt ab:') + ' Begleichungsantrag ' + eur(q.amt) + ' von ' + nm(q.name, q.uid) + (q.reason ? ' – ' + q.reason : '') });
@@ -1638,7 +1641,8 @@ function vKasse() {
     kpi(S.rechn.length, 'Rechnungen', 'kasse') + kpi(S.belege.length, 'Zahlungsbelege', 'kasse') + '</div>';
   // Offene Beträge
   h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Offene Beträge</h2><button class="btn' + (S.kasse ? '' : ' pri') + '" data-a="kasseCalc"' + (S.kasseBusy ? ' disabled' : '') + '>' + (S.kasseBusy ? 'Rechne …' : S.kasse ? 'Neu berechnen' : 'Berechnen') + '</button></div>';
-  if (!S.kasse) h += '<p class="mut" style="font-size:.88rem">Kosten aller Buchungen (zum Preis beim Buchen) minus Zahlungen – wie in der Strichliste. Wird nur auf Knopfdruck berechnet, weil dafür alle Buchungen gelesen werden.</p>';
+  if (S.kasseBusy && window.wexWait) h += wexWait('kasse', 'Offene Beträge werden berechnet …');
+  else if (!S.kasse) h += '<p class="mut" style="font-size:.88rem">Kosten aller Buchungen (zum Preis beim Buchen) minus Zahlungen – wie in der Strichliste. Wird nur auf Knopfdruck berechnet, weil dafür alle Buchungen gelesen werden.</p>';
   else {
     const rows = kasseRows(), tot = k => r2(rows.reduce((a, r) => a + r[k], 0)), op = rows.filter(r => r.open > 0.004);
     h += '<p class="mut" style="font-size:.85rem">Stand ' + dtt(S.kasse.t) + ' · Kosten ' + eur(tot('cost')) + ' · bezahlt ' + eur(tot('paid')) + ' · <b class="' + (tot('open') > 0.004 ? 'warnTxt' : 'okTxt') + '">offen ' + eur(r2(op.reduce((a, r) => a + r.open, 0))) + '</b> bei ' + op.length + ' Personen</p>';
@@ -1650,7 +1654,7 @@ function vKasse() {
   h += '<div class="card"><h2>Offene Begleichungsanträge</h2>' + (pr.length ? pr.map(q => '<div class="todo"><div class="t"><button class="nm" data-open="' + q.uid + '">' + esc(q.name) + '</button> möchte <b>' + eur(q.amt) + '</b> begleichen' + (q.full ? ' (ganzer offener Betrag)' : '') + ' <span class="mut">· ' + dtt(q.t) + (q.note ? ' · „' + esc(q.note) + '“' : '') + '</span></div></div>').join('') + '<p style="margin-top:8px"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort wird die Zahlung gebucht und der Beleg nummeriert.</small></p>' : '<div class="empty">Keine offenen Anträge.</div>') + '</div>';
   // Letzte Zahlungen, Rechnungen, Belege
   const list = (title, arr, row) => '<div class="card"><h2>' + title + '</h2>' + (arr.length ? '<div class="tw"><table><tbody>' + arr.map(row).join('') + '</tbody></table></div>' : '<div class="empty">Noch keine.</div>') + '</div>';
-  h += '<div class="cols">' + list('Letzte Zahlungen', (S.paysAll || S.pays).slice().sort((a, b) => b.t - a.t).slice(0, 15), p => p.storno ? '<tr style="opacity:.7"><td><small>' + dtt(p.t) + '</small></td><td><s>' + esc(p.name || uname(p.uid)) + '</s></td><td class="num"><s>' + eur(p.amt) + '</s></td><td><small class="mut">storniert von ' + esc(p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + esc(p.stornoReason || '') + payInH(p) + '</small></td></tr>' : '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.note ? ' · ' + esc(p.note) : '') + payInH(p) + '</small></td></tr>') +
+  h += '<div class="cols">' + list('Letzte Zahlungen', (S.paysAll || S.pays).slice().sort((a, b) => b.t - a.t).slice(0, 15), p => p.storno ? '<tr style="opacity:.7"><td><small>' + dtt(p.t) + '</small></td><td><s>' + esc(p.name || uname(p.uid)) + '</s></td><td class="num"><s>' + eur(p.amt) + '</s></td><td><small class="mut">storniert von ' + esc(p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + esc(p.stornoReason || '') + payInH(p) + '</small></td></tr>' : '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.at ? ' am ' + dt(p.at) : '') + (p.note ? ' · ' + esc(p.note) : '') + payInH(p) + '</small></td></tr>') +
     list('Zahlungsaufforderungen', S.payask.slice().sort((a, b) => b.t - a.t).slice(0, 15), a => '<tr><td><small>' + dt(a.t) + '</small></td><td>' + esc(a.name || uname(a.uid)) + '</td><td class="num">' + eur(a.amt) + '</td><td><span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen ' + dt(a.readAt) : 'ungelesen') + '</span></td></tr>') + '</div>';
   h += '<div class="cols">' + list('Rechnungen', S.rechn.slice().sort((a, b) => b.t - a.t).slice(0, 15), i => '<tr><td><b>' + esc(i.nr) + '</b><br><small class="mut">' + dt(i.t) + '</small></td><td>' + esc(i.name || uname(i.uid)) + '</td><td class="num">' + eur(i.sum) + '</td><td><span class="tag ' + (i.paid ? 'ok' : 'warn') + '">' + (i.paid ? 'bezahlt' : 'offen ' + eur(i.open)) + '</span></td></tr>') +
     list('Zahlungsbelege', S.belege.slice().sort((a, b) => b.t - a.t).slice(0, 15), b => '<tr><td><b>' + esc(b.nr) + '</b><br><small class="mut">' + dt(b.t) + '</small></td><td>' + esc(b.name || uname(b.uid)) + '</td><td class="num">' + eur(b.paid) + '</td><td><small class="mut">' + esc(b.byName || '') + '</small></td></tr>') + '</div>';
@@ -2034,24 +2038,24 @@ async function backupRestore(path) {
   const r = await dialog('Backup ' + BKAPP[app] + ' vom ' + dtt(it.t) + ' einspielen?\n\n• Nur Fehlendes ergänzen: Gelöschtes kommt zurück, alles Vorhandene bleibt.\n• Auf diesen Stand setzen: Zusätzlich wird Vorhandenes mit dem Stand aus dem Backup überschrieben.\n\nNeuere Einträge werden nie gelöscht. Vorher wird der jetzige Stand gesichert.' + (bkNew(app) ? '' : '\n\nPersonen (Rollen, Sperren, Freigaben) bleiben, wie sie sind, weil sie für alle Apps gelten. Das Protokoll wird nur ergänzt. Es dauert etwa eine halbe Minute.'), ['Nur Fehlendes ergänzen', 'Auf diesen Stand setzen', 'Abbrechen']);
   if (r.i > 1) return;
   if (r.i === 1 && (await dialog('Vorhandene Einträge von ' + BKAPP[app] + ' wirklich mit dem Stand vom ' + dtt(it.t) + ' überschreiben?', ['Überschreiben', 'Abbrechen'])).i !== 0) return;
-  BK.making = 'restore'; render();
+  BK.making = 'restore'; render(); const w = waitBox('box', 'Backup wird eingespielt …');
   try { const j = await serverBackupCall(app, { op: 'restore', file: path, mode: r.i === 1 ? 'all' : 'missing' }); logEv('spielt das Backup ' + it.name + ' ein'); toast('Eingespielt: ' + j.neu + ' ergänzt' + (r.i === 1 ? ', ' + j.upd + ' zurückgesetzt' : '')); BK.items = null; }
   catch (e) { console.warn('restore', e); toast('Einspielen fehlgeschlagen: ' + e.message); }
-  BK.making = false; render();
+  w.done(); BK.making = false; render();
 }
 async function backupNow(app) {
-  if (BK.making) return; BK.making = app || 'sl'; render();
-  try { const f = await serverBackupCall(app); toast(f ? 'Backup erstellt: ' + f : 'Nichts zu sichern.'); BK.items = null; BK.making = false; return backupList(); }
+  if (BK.making) return; BK.making = app || 'sl'; render(); const w = waitBox('box', 'Backup wird erstellt …');
+  try { const f = await serverBackupCall(app); toast(f ? 'Backup erstellt: ' + f : 'Nichts zu sichern.'); BK.items = null; BK.making = false; w.done(); return backupList(); }
   catch (e) { console.warn('serverBackup', e); toast('Backup fehlgeschlagen: ' + e.message); }
-  BK.making = false; render();
+  w.done(); BK.making = false; render();
 }
 // Alle Apps auf einmal sichern (nacheinander, damit sich die Server-Funktionen nicht in die Quere kommen)
 async function backupAll() {
-  if (BK.making) return; BK.making = 'all'; render();
+  if (BK.making) return; BK.making = 'all'; render(); const w = waitBox('box', 'Alles wird gesichert …');
   const ok = [], bad = [];
-  for (const a of Object.keys(BKAPP)) { try { if (await serverBackupCall(a)) ok.push(BKAPP[a]); } catch (e) { console.warn('backupAll', a, e); bad.push(BKAPP[a] + ' (' + e.message + ')'); } }
+  for (const a of Object.keys(BKAPP)) { w.text('Backup: ' + BKAPP[a] + ' …'); try { if (await serverBackupCall(a)) ok.push(BKAPP[a]); } catch (e) { console.warn('backupAll', a, e); bad.push(BKAPP[a] + ' (' + e.message + ')'); } }
   toast((ok.length ? '✅ Gesichert: ' + ok.join(', ') : '') + (bad.length ? (ok.length ? ' · ' : '') + '⚠️ Fehlgeschlagen: ' + bad.join(', ') : ''));
-  BK.making = false; BK.items = null; return backupList();
+  w.done(); BK.making = false; BK.items = null; return backupList();
 }
 function vBackups() {
   if (!BK.items && !BK.busy && !BK.err) setTimeout(backupList, 0);
@@ -2184,6 +2188,24 @@ function pushStTxt(x, who) {
 const msgPushApp = m => m.col || /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
 const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = a === 'std' ? 'WexStunden' : 'der Strichliste'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
 // Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
+/* Erledigte Korrekturanträge: erst auf Knopfdruck, 40 je Seite nach Datum (offene stehen darüber und werden hier ausgelassen) */
+async function reqOldLoad(fresh) {
+  const o = !fresh && S.reqOld || { list: [], last: null, end: false }; if (o.busy) return; o.busy = true; if (!S.reqOld) S.reqOld = o; render();
+  try {
+    const q = [F.collection(db, 'reqs'), F.orderBy('t', 'desc')]; if (o.last) q.push(F.startAfter(o.last)); q.push(F.limit(40)); const s = await F.getDocs(F.query(...q));
+    o.list = o.list.concat(docs(s).filter(r => r.status !== 'open')); o.last = s.docs[s.docs.length - 1] || o.last; o.end = s.docs.length < 40; S.reqOld = o;
+  } catch (e) { console.warn('Erledigte Anträge', e); toast('Erledigte Anträge konnten nicht geladen werden.'); if (!o.list.length) S.reqOld = null; }
+  o.busy = false; render();
+}
+const reqProd = r => esc((S.products.find(x => x.id === String(r.p).split('@')[0]) || {}).name || (String(r.p).startsWith('__bus') ? 'Bus' : '(Getränk)'));
+function reqOldHTML() {
+  const o = S.reqOld; let h = '<h2 style="margin-top:22px">Erledigte Korrekturanträge (Strichliste)</h2>';
+  if (!o) return h + '<p><button class="btn" data-a="reqOld">Erledigte anzeigen</button></p>';
+  if (o.list.length) h += '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Getränk</th><th>Notiz</th><th>Gestellt</th><th>Entscheidung</th></tr></thead><tbody>' +
+    o.list.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + reqProd(r) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td><td><span class="tag ' + (r.status === 'ok' ? 'ok' : 'warn') + '">' + (r.status === 'ok' ? 'genehmigt' : 'abgelehnt') + '</span><br><small class="mut">' + (r.byName ? 'von ' + esc(r.byName) : '') + (r.at ? ' · ' + dtt(r.at) : '') + (r.reason ? '<br>„' + esc(r.reason) + '“' : '') + '</small></td></tr>').join('') + '</tbody></table></div>';
+  else if (!o.busy) h += '<div class="card empty">Keine erledigten Anträge' + (o.end ? '' : ' unter den neuesten') + '.</div>';
+  return h + '<p>' + (o.busy ? '<span class="mut">Lädt …</span>' : (o.end ? '' : '<button class="btn" data-a="reqMore">Ältere laden</button> ') + '<button class="btn" data-a="reqHide">Ausblenden</button>') + '</p>';
+}
 const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d ? esc(dayLabel(d) + (d.place ? ' · ' + d.place : '')) : '<span class="mut">unbekannter Tag</span>'; };
 /* Fehlermeldung an Claude geben: msgs/{id}.claude → Server-Funktion claudeIssue legt ein GitHub-Issue an,
    die GitHub-Action „Claude“ im Repo legt eine Korrektur auf einem eigenen Branch ab. „Live stellen“ (claude.st = golive) bzw. claude.auto: Der Server führt sie in main zusammen.
@@ -2344,10 +2366,10 @@ function vInbox() {
     '<button class="btn dng" data-m="del" data-id="' + m.id + '">Löschen</button></div>' + claudeLine(m) + '</div>').join('') || '<div class="card empty">Keine Nachrichten.</div>';
   if (f !== 'open' && list.some(m => m.status === 'done')) h += '<p><button class="btn dng" data-m="delDone">Alle erledigten löschen</button></p>';
   h += '<h2 style="margin-top:22px">Offene Korrekturanträge (Strichliste)</h2>';
-  h += S.reqs.length ? '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Notiz</th><th>Gestellt</th></tr></thead><tbody>' +
-    S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
+  h += S.reqs.length ? '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Getränk</th><th>Notiz</th><th>Gestellt</th></tr></thead><tbody>' +
+    S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + reqProd(r) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
     '</tbody></table></div><p><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort werden Buchungen und Zähler korrekt angepasst.</small></p>' : '<div class="card empty">Keine offenen Anträge.</div>';
-  return h;
+  return h + reqOldHTML();
 }
 
 /* Protokoll */
@@ -3459,8 +3481,10 @@ document.addEventListener('click', async e => {
   if (a === 'fixStd') return upd(id, { std: false }, 'Beheben', uname(id) + ': Stundentracker-Freigabe entzogen (entfernt)');
   if (a === 'reconRun') return reconCheck(false);
   if (a === 'kasseCalc') return kasseCalc();
+  if (a === 'reqOld' || a === 'reqMore') return reqOldLoad();
+  if (a === 'reqHide') { S.reqOld = null; return render(); }
   if (a === 'xlsKasse') return xls('Kasse', [
-    ['Zahlungen', (S.paysAll || S.pays).slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dtt(p.t), Name: p.name || uname(p.uid), Betrag: +p.amt || 0, 'Gebucht von': p.byName || '', Notiz: p.note || '', Intern: payIn(p), Status: p.storno ? 'STORNIERT von ' + (p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + (p.stornoReason || '') : '' }))],
+    ['Zahlungen', (S.paysAll || S.pays).slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dtt(p.t), Name: p.name || uname(p.uid), Betrag: +p.amt || 0, 'Gebucht von': p.byName || '', 'Gebucht am': p.at ? dtt(p.at) : '', Notiz: p.note || '', Intern: payIn(p), Status: p.storno ? 'STORNIERT von ' + (p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + (p.stornoReason || '') : '' }))],
     ['Offene Beträge', S.kasse ? kasseRows().map(r => ({ Name: r.name, Getränke: r.n, Kosten: r.cost, Bezahlt: r.paid, Offen: r.open })) : [{ Hinweis: 'Erst unter Kasse „Berechnen“ drücken' }]],
     ['Anträge', S.payreq.map(q => ({ Datum: dtt(q.t), Name: q.name, Betrag: +q.amt || 0, Kommentar: q.note || '', Status: { open: 'offen', ok: 'bestätigt', no: 'abgelehnt' }[q.status] || q.status, 'Entschieden von': q.byName || '', Grund: q.reason || '' }))],
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
