@@ -400,7 +400,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.116.0';
+const APP_VERSION = '1.117.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -422,6 +422,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.117.0", ["Kasse: Familien aus der Strichliste stehen als eine Zeile mit zusammengerechneten Beträgen, auch in Excel. Beim Mitglied steht, wer für wen bezahlt.", "Push-Liste, Zurücksetzen, Backups und Kosten-Schätzung kennen die neuen Familien."]],
   ["1.116.0", ["Posteingang: Auch erledigte Korrekturanträge lassen sich ansehen, mit Getränk, Entscheidung, wer entschieden hat und Grund.", "Neue Lade-Wespen beim Berechnen der offenen Beträge und bei Backups.", "Kasse: Bei Zahlungen steht auch, wann sie gebucht wurden."]],
   ["1.115.0", ["Kasse: Interne Kommentare zu Zahlungen 🔒 stehen bei den letzten Zahlungen und in Excel."]],
   ["1.114.0", ["Kasse: Kommentare aus Begleichungsanträgen erscheinen beim Mitglied, im Protokoll und in Excel."]],
@@ -930,6 +931,7 @@ function start() {
   unsub.pays = F.onSnapshot(c('pays'), s => { S.paysAll = docs(s); S.pays = S.paysAll.filter(p => !p.storno); render(); } /* stornierte Zahlungen zählen nicht mit (S.pays), bleiben aber in S.paysAll sichtbar */, e => console.warn('Zahlungen', e));
   unsub.paynotes = F.onSnapshot(c('paynotes'), s => { S.payNotes = Object.fromEntries(docs(s).map(n => [n.id, n])); render(); }, e => console.warn('Interne Kommentare', e));
   unsub.payreq = F.onSnapshot(c('payreq'), s => { S.payreq = docs(s); render(); }, e => console.warn('Begleichungsanträge', e));
+  unsub.fam = F.onSnapshot(c('fam'), s => { S.fam = Object.fromEntries(docs(s).map(f => [f.id, f])); render(); }, e => console.warn('Familien', e));
   unsub.payask = F.onSnapshot(c('payask'), s => { S.payask = docs(s); render(); }, e => console.warn('Zahlungsaufforderungen', e));
   unsub.rechn = F.onSnapshot(c('rechnungen'), s => { S.rechn = docs(s); render(); }, e => console.warn('Rechnungen', e));
   unsub.belege = F.onSnapshot(c('belege'), s => { S.belege = docs(s); render(); }, e => console.warn('Belege', e));
@@ -1598,17 +1600,25 @@ async function kasseCalc() {
   } catch (e) { toast('Fehler: ' + (e.code || e.message)); }
   S.kasseBusy = false; render();
 }
+// Familien der Strichliste (fam/{Mitglied}): wer bezahlt? Nur eine Ebene, wie kaPayer() in der Strichliste und famRoot in functions/familie.js
+const famPayer = u => { const m = S.fam || {}, f = m[u], p = f && f.st === 'ok' ? f.payer : ''; return p && p !== u && !(m[p] && m[p].st === 'ok') && S.users[p] && !S.users[p].deleted && !S.users[p].slGone ? p : ''; };
+const famKids = u => Object.keys(S.fam || {}).filter(k => famPayer(k) === u);
+function kasseFam(L) {   // eine Zeile je Familie, Beträge zusammengerechnet
+  const by = Object.fromEntries(L.map(r => [r.uid, r])), out = [];
+  L.forEach(r => { const p = famPayer(r.uid); if (!p) { if (!out.includes(r)) out.push(r); return; } const t = by[p] = by[p] || { uid: p, name: uname(p), n: 0, cost: 0, paid: 0, open: 0, gone: false }; if (!out.includes(t)) out.push(t); (t.fam = t.fam || []).push(r); });
+  return out.map(r => r.fam ? Object.assign({}, r, r.fam.reduce((a, x) => ({ n: a.n + x.n, cost: r2(a.cost + x.cost), paid: r2(a.paid + x.paid), open: r2(a.open + x.open) }), r)) : r);
+}
 function kasseRows() {
   const K = S.kasse; if (!K) return [];
   const ids = new Set([...Object.keys(K.cost), ...S.pays.map(p => p.uid)]);
-  return [...ids].map(uid => { const u = S.users[uid] || {}, c = r2(K.cost[uid] || 0), p = paidOf(uid); return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, open: r2(c - p), gone: !!u.deleted }; })
-    .filter(r => r.cost || r.paid).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
+  return kasseFam([...ids].map(uid => { const u = S.users[uid] || {}, c = r2(K.cost[uid] || 0), p = paidOf(uid); return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, open: r2(c - p), gone: !!u.deleted }; })
+    .filter(r => r.cost || r.paid)).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
 }
 const payIn = p => ((S.payNotes || {})[p.id] || {}).text || '', payInH = p => payIn(p) ? '<br>🔒 intern: „' + esc(payIn(p)) + '“' : '';   // paynotes: sieht das Mitglied nie
 function kasseDrawer(id) {
-  const pr = S.payreq.filter(q => q.uid === id && q.status === 'open'), ak = S.payask.find(a => a.id === id), r = S.kasse ? kasseRows().find(x => x.uid === id) : null;
-  return '<dt>Bezahlt</dt><dd>' + eur(paidOf(id)) + ' <small class="mut">(' + S.pays.filter(p => p.uid === id).length + ' Zahlungen)</small></dd>' +
-    (r ? '<dt>Offen</dt><dd class="' + (r.open > 0.004 ? 'warnTxt' : 'okTxt') + '">' + eur(r.open) + '</dd>' : '') +
+  const pr = S.payreq.filter(q => q.uid === id && q.status === 'open'), ak = S.payask.find(a => a.id === id), r = S.kasse ? kasseRows().find(x => x.uid === id) : null, fp = famPayer(id), fk = famKids(id);
+  return (fp || fk.length ? '<dt>Familie</dt><dd>' + (fp ? 'bezahlt von <button class="nm" data-open="' + fp + '">' + esc(uname(fp)) + '</button>' : 'bezahlt für ' + fk.map(k => '<button class="nm" data-open="' + k + '">' + esc(uname(k)) + '</button>').join(', ')) + '</dd>' : '') + '<dt>Bezahlt</dt><dd>' + eur(paidOf(id)) + ' <small class="mut">(' + S.pays.filter(p => p.uid === id).length + ' Zahlungen)</small></dd>' +
+    (r ? '<dt>Offen' + (r.fam ? ' (Familie)' : '') + '</dt><dd class="' + (r.open > 0.004 ? 'warnTxt' : 'okTxt') + '">' + eur(r.open) + '</dd>' : '') +
     (pr.length ? '<dt>Antrag</dt><dd>' + pr.map(q => eur(q.amt) + ' seit ' + dt(q.t) + (q.note ? ' („' + esc(q.note) + '“)' : '')).join(', ') + '</dd>' : '') +
     (ak ? '<dt>Aufforderung</dt><dd>' + eur(ak.amt) + ' am ' + dt(ak.t) + ' · ' + (ak.readAt ? 'gelesen ' + dt(ak.readAt) : 'ungelesen') + '</dd>' : '');
 }
@@ -1647,7 +1657,7 @@ function vKasse() {
     const rows = kasseRows(), tot = k => r2(rows.reduce((a, r) => a + r[k], 0)), op = rows.filter(r => r.open > 0.004);
     h += '<p class="mut" style="font-size:.85rem">Stand ' + dtt(S.kasse.t) + ' · Kosten ' + eur(tot('cost')) + ' · bezahlt ' + eur(tot('paid')) + ' · <b class="' + (tot('open') > 0.004 ? 'warnTxt' : 'okTxt') + '">offen ' + eur(r2(op.reduce((a, r) => a + r.open, 0))) + '</b> bei ' + op.length + ' Personen</p>';
     h += '<div class="tw"><table><thead><tr><th>Name</th><th class="num">Getränke</th><th class="num">Kosten</th><th class="num">Bezahlt</th><th class="num">Offen</th><th>Aufforderung</th></tr></thead><tbody>' +
-      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + esc(nrSfx(S.users[r.uid])) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      rows.map(r => { const a = S.payask.find(x => x.id === r.uid); return '<tr><td><button class="nm" data-open="' + r.uid + '">' + esc(r.name) + esc(nrSfx(S.users[r.uid])) + '</button>' + (r.gone ? ' <span class="tag">entfernt</span>' : '') + (r.fam ? '<br><small class="mut">👪 mit ' + r.fam.map(x => esc(x.name)).join(', ') + '</small>' : '') + '</td><td class="num">' + r.n + '</td><td class="num">' + eur(r.cost) + '</td><td class="num">' + eur(r.paid) + '</td><td class="num ' + (r.open > 0.004 ? 'warnTxt' : r.open < -0.004 ? '' : 'okTxt') + '"><b>' + (Math.abs(r.open) < 0.005 ? '✔' : eur(r.open)) + '</b></td><td>' + (a ? eur(a.amt) + ' <span class="tag ' + (a.readAt ? 'ok' : 'warn') + '">' + (a.readAt ? 'gelesen' : 'ungelesen') + '</span>' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   h += '</div>';
   // Anträge
@@ -1835,13 +1845,13 @@ const CH_F = [['fSnap', '👻 Snaps', 'Fotos in Einzel- und Gruppenchats, die ma
   ['fVideo', '🎬 Videos', 'Bis 10 Sekunden, in Chats, Snaps und Storys. Aufnehmen in der App oder aus der Galerie. Jedes Video braucht bis zu 1 MB Speicher.'],
   ['fFace', '🐝 Gesichtsfilter', '68 Filter in der Kamera der App (Wespe, Hexe, Nikolaus, Hund, Schnee …), für Fotos und mit „Videos“ auch für Videos. Die Erkennung läuft nur auf dem Gerät. Beim ersten Mal lädt jeder etwa 7 MB.'],
   ['fFire', '🔥 Flammen', 'Zählt im Einzelchat die Tage in Folge, an denen sich beide geschrieben haben. Zu sehen ab 3 Tagen. Nach dem Einschalten zählt der Server spätestens nach 5 Minuten mit.']];
-const KO_JOBS = 18, KO_FN = 74, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
-const KO_STAND = ['2026-12-23', 'We(x) Chat: Videos und Gesichtsfilter'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
+const KO_JOBS = 18, KO_FN = 76, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
+const KO_STAND = ['2026-12-25', 'Strichliste: Familien (Summen für den Zahler)'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
 const KO_APPS = [['sl', 'Strichliste', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['ap', 'WexApps', u => u.apps === true]];
 const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und Mitglied (Busplätze, Mitgliederliste im Chat)
 const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
 const KO_DEF = { n: '', rate: 1.069, vat: 19, budget: '', cr: 1, cw: 1,
-  apps: { sl: { o: 0.3, r: 100, w: 4 }, st: { o: 0.1, r: 60, w: 1 }, um: { o: 0.1, r: 40, w: 1 }, ch: { o: 3, r: 85, w: 4 }, ap: { o: 1, r: 45, w: 1 } },
+  apps: { sl: { o: 0.3, r: 105, w: 4 }, st: { o: 0.1, r: 60, w: 1 }, um: { o: 0.1, r: 40, w: 1 }, ch: { o: 3, r: 85, w: 4 }, ap: { o: 1, r: 45, w: 1 } },
   fest: { p: 50, r: 400, w: 40 }, srv: { bk: '', adm: 5000, sec: 0.5, mem: 0.3, dbGb: 0.2, stGb: 1, outGb: 1, arGb: 2, bmin: 0.8, bfn: 17, dm: 100, tf: 20, vid: 60 }, sc: {}, items: [] };
 const KO = { sv: null, d: null, ok: false, sel: 'normal' };
 const koNum = (v, max) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.min(n, max || 1e9) : 0; };
@@ -2700,6 +2710,9 @@ const PUSH_LIST = [
   ['sl', 'mit', '📨 Zahlungsaufforderung', 'Ein Admin fordert zum Bezahlen auf.', 'das Mitglied', 1],
   ['sl', 'mit', '⏰ Zahlungsaufforderung offen', 'Erinnerung 7 und 14 Tage nach der Aufforderung (nicht, solange ein eigener Antrag offen ist), täglich 10 Uhr.', 'das Mitglied'],
   ['sl', 'mit', 'Begleichung gebucht ✓ / abgelehnt', 'Die Kasse entscheidet über einen Antrag auf Begleichung.', 'das Mitglied', 1],
+  ['sl', 'mit', '👪 Einladung zur Familie', 'Ein Mitglied lädt jemanden in die Familie ein (Kosten zusammen bezahlen).', 'das eingeladene Mitglied'],
+  ['sl', 'mit', '👪 Familie', 'Jemand nimmt die Einladung an, lehnt ab oder verlässt die Familie.', 'wer für die Familie bezahlt'],
+  ['sl', 'mit', '👪 Familie beendet', 'Der Zahler oder die Kasse nimmt jemanden aus der Familie.', 'das Mitglied'],
   ['sl', 'mit', 'Zahlung storniert', 'Eine gebuchte Zahlung wird storniert.', 'das Mitglied'],
   ['sl', 'mit', 'Antrag genehmigt ✓ / abgelehnt', 'Ein Korrekturantrag wird entschieden.', 'das Mitglied'],
   ['sl', 'mit', 'Rückfrage von …', 'Ein Admin stellt eine Rückfrage.', 'das Mitglied'],
@@ -3485,7 +3498,7 @@ document.addEventListener('click', async e => {
   if (a === 'reqHide') { S.reqOld = null; return render(); }
   if (a === 'xlsKasse') return xls('Kasse', [
     ['Zahlungen', (S.paysAll || S.pays).slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dtt(p.t), Name: p.name || uname(p.uid), Betrag: +p.amt || 0, 'Gebucht von': p.byName || '', 'Gebucht am': p.at ? dtt(p.at) : '', Notiz: p.note || '', Intern: payIn(p), Status: p.storno ? 'STORNIERT von ' + (p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + (p.stornoReason || '') : '' }))],
-    ['Offene Beträge', S.kasse ? kasseRows().map(r => ({ Name: r.name, Getränke: r.n, Kosten: r.cost, Bezahlt: r.paid, Offen: r.open })) : [{ Hinweis: 'Erst unter Kasse „Berechnen“ drücken' }]],
+    ['Offene Beträge', S.kasse ? kasseRows().map(r => ({ Name: r.name + (r.fam ? ' + Familie (' + r.fam.map(x => x.name).join(', ') + ')' : ''), Getränke: r.n, Kosten: r.cost, Bezahlt: r.paid, Offen: r.open })) : [{ Hinweis: 'Erst unter Kasse „Berechnen“ drücken' }]],
     ['Anträge', S.payreq.map(q => ({ Datum: dtt(q.t), Name: q.name, Betrag: +q.amt || 0, Kommentar: q.note || '', Status: { open: 'offen', ok: 'bestätigt', no: 'abgelehnt' }[q.status] || q.status, 'Entschieden von': q.byName || '', Grund: q.reason || '' }))],
     ['Rechnungen', S.rechn.map(i => ({ Nummer: i.nr, Datum: dt(i.t), Name: i.name, Summe: i.sum, Offen: i.open, Bezahlt: i.paid ? 'ja' : 'nein', Von: i.byName || '' }))],
     ['Belege', S.belege.map(b => ({ Nummer: b.nr, Datum: dt(b.t), Name: b.name, Bezahlt: b.paid, Von: b.byName || '' }))]]);
