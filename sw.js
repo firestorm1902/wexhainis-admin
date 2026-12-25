@@ -1,5 +1,5 @@
 // Bei jeder Änderung hochzählen (gleich wie APP_VERSION in index.html)
-const VERSION = '1.117.0';
+const VERSION = '1.118.0';
 const CACHE = 'verwaltung-' + VERSION;
 const FBC = 'verwaltung-firebase';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon-32.png', './icon.svg'];
