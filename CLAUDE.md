@@ -60,6 +60,7 @@ Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core
 
 ## Zugriffe (Mitglieder → Zugriffe)
 - Neue Wex-App mit eigener Freigabe: Eintrag in `AC_APPS` ergänzen (Name, Zeichen, `has`, `on`, `off`, `role`). Braucht die App ein Zusatzdokument wie `chatDir`, auch in `acApply` anlegen und löschen.
+- „Konto kopieren“ (`copyUser`, `cpCreate`): Neue Felder für Freigabe, Sperre oder Rolle auch in `CP_F` bzw. `CP_R` und bei Admin-Listen in `cpCreate`/`cpRoles` ergänzen.
 
 ## Datenschutz und gemeinsame Einstellungen (Pflicht in jeder Wex-App, auch in neuen)
 - **Ein Datenschutzhinweis für alle Apps:** Text und Fenster stehen im Kern (`wexPriv`, `wexPrivacy` in `core/wex-base.js`), nie in einer App. Gezeigt werden nur die Apps, für die die Person freigeschaltet ist; jede wird einmal bestätigt (`users/{uid}.dsapps.{Kürzel}`).

@@ -410,7 +410,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.121.3';
+const APP_VERSION = '1.122.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -432,6 +432,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.122.0", ["Neu: Konto kopieren. Mitglied öffnen → Aktionen → „Konto kopieren“ legt ein neues Konto mit eigener E-Mail an, mit denselben App-Zugriffen, Sperren, Rollen, derselben Gruppe und demselben Jugendschutz.", "Buchungen, Stunden, Nachrichten und persönliche Angaben werden nicht kopiert. Das Passwort legt die Person per Mail selbst fest oder du vergibst eins."]],
   ["1.121.3", ["Die Strichliste heißt jetzt überall „Getränke“ bzw. „Getränke-App“, wie in WexApps.", "Push-Liste: Texte zu Sperre, Freigabe und Test-Push angepasst."]],
   ["1.121.2", ["Link verschickt: In WhatsApp und Co. erscheint jetzt ein Vorschaubild mit kurzer Beschreibung.", "Falsche Links führen auf eine eigene Seite mit Knopf zurück in die App."]],
   ["1.121.1", ["Test-Push und Gerät & Push: Laufen die Nachrichten über WexApps, steht das jetzt dort. Ist kein Gerät angemeldet, hilft der Knopf „Dieses Gerät anmelden“."]],
@@ -896,7 +897,7 @@ const isMe = id => S.user && id === S.user.uid;
 async function boot() {
   const [appM, authM, fsM] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
   F = Object.assign({}, authM, fsM);
-  const app = appM.initializeApp(firebaseConfig); S.app = app;
+  const app = appM.initializeApp(firebaseConfig); S.app = app; S.appM = appM;
   auth = authM.getAuth(app);
   // Zwischenspeicher im Browser (IndexedDB): beim Wiederöffnen werden nur Änderungen vom Server geladen (spart Lesevorgänge)
   try { db = fsM.initializeFirestore(app, { localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }) }); }
@@ -1170,6 +1171,74 @@ const A = {
     catch (e) { toast('Löschen fehlgeschlagen: ' + (e.code || e.message)); }
   }
 };
+
+/* ---------- Konto kopieren: neues Login mit denselben Rechten ----------
+   Kopiert wird nur, was in CP_F steht (Zugriffe, Sperren, Gruppe, Jugendschutz) und auf Wunsch die Rollen (CP_R und die Admin-Listen von WexUmzug und Chat).
+   Neue App mit eigener Freigabe oder Rolle: Felder hier ergänzen. Super-Admin ist kein Feld (superUids() in den Regeln) und wird nie kopiert.
+   Das Login entsteht über eine zweite Firebase-App im Arbeitsspeicher, sonst würde createUser den Super-Admin abmelden. */
+const CP_F = ['grp', 'minor', 'slBlock', 'std', 'stdBlock', 'umz', 'umzBlock', 'chat', 'chatBlock', 'apps', 'appsGo', 'appsBlock'], CP_R = ['role', 'sr'];
+const cpRoles = (id, u) => [u.role && 'Getränke: ' + (ROLE[u.role] || u.role), u.sr && 'Stundentracker: ' + (SR[u.sr] || u.sr), (S.umz.cfg.admins || []).includes(id) && 'WexUmzug: Umzug-Admin', (S.chat.cfg.admins || []).includes(id) && 'We(x) Chat: Moderator'].filter(Boolean);
+const cpPw = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = []; while (out.length < 12) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < c.length * 4) out.push(c[b % c.length]); } return out.join(''); };
+const CP_ERR = { 'auth/email-already-in-use': 'Für diese E-Mail gibt es schon ein Konto.', 'auth/invalid-email': 'Die E-Mail-Adresse ist ungültig.', 'auth/weak-password': 'Dieses Passwort ist zu einfach. Bitte ein längeres wählen.', 'auth/password-does-not-meet-requirements': 'Dieses Passwort ist zu einfach. Bitte ein längeres wählen.', 'auth/too-many-requests': 'Zu viele Versuche. Bitte kurz warten.', 'auth/network-request-failed': 'Keine Verbindung. Dafür wird Internet benötigt.' };
+// Legt Login und Profil an. Klappt das Profil nicht, wird das neue Login wieder gelöscht.
+async function cpCreate(id, o) {
+  const u = S.users[id]; if (!u || status(u) !== 'aktiv') throw { msg: 'Das Vorbild ist nicht mehr aktiv.' };
+  const app2 = S.appM.initializeApp(firebaseConfig, 'kopie-' + Date.now());
+  try {
+    const au = F.initializeAuth(app2, { persistence: F.inMemoryPersistence }); au.languageCode = 'de';
+    const nu = (await F.createUserWithEmailAndPassword(au, o.mail, o.pw)).user, uid = nu.uid;
+    try {
+      const d = { name: o.name, email: o.mail, t: Date.now() };
+      CP_F.concat(o.roles ? CP_R : []).forEach(k => { if (u[k] !== undefined && u[k] !== null && u[k] !== '') d[k] = u[k]; });
+      const wb = F.writeBatch(db);
+      wb.set(F.doc(db, 'users', uid), d);
+      if (d.chat === true) wb.set(F.doc(db, 'chatDir', uid), { name: d.name, grp: d.grp || '', t: Date.now() });
+      if (o.roles) [['umzcfg', S.umz.cfg], ['chatcfg', S.chat.cfg]].forEach(([c, x]) => { if ((x.admins || []).includes(id)) wb.set(F.doc(db, c, 'main'), { admins: F.arrayUnion(uid) }, { merge: true }); });
+      await wb.commit();
+    } catch (e) {
+      let gone = true; try { await F.deleteUser(nu); } catch (x) { gone = false; }
+      console.error('Konto kopieren', e); throw { msg: 'Fehler: Das Profil ließ sich nicht speichern (' + (e.code || e.message) + '). ' + (gone ? 'Es wurde nichts angelegt.' : 'Das Login für ' + o.mail + ' besteht aber schon. Lösche es in der Firebase-Konsole unter Authentication.') };
+    }
+    let mail = true; if (o.byMail) try { await F.sendPasswordResetEmail(au, o.mail); } catch (e) { console.warn('Passwort-Mail', e); mail = false; }
+    return { uid, mail };
+  } finally { S.appM.deleteApp(app2).catch(() => {}); }
+}
+function copyUser(id) {
+  const u = S.users[id]; if (!u || $('cpEd')) return;
+  if (status(u) !== 'aktiv') return toast('Kopieren geht nur bei aktiven Konten.');
+  const R = cpRoles(id, u), acc = AC_APPS.filter(a => a.has(u) && !u[(LOCKS[a.k] || [])[1]]).map(a => a.n), lock = [u.slBlock && 'Getränke', u.stdBlock && 'Stundentracker'].concat(Object.values(LOCKS).map(l => u[l[1]] && l[0])).filter(Boolean);
+  const w = document.createElement('div'); w.className = 'modal'; w.id = 'cpEd'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'cpH');
+  const fld = (i, l, at) => '<label class="vf"><b>' + l + '</b><input id="' + i + '" ' + at + '></label>', chk = (i, l) => '<label style="display:flex;align-items:center;gap:10px;margin:0 0 10px;min-height:44px"><input type="checkbox" class="wsw" id="' + i + '" checked><span>' + l + '</span></label>';
+  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><form novalidate><h3 id="cpH" style="margin-top:0">Konto kopieren</h3><p class="mut" style="margin:0 0 12px;font-size:.9rem">Neues Konto mit den Rechten von <b>' + esc(u.name) + '</b>. Buchungen, Stunden, Nachrichten und persönliche Angaben werden nicht kopiert.</p>' +
+    '<dl class="dl"><dt>Zugriff</dt><dd>' + esc(acc.join(', ') || 'keiner') + '</dd>' + (lock.length ? '<dt>Gesperrt</dt><dd>' + esc(lock.join(', ')) + '</dd>' : '') + '<dt>Gruppe</dt><dd>' + esc(gname(u.grp) || 'keine') + '</dd><dt>Minderjährig</dt><dd>' + (u.minor ? 'ja' : 'nein') + '</dd><dt>Rollen</dt><dd>' + (R.map(esc).join('<br>') || 'keine') + '</dd></dl>' +
+    (isMe(id) ? '<p class="mut" style="font-size:.88rem">Super-Admin wird nicht mitkopiert.</p>' : '') +
+    (R.length ? chk('cpR', 'Rollen mitkopieren') : '') +
+    fld('cpN', 'Name', 'maxlength="40" autocomplete="off" placeholder="Vor- und Nachname"') + fld('cpM', 'E-Mail', 'type="email" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"') +
+    chk('cpB', 'Person legt ihr Passwort selbst fest (bekommt eine Mail)') + '<div id="cpPB" hidden>' + fld('cpP', 'Passwort (mindestens 6 Zeichen)', 'type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"') + '</div>' +
+    '<p id="cpE" role="alert" style="color:var(--pen);font-weight:600;margin:0 0 10px" hidden></p><div class="acts"><button type="button" class="btn" data-i="x">Abbrechen</button><button type="submit" class="btn pri" id="cpGo">Konto anlegen</button></div></form></div>';
+  document.body.appendChild(w); $('cpN').focus();
+  let run = false; const close = () => { if (!run) w.remove(); };
+  const err = (t, f) => { $('cpE').textContent = t; $('cpE').hidden = false; $('cpE').scrollIntoView({ block: 'nearest' }); $(f || 'cpGo').focus(); };
+  w.addEventListener('click', e => { if (e.target.closest('[data-i]')) close(); });
+  $('cpB').onchange = () => { $('cpPB').hidden = $('cpB').checked; if (!$('cpB').checked && !$('cpP').value) $('cpP').value = cpPw(); };
+  w.querySelector('form').onsubmit = async e => {
+    e.preventDefault(); if (run) return; $('cpE').hidden = true;
+    const name = $('cpN').value.trim().replace(/\s+/g, ' '), mail = $('cpM').value.trim().toLowerCase(), byMail = $('cpB').checked, pw = byMail ? cpPw() + cpPw() : $('cpP').value, roles = !!($('cpR') && $('cpR').checked);
+    if (name.length < 3) return err('Der Name braucht mindestens 3 Zeichen.', 'cpN');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return err('Bitte eine gültige E-Mail-Adresse eingeben.', 'cpM');
+    if (pw.length < 6) return err('Das Passwort braucht mindestens 6 Zeichen.', 'cpP');
+    if (userList().some(x => !x.deleted && (x.name || '').trim().toLowerCase() === name.toLowerCase())) return err('Diesen Namen gibt es schon. Bitte einen anderen wählen, damit man die Konten unterscheiden kann.', 'cpN');
+    if (!navigator.onLine) return err('Dafür wird Internet benötigt.');
+    run = true; $('cpGo').disabled = true; $('cpGo').textContent = 'Wird angelegt …';
+    let r;
+    try { r = await cpCreate(id, { name, mail, pw, byMail, roles }); }
+    catch (x) { run = false; $('cpGo').disabled = false; $('cpGo').textContent = 'Konto anlegen'; return err(x.msg || CP_ERR[x.code] || 'Fehler: ' + (x.code || x.message), x.code === 'auth/email-already-in-use' || x.code === 'auth/invalid-email' ? 'cpM' : ''); }
+    logEv('legt das Konto ' + name + ' als Kopie von ' + uname(id) + ' an' + (R.length ? roles ? ' (mit Rollen)' : ' (ohne Rollen)' : ''));
+    run = false; w.remove(); openDrawer(r.uid);
+    if (byMail) return void dialog(r.mail ? 'Eine Mail zum Festlegen des Passworts ist an ' + mail + ' unterwegs. Kommt nichts an, bitte im Spam-Ordner nachsehen.' : 'Die Mail zum Passwort ließ sich nicht senden. Die Person kann sie bei der Anmeldung über „Passwort vergessen“ selbst anfordern.', ['OK'], { title: name + ' ist angelegt' });
+    if ((await dialog('E-Mail: ' + mail + '\nPasswort: ' + pw + '\n\nDas Passwort wird nur jetzt angezeigt.', ['Kopieren', 'Fertig'], { title: name + ' ist angelegt' })).i === 0) clCopy('E-Mail: ' + mail + '\nPasswort: ' + pw);
+  };
+}
 
 /* ---------- Rendering ---------- */
 const SUBV = { backups: [['backups', 'Backups'], ['reset', 'Zurücksetzen']], pushtests: [['pushtests', 'Tests'], ['pushstat', 'Zustand'], ['pushlist', 'Liste']], log: [['log', 'Apps'], ['slog', 'Server']], costs: [['costs', 'Kosten'], ['usage', 'Messung']] };
@@ -3031,6 +3100,7 @@ function renderDrawer() {
   if (s === 'wartend') h += '<button class="btn pri" data-a="approve" data-id="' + id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + id + '">Freischalten + Stundentracker</button><button class="btn" data-a="reject" data-id="' + id + '">Ablehnen</button>';
   h += '<button class="btn" data-a="pushTest" data-id="' + id + '">🔔 Test-Push senden</button>';
   h += '<button class="btn" data-a="rename" data-id="' + id + '">Name ändern</button>';
+  if (s === 'aktiv') h += '<button class="btn" data-a="copyUser" data-id="' + id + '">Konto kopieren</button>';
   if (!isMe(id)) {
     if (s === 'aktiv' || s === 'wartend') h += '<button class="btn' + (u.slBlock ? '' : ' dng') + '" data-a="slBlock" data-id="' + id + '">' + (u.slBlock ? 'Getränke-App entsperren' : 'Nur Getränke-App sperren') + '</button>' +
       '<button class="btn' + (u.stdBlock ? '' : ' dng') + '" data-a="stdBlock" data-id="' + id + '">' + (u.stdBlock ? 'Stundentracker entsperren' : 'Nur Stundentracker sperren') + '</button>' +
@@ -3084,7 +3154,7 @@ addEventListener('storage', e => { if (e.key === 'wex_theme') hThemeRender(); })
 const logoutAsk = async () => { if (await ask('Wirklich abmelden?\nDu wirst meist auch in den anderen Apps abgemeldet.', 'Abmelden', true, 'Abmelden')) doLogout(); };
 $('bOut').onclick = $('bDeniedOut').onclick = logoutAsk;
 $('shade').onclick = closeDrawer;
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && $('modal').hidden) closeDrawer(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('cpEd')) $('cpEd').querySelector('[data-i]').click(); else if (S.drawer && $('modal').hidden) closeDrawer(); });
 const menuNew = () => { try { return localStorage.getItem('wex_menu') !== 'old'; } catch (e) { return true; } };
 
 /* Konto-Reiter: gleiche Liste wie in Strichliste und WexStunden */
@@ -3535,6 +3605,7 @@ document.addEventListener('click', async e => {
   if (/^(ve|al)[A-Z]/.test(b.dataset.a)) return veAct(b.dataset.a, b);
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'close') return closeDrawer();
+  if (a === 'copyUser') return copyUser(id);
   if (a === 'approveStd') return A.approve(id, true);
   if (A[a]) return A[a](id);
   if (a === 'acApp') { const k = b.dataset.k; AC.apps.has(k) ? AC.apps.delete(k) : AC.apps.add(k); return render(); }
@@ -3770,7 +3841,7 @@ document.addEventListener('input', e => {
 /* ---------- Installieren ---------- */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e));
 // Neue Version: gemeinsamer Ablauf aller Wex-Apps (WexBase wexUpdate) – Meldung, dann neu laden, sobald niemand etwas eingibt
-if (window.wexUpdate) wexUpdate({ busy: () => !$('modal').hidden });
+if (window.wexUpdate) wexUpdate({ busy: () => !$('modal').hidden || !!$('cpEd') });
 let instEv = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEv = e; $('bInst').hidden = false; });
 window.addEventListener('appinstalled', () => { instEv = null; $('bInst').hidden = true; toast('WexSuperAdmin installiert'); });
