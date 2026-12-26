@@ -1,7 +1,7 @@
 {
   "name": "WexSuperAdmin",
   "short_name": "WexSuperAdmin",
-  "description": "Super-Admin-Verwaltung für Getränke-Strichliste und Stundentracker",
+  "description": "Super-Admin-Verwaltung für Getränke-App und Stundentracker",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

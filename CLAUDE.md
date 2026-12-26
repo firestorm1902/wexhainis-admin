@@ -91,6 +91,9 @@ Ab 1100 px Breite setzt `core/wex-base.js` die Klasse `html.wexpc` (CSS in `core
 ## Nur eine Kontoverwaltung (WexApps)
 Ist eine App in WexApps eingebettet (`wexOneAcct()` aus wex-base.js), gibt es Profilbild, Mitgliedsnummer, Passwort, Darstellung, Konto löschen, Abmelden und (bei Weiterleitung, `wexHubRoute(me)`) Benachrichtigungen nur im Konto auf der Startseite von WexApps (`acctOpen`/`wexAcctOpen` in `wexhainis-apps/index.html`). Die App blendet dann den Namens-Knopf oben aus, ihr Reiter „Konto“ heißt „Mehr“ und enthält `wexAcctCard()` plus nur das, was allein diese App betrifft. Eigenständig geöffnet bleibt das volle Konto. Neue Apps und neue Konto-Einstellungen genauso bauen: Allgemeines in WexApps, App-Eigenes unter „Mehr“; auf `wexav` (neues Profilbild) hören und bei Bedarf `window.wexOut`/`wexOutWarn` setzen.
 
+## Name der Strichliste
+Für Mitglieder heißt sie „Getränke“ (Listen, Kacheln, Spalten) bzw. „Getränke-App“ (in Sätzen), nie „Strichliste“. Ausnahme: „Meine Strichliste“ (der eigene Zettel in der App). Repo, Adresse, Dateinamen, Funktionen und Code behalten `strichliste`.
+
 ## Link-Vorschau, 404-Seite, Suchmaschinen (gilt für alle Apps, auch neue)
 - Jede App hat im Kopf `robots` = `noindex, nofollow`, `description` und `og:…` sowie `share.jpg` (Vorschaubild, 1200 × 630, mit voller Adresse) und `404.html`. Texte dort nie mit Namen von Mitgliedern.
 - `share.jpg` und `404.html` nicht von Hand ändern: `node share.js [app …]` in `wexhainis-chat/ae/quelle/` baut sie. Neue App: Zeile in `A` ergänzen. Adressen, die zu keiner App gehören (`…github.io/wexhainis`), fängt das Repo `firestorm1902.github.io` ab: `node share.js start`. Diese Seite zeigt nur den Hinweis, bewusst ohne App-Auswahl. Dort nie einen Service Worker anlegen. Neues Bild: `?v=` bei `og:image` erhöhen.

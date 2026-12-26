@@ -335,7 +335,7 @@ html.wex-emb header{padding-top:10px}
 <!-- Anmeldung -->
 <section id="vLogin" class="login" hidden>
   <img src="./icon-192.png?v=4" alt="" width="72" height="72" style="border-radius:16px;display:block;margin-bottom:12px" /><h1>Wex<span style="color:#c99c00">SuperAdmin</span></h1>
-  <p class="mut">Nur für den Super-Admin. Anmeldung mit dem Konto der Strichliste.</p>
+  <p class="mut">Nur für den Super-Admin. Anmeldung mit dem Konto der Getränke-App.</p>
   <p class="mut" style="font-size:.78rem;margin-top:-6px" id="verLogin"></p>
   <form id="fLogin">
     <input id="lMail" type="email" placeholder="E-Mail" autocomplete="username" required />
@@ -397,7 +397,7 @@ html.wex-emb header{padding-top:10px}
 /* Für WexBase (gemeinsame Hilfsfunktionen, core/wex-base.js im Stundentracker-Repo): App-Funktionen freigeben */
 Object.assign(window, { toast });
 /* =========================================================
-   KONFIGURATION – dieselbe Firebase-Web-App wie Strichliste und Stundentracker.
+   KONFIGURATION – dieselbe Firebase-Web-App wie Getränke und Stundentracker.
    Der Web-API-Schlüssel darf öffentlich sein; geschützt sind die Daten durch die
    Firestore-Regeln (nur Nutzer-IDs in superUids() dürfen hier lesen und schreiben).
    ========================================================= */
@@ -410,7 +410,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.121.2';
+const APP_VERSION = '1.121.3';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -432,6 +432,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.121.3", ["Die Strichliste heißt jetzt überall „Getränke“ bzw. „Getränke-App“, wie in WexApps.", "Push-Liste: Texte zu Sperre, Freigabe und Test-Push angepasst."]],
   ["1.121.2", ["Link verschickt: In WhatsApp und Co. erscheint jetzt ein Vorschaubild mit kurzer Beschreibung.", "Falsche Links führen auf eine eigene Seite mit Knopf zurück in die App."]],
   ["1.121.1", ["Test-Push und Gerät & Push: Laufen die Nachrichten über WexApps, steht das jetzt dort. Ist kein Gerät angemeldet, hilft der Knopf „Dieses Gerät anmelden“."]],
   ["1.121.0", ["Widget-Link: Steht jetzt hier unter Einstellungen, nicht mehr in der Strichliste. Vorhandene Links gelten weiter.", "WexUmzug: Push-Liste und Kosten-Schätzung um die Warteliste ergänzt (0 €)."]],
@@ -971,7 +972,7 @@ function start() {
   unsub.cfgStdApp = F.onSnapshot(F.doc(db, 'config', 'stdapp'), s => { S.appCfg.st = s.exists() ? s.data() : null; render(); }, e => console.warn('config/stdapp', e));
   unsub.cfgUmzApp = F.onSnapshot(F.doc(db, 'config', 'umzapp'), s => { S.appCfg.um = s.exists() ? s.data() : null; render(); }, e => console.warn('config/umzapp', e));
   loadLiveVersions();
-  unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Strichliste', e));
+  unsub.slseen = F.onSnapshot(c('slseen'), s => { S.seen.sl = seenMap(s); render(); }, e => console.warn('Online Getränke', e));
   unsub.stdseen = F.onSnapshot(c('stdseen'), s => { S.seen.st = seenMap(s); render(); }, e => console.warn('Online Stundentracker', e));
   unsub.umzseen = F.onSnapshot(c('umzseen'), s => { S.seen.um = seenMap(s); render(); }, e => console.warn('Online WexUmzug', e));
   unsub.appsseen = F.onSnapshot(c('appsseen'), s => { S.seen.ap = seenMap(s); render(); }, e => console.warn('Online WexApps', e));
@@ -1050,7 +1051,7 @@ async function pushTestRun(uid, btn) {
     if (res && hubGo(uid) && ['sl', 'std', 'ch'].every(k => !res[k] || (!res[k].gesendet && !res[k].zurueck && !(res[k].fehler || []).length))) {
       await dialog((uid === S.user.uid ? 'Für dich' : 'Für ' + nm) + ' laufen alle Nachrichten über WexApps. Dort ist gerade kein Gerät angemeldet, deshalb kam nichts an.\n\n' + (uid === S.user.uid ? 'Tippe hier unter „Gerät & Push“ auf „Dieses Gerät anmelden“ oder schalte in WexApps unter Mein Konto die Benachrichtigungen ein.' : 'Die Person muss WexApps auf dem Handy öffnen und dort unter Mein Konto die Benachrichtigungen einschalten.'), ['OK']); if (btn) btn.disabled = false; return;
     }
-    await dialog('Test-Push an ' + nm + ' – ' + line('Strichliste', res && res.sl) + '. ' + line('WexStunden', res && res.std) + '. ' + (res && res.ch && res.ch.off ? 'We(x) Chat: nicht freigeschaltet' : line('We(x) Chat', res && res.ch)) + '.' + (hubPushOf(uid) ? ' Alles ging über WexApps.' : ''), ['OK']);
+    await dialog('Test-Push an ' + nm + ' – ' + line('Getränke', res && res.sl) + '. ' + line('WexStunden', res && res.std) + '. ' + (res && res.ch && res.ch.off ? 'We(x) Chat: nicht freigeschaltet' : line('We(x) Chat', res && res.ch)) + '.' + (hubPushOf(uid) ? ' Alles ging über WexApps.' : ''), ['OK']);
   } catch (e) { console.warn('pushtest', e); toast('Test-Push nicht möglich'); }
   if (btn) btn.disabled = false;
 }
@@ -1064,7 +1065,7 @@ function pushEvTxt(d) {
   return '<div class="mut" style="font-size:12px">Abo ' + nm(d.e || '?') + (d.av ? ' · Version ' + esc(d.av) : '') + (d.ev || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + (v.s ? 'Kennung vom Server verworfen, ' : '') + (!v.a ? 'kein früherer Abo-Wert zum Vergleich' : v.a === v.b ? 'Abo-Adresse beim Öffnen unverändert (' + nm(v.b) + ')' : 'Abo-Adresse beim Öffnen neu (' + nm(v.a) + ' → ' + nm(v.b) + ')') + (v.v ? ' · Version ' + esc(v.v) : '')).join('') + bgl + '</div>';
 }
 function pushDevList(id) {
-  const apps = [['sl', 'Strichliste', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]], ['ch', 'We(x) Chat', (S.chPush || {})[id]], ['hub', 'WexApps' + (hubPushOf(id) ? ' (alle Pushes gehen hierhin)' : ''), (S.hubPush || {})[id]]].filter(x => (x[0] === (hubGo(id) ? 'hub' : 'sl') || (x[0] === 'std' && !hubGo(id))) || (x[2] && x[2].n));
+  const apps = [['sl', 'Getränke', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]], ['ch', 'We(x) Chat', (S.chPush || {})[id]], ['hub', 'WexApps' + (hubPushOf(id) ? ' (alle Pushes gehen hierhin)' : ''), (S.hubPush || {})[id]]].filter(x => (x[0] === (hubGo(id) ? 'hub' : 'sl') || (x[0] === 'std' && !hubGo(id))) || (x[2] && x[2].n));
   return apps.map(([k, name, x]) => {
     const keys = (x && x.keys ? x.keys : []).slice().sort((p, q) => devLast((x.devs || {})[q] || {}, k, id) - devLast((x.devs || {})[p] || {}, k, id));
     let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) + ' · ' + (devReal(d, k, id) ? 'zuletzt online ' : 'zuletzt aktiv (ca.) ') + esc(dtt(devLast(d, k, id))) + (d.sc && d.sc.length ? ' · System hat das Push-Abo gewechselt: ' + d.sc.map(x => esc(dtt(x))).join(', ') : '') + pushEvTxt(d) : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
@@ -1072,7 +1073,7 @@ function pushDevList(id) {
   }).join('');
 }
 async function pushDevRemove(id, app, key) {
-  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : app === 'hub' ? 'appsPushTokens' : app === 'ch' ? 'chatPushTokens' : 'pushTokens', appName = app === 'std' ? 'WexStunden' : app === 'ch' ? 'We(x) Chat' : app === 'hub' ? 'WexApps' : 'Strichliste';
+  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : app === 'hub' ? 'appsPushTokens' : app === 'ch' ? 'chatPushTokens' : 'pushTokens', appName = app === 'std' ? 'WexStunden' : app === 'ch' ? 'We(x) Chat' : app === 'hub' ? 'WexApps' : 'Getränke';
   if (!await ask(key ? 'Dieses Gerät von ' + nm + ' (' + appName + ') aus der Push-Liste entfernen? Es bekommt dann keine Benachrichtigungen mehr, bis die App dort wieder geöffnet wird.' : 'Alle Push-Geräte von ' + nm + ' (' + appName + ') entfernen?', 'Entfernen', true)) return;
   try {
     const ref = F.doc(db, col, id), snap = await F.getDoc(ref); if (!snap.exists()) return toast('Keine Geräte gespeichert');
@@ -1125,14 +1126,14 @@ const A = {
   block: async id => { if (await ask('„' + uname(id) + '“ für ALLE Apps sperren?\nDas Konto ist dann überall gesperrt.', 'Sperren', true)) upd(id, { blocked: true }, 'Sperren', 'sperrt ' + uname(id)); },
   unblock: id => upd(id, { blocked: false }, 'Entsperren', 'entsperrt ' + uname(id)),
   umzBlock: id => appLock(id, 'um'), chatBlock: id => appLock(id, 'ch'), appsBlock: id => appLock(id, 'ap'),
-  slBlock: async (id, on) => { if (on === undefined) on = !S.users[id].slBlock; if (on && !await ask('„' + uname(id) + '“ nur für die Strichliste sperren?\nAlle anderen Apps bleiben nutzbar.', 'Sperren', true)) return render(); upd(id, { slBlock: on }, 'Strichliste sperren', (on ? 'sperrt ' : 'entsperrt ') + uname(id) + ' für die Strichliste'); },
+  slBlock: async (id, on) => { if (on === undefined) on = !S.users[id].slBlock; if (on && !await ask('„' + uname(id) + '“ nur für die Getränke-App sperren?\nAlle anderen Apps bleiben nutzbar.', 'Sperren', true)) return render(); upd(id, { slBlock: on }, 'Getränke-App sperren', (on ? 'sperrt ' : 'entsperrt ') + uname(id) + ' für die Getränke-App'); },
   stdBlock: async (id, on) => { if (on === undefined) on = !S.users[id].stdBlock; if (on && !await ask('„' + uname(id) + '“ nur für den Stundentracker sperren?\nAlle anderen Apps bleiben nutzbar.', 'Sperren', true)) return render(); upd(id, { stdBlock: on }, 'Stundentracker sperren', (on ? 'sperrt ' : 'entsperrt ') + uname(id) + ' für den Stundentracker'); },
   remove: async id => {
-    if (!await ask('„' + uname(id) + '“ entfernen?\nDas Konto wird in beiden Apps gesperrt und ausgeblendet, Rollen werden entzogen. Buchungen und Stunden bleiben erhalten.\n\nBuchungen mitlöschen geht nur in der Strichliste (dort werden die Tageszähler neu berechnet).', 'Entfernen', true)) return;
+    if (!await ask('„' + uname(id) + '“ entfernen?\nDas Konto wird in beiden Apps gesperrt und ausgeblendet, Rollen werden entzogen. Buchungen und Stunden bleiben erhalten.\n\nBuchungen mitlöschen geht nur in der Getränke-App (dort werden die Tageszähler neu berechnet).', 'Entfernen', true)) return;
     upd(id, { deleted: true, blocked: true, role: F.deleteField(), std: false, sr: F.deleteField(), umz: false, chat: false, apps: false, appsGo: false, umzBlock: false, chatBlock: false, appsBlock: false }, 'Entfernen', 'entfernt ' + uname(id)).then(ok => { if (ok) chatDirSet([id], false); });
   },
   restore: id => upd(id, { deleted: false, blocked: false }, 'Wiederherstellen', 'stellt ' + uname(id) + ' wieder her'),
-  role: (id, v) => upd(id, { role: v || F.deleteField() }, 'Rolle', uname(id) + ': Strichliste-Rolle → ' + ROLE[v || '']),
+  role: (id, v) => upd(id, { role: v || F.deleteField() }, 'Rolle', uname(id) + ': Getränke-Rolle → ' + ROLE[v || '']),
   std: (id, on) => upd(id, on ? { std: true } : { std: false, sr: F.deleteField() }, 'Stundentracker', uname(id) + ': Stundentracker ' + (on ? 'freigegeben' : 'entzogen')),
   apps: (id, on) => upd(id, on ? { apps: true, appsBlock: false } : { apps: false, appsGo: false }, 'WexApps', uname(id) + ': WexApps ' + (on ? 'freigegeben' : 'entzogen')),
   appsGo: (id, on) => upd(id, on ? { apps: true, appsGo: true, appsBlock: false } : { appsGo: false }, 'Weiterleitung', uname(id) + ': Weiterleitung zu WexApps ' + (on ? 'an' : 'aus')),
@@ -1212,7 +1213,7 @@ function errBox() {
     (e.some(([, c]) => c === 'failed-precondition') ? '<br>Für eine Abfrage fehlt ein Index – der Link dazu steht in der Browser-Konsole.' : '') + '</div>';
 }
 const kpi = (n, label, go, cls = '') => '<div class="kpi ' + cls + (String(n).replace(/<[^>]*>|&[a-z#0-9]+;/g, '').length > 11 ? ' lg' : '') + '" data-go="' + go + '"><b>' + n + '</b><span>' + label + '</span></div>';
-const tagStatus = u => { const s = status(u); return '<span class="tag ' + ({ aktiv: 'ok', wartend: 'y', gesperrt: 'warn', entfernt: '' }[s]) + '">' + (s === 'gesperrt' ? 'alles gesperrt' : STATUS[s]) + '</span>' + (s === 'aktiv' || s === 'wartend' ? (u.slBlock ? '<span class="tag warn">Strichliste gesperrt</span>' : '') + (u.stdBlock ? '<span class="tag warn">Stunden gesperrt</span>' : '') + Object.values(LOCKS).filter(l => u[l[1]]).map(l => '<span class="tag warn">' + l[0] + ' gesperrt</span>').join('') : ''); };
+const tagStatus = u => { const s = status(u); return '<span class="tag ' + ({ aktiv: 'ok', wartend: 'y', gesperrt: 'warn', entfernt: '' }[s]) + '">' + (s === 'gesperrt' ? 'alles gesperrt' : STATUS[s]) + '</span>' + (s === 'aktiv' || s === 'wartend' ? (u.slBlock ? '<span class="tag warn">Getränke-App gesperrt</span>' : '') + (u.stdBlock ? '<span class="tag warn">Stunden gesperrt</span>' : '') + Object.values(LOCKS).filter(l => u[l[1]]).map(l => '<span class="tag warn">' + l[0] + ' gesperrt</span>').join('') : ''); };
 
 /* Übersicht */
 function vHome() {
@@ -1227,8 +1228,8 @@ function vHome() {
   h += appBox('acc', 'Konten', c('aktiv') + ' aktiv · ' + c('gesperrt') + ' gesperrt · ' + c('entfernt') + ' entfernt', kpi(c('aktiv'), 'aktive Mitglieder', 'members:aktiv', 'ok') + kpi(c('wartend'), 'warten auf Freischaltung', 'members:wartend', c('wartend') ? 'warn' : '') +
     kpi(c('gesperrt'), 'gesperrt', 'members:gesperrt') + kpi(c('entfernt'), 'entfernt', 'members:entfernt') +
     kpi(users.filter(u => u.delreq && !u.deleted).length, 'Löschanträge', 'members:delreq', users.some(u => u.delreq && !u.deleted) ? 'warn' : ''));
-  h += appBox('sl', 'Strichliste', (S.counts.scans30 == null ? '–' : nf(S.counts.scans30)) + ' Buchungen in 30 Tagen · ' + S.reqs.length + ' offene Anträge', kpi(S.counts.scans == null ? '–' : nf(S.counts.scans), 'Buchungen gesamt', 'app:sl') + kpi(S.counts.scans30 == null ? '–' : nf(S.counts.scans30), 'Buchungen letzte 30 Tage', 'app:sl') +
-    kpi(live.filter(u => u.role === 'admin').length, 'Getränke-Admins', 'rights') + kpi(live.filter(u => u.role === 'vorstand').length, 'Vorstand (Strichliste)', 'rights') + kpi(live.filter(u => u.role === 'kasse').length, 'Kassenwart', 'rights') +
+  h += appBox('sl', 'Getränke', (S.counts.scans30 == null ? '–' : nf(S.counts.scans30)) + ' Buchungen in 30 Tagen · ' + S.reqs.length + ' offene Anträge', kpi(S.counts.scans == null ? '–' : nf(S.counts.scans), 'Buchungen gesamt', 'app:sl') + kpi(S.counts.scans30 == null ? '–' : nf(S.counts.scans30), 'Buchungen letzte 30 Tage', 'app:sl') +
+    kpi(live.filter(u => u.role === 'admin').length, 'Getränke-Admins', 'rights') + kpi(live.filter(u => u.role === 'vorstand').length, 'Vorstand (Getränke)', 'rights') + kpi(live.filter(u => u.role === 'kasse').length, 'Kassenwart', 'rights') +
     kpi(S.reqs.length, 'offene Korrekturanträge', 'inbox', S.reqs.length ? 'warn' : '') +
     (S.recon.t ? (() => { const L = Object.values(S.recon.list), m = L.reduce((a, r) => a + (r.miss || 0), 0); return kpi(m, 'fehlende Flaschen (Abgleich)', 'recon', m ? 'warn' : 'ok') + kpi(L.reduce((a, r) => a + (r.beyond || 0) + (r.unloaded || 0), 0), 'mehr gebucht als mitgenommen', 'recon'); })() : kpi('…', 'Abgleich prüfen', 'recon')));
   h += appBox('st', 'Stundentracker ' + esc(y), nf(ist) + ' von ' + nf(soll) + ' h · ' + missing + ' mit Fehlstunden', kpi(S.counts.stdAll == null ? '–' : nf(S.counts.stdAll) + ' h', 'insgesamt geleistet (alle Jahre' + (S.counts.stdAllN != null ? ', ' + nf(S.counts.stdAllN) + ' Einträge' : '') + ')', 'hours', 'ok') +
@@ -1261,7 +1262,7 @@ function vHome() {
     const act = live.filter(u => status(u) === 'aktiv'), n3 = act.filter(u => u.std === true && !u.stdBlock && u.umz === true && !u.slBlock).length;
     h += appBox('ap', 'WexApps', live.filter(u => la(u.id) >= d0.getTime()).length + ' heute · ' + live.filter(u => la(u.id)).length + ' schon mal geöffnet', kpi(live.filter(u => isOn('ap', u.id)).length, 'jetzt in WexApps', 'online:on') + kpi(live.filter(u => la(u.id) >= d0.getTime()).length, 'heute genutzt', 'online:today') +
       kpi(live.filter(u => la(u.id) >= Date.now() - 7 * 864e5).length, 'in den letzten 7 Tagen', 'online:7') + kpi(live.filter(u => la(u.id)).length, 'schon mal geöffnet', 'online') +
-      kpi(n3, 'haben Strichliste, Stunden und Umzug', 'members:umz'));
+      kpi(n3, 'haben Getränke, Stunden und Umzug', 'members:umz'));
   }
 
   const apps = h;
@@ -1272,15 +1273,15 @@ function vHome() {
     '<button class="btn pri" data-a="approve" data-id="' + u.id + '">Freischalten</button><button class="btn" data-a="approveStd" data-id="' + u.id + '">+ Stundentracker</button><button class="btn" data-a="reject" data-id="' + u.id + '">Ablehnen</button></div>'));
   users.filter(u => u.delreq && !u.deleted).forEach(u => todos.push(
     '<div class="todo"><div class="t"><b>Löschantrag:</b> <button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button> <span class="mut">seit ' + dt(u.delreq) + '</span></div>' +
-    '<a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste mit Buchungen löschen</a><button class="btn dng" data-a="remove" data-id="' + u.id + '">Nur Konto entfernen</button></div>'));
+    '<a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Getränke-App mit Buchungen löschen</a><button class="btn dng" data-a="remove" data-id="' + u.id + '">Nur Konto entfernen</button></div>'));
   S.msgsNew.slice(0, 5).forEach(m => todos.push(
     '<div class="todo"><div class="t"><b>' + kindIcon(m.kind) + ' Nachricht</b> von ' + esc(m.name) + ': <span class="mut">' + esc(String(m.text || '').slice(0, 90)) + '</span></div><button class="btn" data-go="inbox">Öffnen</button></div>'));
   { const L = stdLate(); if (L.length) todos.push('<div class="todo"><div class="t"><b>' + L.length + (L.length === 1 ? ' Nachricht' : ' Nachrichten') + ' an Stunden-Admins</b> seit über 3 Tagen offen</div><button class="btn" data-go="inbox">Öffnen</button></div>'); }
   { const pr = S.payreq.filter(q => q.status === 'open'); if (pr.length) todos.push('<div class="todo"><div class="t"><b>' + pr.length + ' Begleichungsantrag/-anträge</b> offen (' + eur(pr.reduce((a, q) => a + (+q.amt || 0), 0)) + ')</div><button class="btn" data-go="kasse">Kasse</button></div>'); }
-  if (S.reqs.length) todos.push('<div class="todo"><div class="t"><b>' + S.reqs.length + ' Korrekturantrag/-anträge</b> in der Strichliste offen</div><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Zur Strichliste</a></div>');
+  if (S.reqs.length) todos.push('<div class="todo"><div class="t"><b>' + S.reqs.length + ' Korrekturantrag/-anträge</b> in der Getränke-App offen</div><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Zur Getränke-App</a></div>');
   const w = warnings(); if (w.length) todos.push('<div class="todo"><div class="t"><b>' + w.length + ' Hinweis(e) zu Rechten</b> – z. B. Rollen bei gesperrten Konten</div><button class="btn" data-go="rights">Prüfen</button></div>');
   const rep = S.chat.reps.filter(x => !x.done).length; if (rep) todos.push('<div class="todo"><div class="t"><b>' + rep + (rep === 1 ? ' gemeldete Nachricht' : ' gemeldete Nachrichten') + '</b> im Chat (dort unter Verwaltung)</div><button class="btn" data-go="app:ch">Öffnen</button></div>');
-  { const me = S.user ? S.user.uid : '', noDev = hubPushOf(me) ? [] : hubGo(me) ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
+  { const me = S.user ? S.user.uid : '', noDev = hubPushOf(me) ? [] : hubGo(me) ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Getränke');
     if (noDev.length) todos.push('<div class="todo"><div class="t"><b>Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + ')</div><button class="btn" data-go="konto">Ansehen</button></div>'); }
   h += '<div class="card"><h2>Zu erledigen</h2>' + (todos.length ? todos.join('') : '<div class="empty">Alles erledigt 🎉</div>') + '</div>';
 
@@ -1299,12 +1300,12 @@ function vPushStat() {
   const users = userList(); let h = '<h1>Push</h1>' + subTabs() + '<p class="sub mut">Wie viele Pushes ankommen und wer kein Gerät angemeldet hat.</p>';
   // Push-Gesundheit: Wie viele Pushes kamen an, wie viele Kennungen waren ungültig (je App und Gerätetyp, letzte 7 Tage)
   { const days = (S.pushStats && S.pushStats.days) || {}, ks = Object.keys(days).sort().slice(-7), ag = {};
-    ks.forEach(d => ['sl', 'std'].forEach(a => Object.entries((days[d] || {})[a] || {}).forEach(([lab, c]) => { const k = (a === 'std' ? 'WexStunden' : 'Strichliste') + ' · ' + lab, x = ag[k] = ag[k] || { ok: 0, st: 0 }; x.ok += +(c && c.ok) || 0; x.st += +(c && c.stale) || 0; })));
+    ks.forEach(d => ['sl', 'std'].forEach(a => Object.entries((days[d] || {})[a] || {}).forEach(([lab, c]) => { const k = (a === 'std' ? 'WexStunden' : 'Getränke') + ' · ' + lab, x = ag[k] = ag[k] || { ok: 0, st: 0 }; x.ok += +(c && c.ok) || 0; x.st += +(c && c.stale) || 0; })));
     const rows = Object.entries(ag).sort((a, b) => (b[1].ok + b[1].st) - (a[1].ok + a[1].st));
     const tot = rows.reduce((t, r) => ({ ok: t.ok + r[1].ok, st: t.st + r[1].st }), { ok: 0, st: 0 });
     const nodev = (store, f) => { const L = users.filter(f); return L.filter(u => !hubPushOf(u.id) && !(((store || {})[u.id] || { keys: [] }).keys || []).length).length + ' von ' + L.length; };
     h += '<h3>Push-Gesundheit <span class="mut" style="font-weight:400;font-size:.8em">letzte ' + (ks.length || 0) + ' Tage</span></h3><div class="card">' +
-      '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Strichliste: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · WexStunden: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
+      '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Getränke: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · WexStunden: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
       '<dt>Pushes gesamt</dt><dd>' + nf(tot.ok) + ' zugestellt · ' + nf(tot.st) + ' ungültig' + (tot.ok + tot.st ? ' (' + Math.round(100 * tot.st / (tot.ok + tot.st)) + ' %)' : '') + '</dd></dl>' +
       (rows.length ? rows.map(([k, c]) => '<div class="todo"><div class="t">' + esc(k) + ': <b>' + nf(c.ok) + '</b> zugestellt, <b>' + nf(c.st) + '</b> ungültig' + (c.ok + c.st ? ' (' + Math.round(100 * c.st / (c.ok + c.st)) + ' %)' : '') + '</div></div>').join('') : '<div class="empty">Noch keine Messwerte – sie füllen sich mit jedem gesendeten Push.</div>') +
       '<small class="mut">„Ungültig“ heißt: Google kennt die Kennung nicht mehr (z. B. nach einem Neustart); sie wird entfernt, bis die App wieder geöffnet wird. Gezählt wird ab jetzt.</small>' + (ks.length ? '<div class="acts"><button class="btn dng" data-a="psDel">Verlauf löschen</button></div>' : '') + '</div>'; }
@@ -1312,7 +1313,7 @@ function vPushStat() {
 }
 function kontoDev() {
   { const me = S.user ? S.user.uid : '', mu = (S.users || {})[me] || {};
-    const hg = hubGo(me), noDev = hubPushOf(me) ? [] : hg ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Strichliste');
+    const hg = hubGo(me), noDev = hubPushOf(me) ? [] : hg ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Getränke');
     let fix = false; try { fix = hg && noDev.length && window.WEX_EMBED && typeof window.parent.wexPushFix === 'function'; } catch (e) {}
     return '<h3 class="kh">Gerät &amp; Push</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. ' + (hg ? 'Für dich laufen alle Nachrichten über WexApps. ' + (fix ? '<br><button class="btn pri" data-a="pushFix" style="margin:8px 0">Dieses Gerät anmelden</button><br>' : 'Öffne WexApps auf dem Handy, es meldet sich dann selbst wieder an.<br>') : 'Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.<br>') + '<small class="mut">Warum es immer wieder fehlt: Chrome auf manchen Android-Handys (z. B. Pixel) verwirft die Push-Anmeldung einige Minuten bis gut eine Stunde, nachdem die letzte App weggewischt wurde. Abhilfe: eine der Apps im Hintergrund geöffnet lassen (nicht wegwischen) oder die App in Edge oder Firefox nutzen (dort blieb die Anmeldung im Test erhalten).</small></div></div>' : '') + '<dl class="dl"><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
       '<div class="acts"><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button></div></div>'; }
@@ -1351,8 +1352,8 @@ function vMembers() {
   const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
   let h = '<h1>Mitglieder</h1><p class="sub mut">Ein Profil gilt für alle Apps. „Alle Apps sperren“ und Entfernen wirken überall, einzelne Apps sperrst du im Mitglied unter „Aktionen“.</p><button class="btn" data-go="access" style="margin-bottom:12px">🔑 App-Zugriffe für mehrere vergeben</button>';
   h += '<div class="bar"><input type="search" id="mfQ" placeholder="Name, E-Mail, Mitgliedsnr. oder Nutzer-ID" value="' + esc(f.q) + '" />' +
-    '<select id="mfS">' + opt('', 'Status: alle außer entfernt', f.status) + opt('aktiv', 'aktiv', f.status) + opt('wartend', 'wartet', f.status) + opt('gesperrt', 'gesperrt', f.status) + opt('entfernt', 'entfernt', f.status) + opt('delreq', 'mit Löschantrag', f.status) + opt('slBlock', 'Strichliste gesperrt', f.status) + opt('stdBlock', 'Stunden gesperrt', f.status) + Object.values(LOCKS).map(l => opt(l[1], l[0] + ' gesperrt', f.status)).join('') + opt('vn', 'nur Vorname', f.status) + opt('nl', 'nicht in Mitgliederliste', f.status) + opt('nick', 'mit Spitzname', f.status) + opt('std', 'Stundentracker frei', f.status) + opt('umz', 'WexUmzug frei', f.status) + opt('chat', 'We(x) Chat frei', f.status) + '</select>' +
-    '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Strichliste)', f.role) + opt('kasse', 'Kassenwart', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
+    '<select id="mfS">' + opt('', 'Status: alle außer entfernt', f.status) + opt('aktiv', 'aktiv', f.status) + opt('wartend', 'wartet', f.status) + opt('gesperrt', 'gesperrt', f.status) + opt('entfernt', 'entfernt', f.status) + opt('delreq', 'mit Löschantrag', f.status) + opt('slBlock', 'Getränke-App gesperrt', f.status) + opt('stdBlock', 'Stunden gesperrt', f.status) + Object.values(LOCKS).map(l => opt(l[1], l[0] + ' gesperrt', f.status)).join('') + opt('vn', 'nur Vorname', f.status) + opt('nl', 'nicht in Mitgliederliste', f.status) + opt('nick', 'mit Spitzname', f.status) + opt('std', 'Stundentracker frei', f.status) + opt('umz', 'WexUmzug frei', f.status) + opt('chat', 'We(x) Chat frei', f.status) + '</select>' +
+    '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Getränke)', f.role) + opt('kasse', 'Kassenwart', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
     '<select id="mfT">' + opt('', 'Stundentracker: alle', f.std) + opt('yes', 'freigegeben', f.std) + opt('no', 'nicht freigegeben', f.std) + '</select>' +
     '<select id="mfN">' + opt('', 'Mitgliedsnr.: alle', f.nr) + opt('yes', 'mit Mitgliedsnr.', f.nr) + opt('no', 'ohne Mitgliedsnr.', f.nr) + '</select>' +
     '<select id="mfG">' + opt('', 'Gruppe: alle', f.grp) + groups().map(g => opt(g.id, g.name, f.grp)).join('') + opt('-', 'ohne Gruppe', f.grp) + '</select>' +
@@ -1360,7 +1361,7 @@ function vMembers() {
     '<button class="btn" data-a="xlsMembers">Excel</button><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
   const allSel = list.every(u => S.sel.has(u.id));
-  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="selAll"' + (allSel ? ' checked' : '') + ' /></th><th>Name</th><th>Status</th><th>Gruppe</th><th>Strichliste</th><th title="Nur für die Strichliste gesperrt">SL ⛔</th><th title="Jugendschutz: kein Alkohol">U18</th><th>Stunden&shy;tracker</th><th>Stunden-Rolle</th><th title="Nur für den Stundentracker gesperrt">Std. ⛔</th><th>WexUmzug</th><th>We(x) Chat</th><th class="num">Std. ' + y + '</th><th>Zuletzt aktiv</th><th>Seit</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="selAll"' + (allSel ? ' checked' : '') + ' /></th><th>Name</th><th>Status</th><th>Gruppe</th><th>Getränke</th><th title="Nur für die Getränke-App gesperrt">SL ⛔</th><th title="Jugendschutz: kein Alkohol">U18</th><th>Stunden&shy;tracker</th><th>Stunden-Rolle</th><th title="Nur für den Stundentracker gesperrt">Std. ⛔</th><th>WexUmzug</th><th>We(x) Chat</th><th class="num">Std. ' + y + '</th><th>Zuletzt aktiv</th><th>Seit</th></tr></thead><tbody>';
   list.forEach(u => {
     const me = isMe(u.id), dis = u.deleted ? ' disabled' : '';
     const ist = istFor(u.id), soll = sollFor(u.id, y);
@@ -1369,7 +1370,7 @@ function vMembers() {
       '<td>' + tagStatus(u) + '</td>' +
       '<td><select data-f="grp" data-id="' + u.id + '"' + dis + '>' + opt('', '–', u.grp || '') + groups().map(g => opt(g.id, g.name, u.grp || '')).join('') + '</select></td>' +
       '<td><select data-f="role" data-id="' + u.id + '"' + dis + '>' + Object.entries(ROLE).map(([k, l]) => opt(k, l, u.role || '')).join('') + '</select></td>' +
-      '<td><input type="checkbox" class="wsw" title="Nur Strichliste sperren" data-f="slBlock" data-id="' + u.id + '"' + (u.slBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
+      '<td><input type="checkbox" class="wsw" title="Nur Getränke-App sperren" data-f="slBlock" data-id="' + u.id + '"' + (u.slBlock ? ' checked' : '') + (dis || (me ? ' disabled' : '')) + ' /></td>' +
       '<td><input type="checkbox" class="wsw" title="Minderjährig (U18)" data-f="minor" data-id="' + u.id + '"' + (u.minor ? ' checked' : '') + dis + ' /></td>' +
       '<td><input type="checkbox" class="wsw" title="Für den Stundentracker freigeben" data-f="std" data-id="' + u.id + '"' + (u.std === true ? ' checked' : '') + dis + ' /></td>' +
       '<td><select data-f="sr" data-id="' + u.id + '"' + dis + '>' + Object.entries(SR).map(([k, l]) => opt(k, l, u.sr || '')).join('') + '</select></td>' +
@@ -1383,7 +1384,7 @@ function vMembers() {
   const sel = [...S.sel].filter(id => S.users[id]);
   if (sel.length) h += '<div class="sel-bar"><b>' + sel.length + ' ausgewählt</b>' +
     '<button class="btn" data-a="bulkApprove">Freischalten</button><button class="btn" data-a="bulkStdOn">Stundentracker freigeben</button><button class="btn" data-a="bulkStdOff">Stundentracker entziehen</button><button class="btn" data-a="bulkUmzOn">WexUmzug freigeben</button><button class="btn" data-a="bulkUmzOff">WexUmzug entziehen</button><button class="btn" data-a="bulkChatOn">We(x) Chat freigeben</button><button class="btn" data-a="bulkChatOff">We(x) Chat entziehen</button>' +
-    '<button class="btn" data-a="bulkSlBlock">Strichliste sperren</button><button class="btn" data-a="bulkSlFree">Strichliste entsperren</button><button class="btn" data-a="bulkStdBlock">Stunden sperren</button><button class="btn" data-a="bulkStdFree">Stunden entsperren</button>' + Object.entries(LOCKS).map(([k, [n]]) => '<button class="btn" data-a="bulkLock_' + k + '">' + n + ' sperren</button><button class="btn" data-a="bulkFree_' + k + '">' + n + ' entsperren</button>').join('') +
+    '<button class="btn" data-a="bulkSlBlock">Getränke-App sperren</button><button class="btn" data-a="bulkSlFree">Getränke-App entsperren</button><button class="btn" data-a="bulkStdBlock">Stunden sperren</button><button class="btn" data-a="bulkStdFree">Stunden entsperren</button>' + Object.entries(LOCKS).map(([k, [n]]) => '<button class="btn" data-a="bulkLock_' + k + '">' + n + ' sperren</button><button class="btn" data-a="bulkFree_' + k + '">' + n + ' entsperren</button>').join('') +
     '<select id="bulkGrp"><option value="">Gruppe setzen …</option>' + groups().map(g => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('') + '</select>' +
     '<button class="btn" data-a="bulkClear">Auswahl aufheben</button></div>';
   return h;
@@ -1393,7 +1394,7 @@ function vMembers() {
    Neue App: Eintrag in AC_APPS ergänzen (has = hat Zugriff, on/off = Felder in users/{uid}, role = Rolle in der App). opt = Einstellung statt App: nicht in „Alle Apps“, auch für sich selbst abschaltbar).
    WexApps: users.apps gilt erst, wenn config/appsapp.gate eingeschaltet ist (vorher offen für alle). users.appsGo = Weiterleitung (wexHubGo in wex-base.js). */
 const AC_APPS = [
-  { k: 'sl', n: 'Strichliste', ic: '🍺', has: u => !u.slBlock, on: { slBlock: false }, off: { slBlock: true }, role: u => !!u.role },
+  { k: 'sl', n: 'Getränke', ic: '🍺', has: u => !u.slBlock, on: { slBlock: false }, off: { slBlock: true }, role: u => !!u.role },
   { k: 'st', n: 'Stundentracker', ic: '⏱️', has: u => u.std === true && !u.stdBlock, on: { std: true, stdBlock: false }, off: { std: false }, role: u => !!u.sr },
   { k: 'um', n: 'WexUmzug', ic: '🚌', has: u => u.umz === true, on: { umz: true, umzBlock: false }, off: { umz: false }, role: u => (S.umz.cfg.admins || []).includes(u.id) },
   { k: 'ch', n: 'We(x) Chat', ic: '💬', has: u => u.chat === true, on: { chat: true, chatBlock: false }, off: { chat: false }, role: u => (S.chat.cfg.admins || []).includes(u.id) },
@@ -1438,7 +1439,7 @@ function vAccess() {
   return '<h1>Zugriffe</h1><p class="sub mut">Apps wählen, Personen wählen, fertig. WexApps zeigt jedem automatisch die Apps, für die er Zugriff hat.</p>' +
     '<div class="acH"><h2>1. Welche Apps?</h2><button class="btn" data-a="acApps">' + (allApps ? 'Keine' : 'Alle Apps') + '</button></div><div class="acA">' +
     AC_APPS.map(a => '<button type="button" data-a="acApp" data-k="' + a.k + '" aria-pressed="' + AC.apps.has(a.k) + '">' + acIcon(a) + '<span><b>' + esc(a.n) + '</b><small>' + acSmall(a, U) + '</small></span></button>').join('') + '</div>' +
-    '<div class="card acG"><span><b>WexApps: ' + (acGate() ? 'nur mit Freigabe' : 'offen für alle') + '</b><small class="mut">' + (acGate() ? 'Nur Freigegebene und du kommen in WexApps.' : 'Jedes aktive Mitglied kommt hinein, die Freigabe zählt noch nicht.') + ' „Weiterleitung“: Wer Strichliste, Stunden, Umzug oder Chat direkt öffnet, landet in WexApps mit dieser App. Gibt WexApps gleich mit frei.</small></span><button class="btn" data-a="acGate"' + (AC.busy ? ' disabled' : '') + '>' + (acGate() ? 'Für alle öffnen' : 'Nur mit Freigabe') + '</button></div>' +
+    '<div class="card acG"><span><b>WexApps: ' + (acGate() ? 'nur mit Freigabe' : 'offen für alle') + '</b><small class="mut">' + (acGate() ? 'Nur Freigegebene und du kommen in WexApps.' : 'Jedes aktive Mitglied kommt hinein, die Freigabe zählt noch nicht.') + ' „Weiterleitung“: Wer Getränke, Stunden, Umzug oder Chat direkt öffnet, landet in WexApps mit dieser App. Gibt WexApps gleich mit frei.</small></span><button class="btn" data-a="acGate"' + (AC.busy ? ' disabled' : '') + '>' + (acGate() ? 'Für alle öffnen' : 'Nur mit Freigabe') + '</button></div>' +
     '<div class="acH"><h2>2. Für wen?</h2></div><div class="acW" role="group" aria-label="Für wen"><button type="button" data-a="acAll" aria-pressed="' + AC.all + '">Alle Mitglieder</button><button type="button" data-a="acSome" aria-pressed="' + !AC.all + '">Einzelne</button></div>' +
     (AC.all ? '<div class="card acInfo">Gilt für alle <b>' + U.length + '</b> aktiven Mitglieder. Wer den Zugriff schon hat, behält ihn einfach.</div>' :
       '<div class="acF"><input type="search" id="acQ" placeholder="Name suchen" aria-label="Name suchen" value="' + esc(AC.q) + '"><select id="acG" aria-label="Gruppe">' + opt('', 'Alle Gruppen') + groups().map(g => opt(g.id, g.name)).join('') + opt('-', 'ohne Gruppe') + '</select></div><div class="card acL" id="acL">' + acRows() + '</div>') +
@@ -1456,7 +1457,7 @@ async function acApply(on) {
     (!on && apps.some(a => !a.opt) && who.some(u => isMe(u.id)) ? '\n\nDein eigener Zugriff bleibt.' : '') +
     (on && apps.some(a => a.opt && cnt(a)) ? '\n\nWeiterleitung: Beim nächsten Öffnen einer App landen diese Personen in WexApps. WexApps wird dabei mit freigegeben.' : '') +
     (roles.length ? '\n\nAchtung, mit Rolle in der App: ' + roles.slice(0, 6).map(x => x.u.name).join(', ') + (roles.length > 6 ? ' und ' + (roles.length - 6) + ' weitere' : '') + '. Die Rolle wirkt dann nicht mehr.' : '') +
-    (apps.some(a => a.k === 'sl' && cnt(a)) ? '\n\nBei der Strichliste bekommen die Betroffenen eine Push („Konto ' + (on ? 'entsperrt' : 'gesperrt') + '“), du auch je Person.' : '');
+    (apps.some(a => a.k === 'sl' && cnt(a)) ? '\n\nBei der Getränke-App bekommen die Betroffenen eine Push („Konto ' + (on ? 'entsperrt' : 'gesperrt') + '“), du auch je Person.' : '');
   if (!await ask(txt, on ? 'Zugriff geben' : 'Entziehen', !on, on ? 'Zugriff geben?' : 'Zugriff entziehen?')) return;
   AC.busy = true; acRefresh(); let done = 0;
   try {
@@ -1491,7 +1492,7 @@ function warnings() {
     if (u.std === true && s === 'entfernt') w.push([u, 'Entfernt, aber noch für den Stundentracker freigegeben.', 'fixStd']);
     if (!u.email && !u.deleted) w.push([u, 'Keine E-Mail im Profil – Rechnungen und Rückfragen sind schwer zuzuordnen.', null]);
     if (u.minor && u.role === 'admin') w.push([u, 'Ist als minderjährig markiert und Getränke-Admin.', null]);
-    if (u.role && u.slBlock && s !== 'entfernt') w.push([u, 'Hat eine Strichliste-Rolle, ist dort aber gesperrt – die Rolle wirkt nicht.', null]);
+    if (u.role && u.slBlock && s !== 'entfernt') w.push([u, 'Hat eine Getränke-Rolle, ist dort aber gesperrt – die Rolle wirkt nicht.', null]);
     if (u.sr && u.stdBlock && s !== 'entfernt') w.push([u, 'Hat eine Stunden-Rolle, ist im Stundentracker aber gesperrt – die Rolle wirkt nicht.', null]);
   });
   return w;
@@ -1501,7 +1502,7 @@ function vRights() {
   const live = userList().filter(u => !u.deleted && (u.role || u.sr || u.slBlock || u.stdBlock || u.umz === true || umA.has(u.id) || u.chat === true || chA.has(u.id) || isMe(u.id))).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
   const ck = b => b ? '<span class="okTxt">✔</span>' : '<span class="mut">–</span>';
   let h = '<h1>Rechte</h1><p class="sub mut">Wer darf was – in allen Apps. Die Rollen sind getrennt: Getränke-Admin gibt im Stundentracker keine Rechte und umgekehrt.</p>';
-  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Status</th><th>Super-Admin</th><th>Getränke-Admin</th><th>Vorstand (Strichliste)</th><th>Kassenwart</th><th>Stundentracker</th><th>Stunden-Admin</th><th>Vorstand (Stunden)</th><th>WexUmzug</th><th>Umzug-Admin</th><th>We(x) Chat</th><th>Chat-Moderator</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Status</th><th>Super-Admin</th><th>Getränke-Admin</th><th>Vorstand (Getränke)</th><th>Kassenwart</th><th>Stundentracker</th><th>Stunden-Admin</th><th>Vorstand (Stunden)</th><th>WexUmzug</th><th>Umzug-Admin</th><th>We(x) Chat</th><th>Chat-Moderator</th></tr></thead><tbody>';
   live.forEach(u => {
     h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button></td><td>' + tagStatus(u) + '</td><td>' + ck(isMe(u.id)) + '</td><td>' + ck(isMe(u.id) || (u.role === 'admin' && !u.slBlock)) + '</td><td>' + ck(u.role === 'vorstand' && !u.slBlock) + '</td><td>' + ck(isMe(u.id) || (u.role === 'kasse' && !u.slBlock)) +
       '</td><td>' + ck(isMe(u.id) || (u.std === true && !u.stdBlock)) + '</td><td>' + ck(isMe(u.id) || (u.sr === 'admin' && !u.stdBlock)) + '</td><td>' + ck(u.sr === 'vorstand' && !u.stdBlock) + '</td><td>' + ck(isMe(u.id) || u.umz === true) + '</td><td>' + ck(isMe(u.id) || (umA.has(u.id) && u.umz === true)) + '</td><td>' + ck(isMe(u.id) || u.chat === true) + '</td><td>' + ck(isMe(u.id) || (chA.has(u.id) && u.chat === true)) + '</td></tr>';
@@ -1510,7 +1511,7 @@ function vRights() {
   h += '<div class="cols" style="margin-top:14px"><div class="card"><h2>Was die Rollen dürfen</h2>' +
     '<p><b>Super-Admin</b> – alles in beiden Apps. Festgelegt über die Nutzer-ID in <code>superUids()</code> der Firestore-Regeln, nicht hier.</p>' +
     '<p><b>Getränke-Admin</b> – Tage, Getränke, Abgleich, Freischalten, Namen, Gruppen, Jugendschutz.</p>' +
-    '<p><b>Vorstand (Strichliste)</b> – liest Tage, Buchungen, Personen für Excel-Auswertungen; sieht Zahlungen, Anträge und Rechnungen nur an.</p>' +
+    '<p><b>Vorstand (Getränke)</b> – liest Tage, Buchungen, Personen für Excel-Auswertungen; sieht Zahlungen, Anträge und Rechnungen nur an.</p>' +
     '<p><b>WexUmzug / Umzug-Admin</b> – Zugang zu WexUmzug gibt der Super-Admin pro Mitglied frei (Mitglieder, Spalte WexUmzug). Umzug-Admins legen in WexUmzug unter Einstellungen fest, wer Termine anlegt und Busplätze verwaltet; sie wirken nur zusammen mit der Freigabe.</p>' +
     '<p><b>We(x) Chat / Chat-Moderator</b> – Zugang gibt der Super-Admin pro Mitglied frei (Mitglieder, Spalte We(x) Chat). Moderatoren legt der Super-Admin in We(x) Chat unter Verwaltung fest: Sie schreiben in „Ankündigungen“ und können Nachrichten in Kanälen für alle löschen. Einzel- und Gruppenchats kann niemand außer den Mitgliedern lesen – auch der Super-Admin nicht.</p>' +
     '<p><b>Kassenwart</b> – bucht Zahlungen, entscheidet Begleichungsanträge, schickt Zahlungsaufforderungen, erstellt Rechnungen und Belege. Liest dafür Personen und Buchungen, hat sonst keine Admin-Rechte. Getränke-Admins haben keinen Zugriff auf die Kasse.</p>' +
@@ -1568,10 +1569,10 @@ async function reconCheck(onlyChanged) {
 function vRecon() {
   const R = S.recon;
   if (!R.t && !R.busy) setTimeout(() => reconCheck(false), 0);
-  let h = '<h1>Abgleich Strichliste</h1><p class="sub mut">Pro Tag und Getränk: <b>mitgenommen − gebucht − übrig</b>. Fehlt etwas, wurde zu wenig gebucht. Ohne eingetragenes „Übrig“ sieht man nur, wie viel laut Buchungen noch da sein müsste.</p>';
+  let h = '<h1>Abgleich Getränke</h1><p class="sub mut">Pro Tag und Getränk: <b>mitgenommen − gebucht − übrig</b>. Fehlt etwas, wurde zu wenig gebucht. Ohne eingetragenes „Übrig“ sieht man nur, wie viel laut Buchungen noch da sein müsste.</p>';
   h += '<div class="bar"><select id="rcF"><option value="diff"' + (S.reconF === 'diff' ? ' selected' : '') + '>Nur Tage mit Auffälligkeiten</option><option value="all"' + (S.reconF === 'all' ? ' selected' : '') + '>Alle Tage</option></select>' +
     '<button class="btn" data-a="reconRun"' + (R.busy ? ' disabled' : '') + '>' + (R.busy ? 'Prüfe … ' + R.done + '/' + R.n : 'Neu prüfen') + '</button>' +
-    '<button class="btn" data-a="xlsRecon"' + (R.t ? '' : ' disabled data-why="Erst „Neu prüfen“ tippen – dann gibt es eine Excel-Datei."') + '>Excel</button><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a>' +
+    '<button class="btn" data-a="xlsRecon"' + (R.t ? '' : ' disabled data-why="Erst „Neu prüfen“ tippen – dann gibt es eine Excel-Datei."') + '>Excel</button><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Getränke-App öffnen</a>' +
     (R.t ? '<span class="mut">Stand ' + dtt(R.t) + '</span>' : '') + '</div>';
   const days = S.days.map(d => ({ d, r: R.list[d.id] })).filter(x => x.r);
   if (!days.length) return h + '<div class="card empty">' + (R.busy ? 'Tage werden geprüft …' : S.days.length ? 'Noch nicht geprüft.' : 'Noch keine Tage angelegt.') + '</div>';
@@ -1599,7 +1600,7 @@ function vRecon() {
 }
 
 /* ---------- Kasse (Strichliste, Rolle Kassenwart) ----------
-   offen = Kosten der Buchungen (Preis zum Buchungszeitpunkt, Preisverlauf products.ph) − Zahlungen (pays) – wie in der Strichliste. */
+   offen = Kosten der Buchungen (Preis zum Buchungszeitpunkt, Preisverlauf products.ph) − Zahlungen (pays) – wie in der Getränke-App. */
 const dDate = x => x ? x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) : '';
 function dayLabel(d) { return (d.date ? dDate(d.date) : '?') + (d.dateEnd && d.dateEnd !== d.date ? ' – ' + dDate(d.dateEnd) : ''); }
 function priceAt(pid, t) {
@@ -1665,8 +1666,8 @@ function vKasse() {
   const sumPay = r2(S.pays.reduce((a, p) => a + (+p.amt || 0), 0)), sumY = r2(S.pays.filter(p => p.t >= yt).reduce((a, p) => a + (+p.amt || 0), 0));
   const pr = S.payreq.filter(q => q.status === 'open').sort((a, b) => a.t - b.t), unread = S.payask.filter(a => !a.readAt);
   const kw = userList().filter(u => u.role === 'kasse' && !u.deleted);
-  let h = '<h1>Kasse</h1><p class="sub mut">Zahlungen der Strichliste. Buchen, Anträge entscheiden, Aufforderungen und Rechnungen erledigt der Kassenwart (oder du) in der Strichliste. Kassenwart: ' + (kw.length ? kw.map(u => '<button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button>').join(', ') : '<b class="warnTxt">keiner ernannt</b>') + '.</p>';
-  h += '<div class="bar"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Strichliste öffnen</a><button class="btn" data-a="xlsKasse">Excel</button></div>';
+  let h = '<h1>Kasse</h1><p class="sub mut">Zahlungen der Getränke-App. Buchen, Anträge entscheiden, Aufforderungen und Rechnungen erledigt der Kassenwart (oder du) in der Getränke-App. Kassenwart: ' + (kw.length ? kw.map(u => '<button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button>').join(', ') : '<b class="warnTxt">keiner ernannt</b>') + '.</p>';
+  h += '<div class="bar"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Getränke-App öffnen</a><button class="btn" data-a="xlsKasse">Excel</button></div>';
   h += '<div class="grid">' + kpi(eur(sumPay), 'Zahlungen gesamt (' + S.pays.length + ')', 'kasse', 'ok') + kpi(eur(sumY), 'Zahlungen ' + y, 'kasse') +
     kpi(pr.length, 'offene Begleichungsanträge (' + eur(pr.reduce((a, q) => a + (+q.amt || 0), 0)) + ')', 'kasse', pr.length ? 'warn' : '') +
     kpi(S.payask.length, 'Zahlungsaufforderungen (' + unread.length + ' ungelesen)', 'kasse', unread.length ? 'warn' : '') +
@@ -1674,7 +1675,7 @@ function vKasse() {
   // Offene Beträge
   h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Offene Beträge</h2><button class="btn' + (S.kasse ? '' : ' pri') + '" data-a="kasseCalc"' + (S.kasseBusy ? ' disabled' : '') + '>' + (S.kasseBusy ? 'Rechne …' : S.kasse ? 'Neu berechnen' : 'Berechnen') + '</button></div>';
   if (S.kasseBusy && window.wexWait) h += wexWait('kasse', 'Offene Beträge werden berechnet …');
-  else if (!S.kasse) h += '<p class="mut" style="font-size:.88rem">Kosten aller Buchungen (zum Preis beim Buchen) minus Zahlungen – wie in der Strichliste. Wird nur auf Knopfdruck berechnet, weil dafür alle Buchungen gelesen werden.</p>';
+  else if (!S.kasse) h += '<p class="mut" style="font-size:.88rem">Kosten aller Buchungen (zum Preis beim Buchen) minus Zahlungen – wie in der Getränke-App. Wird nur auf Knopfdruck berechnet, weil dafür alle Buchungen gelesen werden.</p>';
   else {
     const rows = kasseRows(), tot = k => r2(rows.reduce((a, r) => a + r[k], 0)), op = rows.filter(r => r.open > 0.004);
     h += '<p class="mut" style="font-size:.85rem">Stand ' + dtt(S.kasse.t) + ' · Kosten ' + eur(tot('cost')) + ' · bezahlt ' + eur(tot('paid')) + ' · <b class="' + (tot('open') > 0.004 ? 'warnTxt' : 'okTxt') + '">offen ' + eur(r2(op.reduce((a, r) => a + r.open, 0))) + '</b> bei ' + op.length + ' Personen</p>';
@@ -1683,7 +1684,7 @@ function vKasse() {
   }
   h += '</div>';
   // Anträge
-  h += '<div class="card"><h2>Offene Begleichungsanträge</h2>' + (pr.length ? pr.map(q => '<div class="todo"><div class="t"><button class="nm" data-open="' + q.uid + '">' + esc(q.name) + '</button> möchte <b>' + eur(q.amt) + '</b> begleichen' + (q.full ? ' (ganzer offener Betrag)' : '') + ' <span class="mut">· ' + dtt(q.t) + (q.note ? ' · „' + esc(q.note) + '“' : '') + '</span></div></div>').join('') + '<p style="margin-top:8px"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort wird die Zahlung gebucht und der Beleg nummeriert.</small></p>' : '<div class="empty">Keine offenen Anträge.</div>') + '</div>';
+  h += '<div class="card"><h2>Offene Begleichungsanträge</h2>' + (pr.length ? pr.map(q => '<div class="todo"><div class="t"><button class="nm" data-open="' + q.uid + '">' + esc(q.name) + '</button> möchte <b>' + eur(q.amt) + '</b> begleichen' + (q.full ? ' (ganzer offener Betrag)' : '') + ' <span class="mut">· ' + dtt(q.t) + (q.note ? ' · „' + esc(q.note) + '“' : '') + '</span></div></div>').join('') + '<p style="margin-top:8px"><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Getränke-App entscheiden</a> <small class="mut">Dort wird die Zahlung gebucht und der Beleg nummeriert.</small></p>' : '<div class="empty">Keine offenen Anträge.</div>') + '</div>';
   // Letzte Zahlungen, Rechnungen, Belege
   const list = (title, arr, row) => '<div class="card"><h2>' + title + '</h2>' + (arr.length ? '<div class="tw"><table><tbody>' + arr.map(row).join('') + '</tbody></table></div>' : '<div class="empty">Noch keine.</div>') + '</div>';
   h += '<div class="cols">' + list('Letzte Zahlungen', (S.paysAll || S.pays).slice().sort((a, b) => b.t - a.t).slice(0, 15), p => p.storno ? '<tr style="opacity:.7"><td><small>' + dtt(p.t) + '</small></td><td><s>' + esc(p.name || uname(p.uid)) + '</s></td><td class="num"><s>' + eur(p.amt) + '</s></td><td><small class="mut">storniert von ' + esc(p.stornoByName || '?') + ' am ' + dtt(p.stornoAt) + ' – ' + esc(p.stornoReason || '') + payInH(p) + '</small></td></tr>' : '<tr><td><small>' + dtt(p.t) + '</small></td><td>' + esc(p.name || uname(p.uid)) + '</td><td class="num"><b>' + eur(p.amt) + '</b></td><td><small class="mut">' + esc(p.byName || '') + (p.at ? ' am ' + dt(p.at) : '') + (p.note ? ' · ' + esc(p.note) : '') + payInH(p) + '</small></td></tr>') +
@@ -1869,7 +1870,7 @@ const CH_F = [['fSnap', '👻 Snaps', 'Fotos in Einzel- und Gruppenchats, die ma
   ['fFire', '🔥 Flammen', 'Zählt im Einzelchat die Tage in Folge, an denen sich beide geschrieben haben. Zu sehen ab 3 Tagen. Nach dem Einschalten zählt der Server spätestens nach 5 Minuten mit.']];
 const KO_JOBS = 18, KO_FN = 81, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
 const KO_STAND = ['2026-12-25', 'WexUmzug: Warteliste mit automatischem Nachrücken (zwei Server-Funktionen, laufen nur bei Änderungen an Busplätzen und Terminen)'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
-const KO_APPS = [['sl', 'Strichliste', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['ap', 'WexApps', u => u.apps === true]];
+const KO_APPS = [['sl', 'Getränke', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['ap', 'WexApps', u => u.apps === true]];
 const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und Mitglied (Busplätze, Mitgliederliste im Chat)
 const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
 const KO_DEF = { n: '', rate: 1.069, vat: 19, budget: '', cr: 1, cw: 1,
@@ -1960,7 +1961,7 @@ function koForm() {
     box('all', ['Grundwerte', 'Mitglieder, Budget, Umrechnung'], g(I('n', 'Mitglieder (leer = jetzige Zahl)', c.n, nf(koUsers(auto).n)) + I('budget', 'Budget je Monat in €', c.budget, 'keins') + I('vat', 'MwSt. in %', c.vat) + I('rate', 'Dollar je Euro', c.rate)) + '<small class="mut">Kurs der EZB vom 22.12.2026: 1,069. Google rechnet mit einem eigenen Kurs ab.</small>') +
     box('sc', ['Szenarien', 'Was unterscheidet die vier Monate?'], KO_SC.map(([k, n]) => '<h3 class="kh">' + n + '</h3>' + g(I('sc.' + k + '.f', 'Nutzung (1 = normal)', c.sc[k].f) + I('sc.' + k + '.fest', 'Festtage im Monat', c.sc[k].fest) + I('sc.' + k + '.dep', 'Server-Updates', c.sc[k].dep))).join('')) +
     box('apps', ['Nutzung je App', 'Wie oft und wie viel?'], KO_APPS.map(([k, n]) => '<h3 class="kh">' + n + ' <small>' + nf(Math.round(U0[k])) + ' Mitglieder</small></h3>' + g(I('apps.' + k + '.o', 'Öffnen je Mitglied und Tag', c.apps[k].o) + I('apps.' + k + '.r', 'Lesen je Öffnen', c.apps[k].r) + I('apps.' + k + '.w', 'Schreiben je Öffnen', c.apps[k].w))).join('') +
-      '<h3 class="kh">Festtag in der Strichliste</h3>' + g(I('fest.p', 'Dabei in %', c.fest.p) + I('fest.r', 'Lesen je Person', c.fest.r) + I('fest.w', 'Schreiben je Person', c.fest.w)) + '<h3 class="kh">Korrektur aus der Messung</h3>' + g(I('cr', 'Faktor Lesen', c.cr) + I('cw', 'Faktor Schreiben', c.cw))) +
+      '<h3 class="kh">Festtag in der Getränke-App</h3>' + g(I('fest.p', 'Dabei in %', c.fest.p) + I('fest.r', 'Lesen je Person', c.fest.r) + I('fest.w', 'Schreiben je Person', c.fest.w)) + '<h3 class="kh">Korrektur aus der Messung</h3>' + g(I('cr', 'Faktor Lesen', c.cr) + I('cw', 'Faktor Schreiben', c.cw))) +
     box('srv', ['Server &amp; Speicher', 'Backups, Dateien, Funktionen'], g(I('srv.bk', 'Dokumente im nächtlichen Backup', c.srv.bk, nf(koBkDocs(c))) + I('srv.adm', 'Lesen je Tag durch die Verwaltung', c.srv.adm) + I('srv.dm', 'Einzelchats im Chat (zählt nur mit zentraler Speicherzeit)', c.srv.dm) + I('srv.tf', 'Tonfang: geteilte Soundboards (Links) im Monat', c.srv.tf) + I('srv.vid', 'Videos im Chat je Monat (zählt nur, wenn Videos an sind)', c.srv.vid) + I('srv.sec', 'Sekunden je Server-Lauf', c.srv.sec) + I('srv.mem', 'Arbeitsspeicher je Lauf in GB', c.srv.mem) + I('srv.bfn', 'Funktionen je Server-Update (höchstens ' + KO_FN + ')', c.srv.bfn) + I('srv.bmin', 'Bau-Minuten je Funktion', c.srv.bmin) + I('srv.dbGb', 'Datenbank in GB', c.srv.dbGb) + I('srv.stGb', 'Dateien und Backups in GB', c.srv.stGb) + I('srv.outGb', 'Downloads in GB je Monat', c.srv.outGb) + I('srv.arGb', 'Programmpakete in GB', c.srv.arGb))) +
     box('own', ['Eigene Posten', c.items.length ? c.items.length + (c.items.length === 1 ? ' Posten' : ' Posten') : 'z. B. Claude-Abo, Domain'], c.items.map((x, i) => '<div class="koI"><label class="vf"><b>Name</b><input id="ko_i' + i + 'n" data-koi="' + i + '" data-f="name" maxlength="40" value="' + esc(x.name || '') + '"></label>' + g('<label class="vf"><b>Betrag in €</b><input id="ko_i' + i + 'a" data-koi="' + i + '" data-f="amt" inputmode="decimal" maxlength="10" value="' + esc(String(x.amt == null ? '' : x.amt).replace('.', ',')) + '"></label><label class="vf"><b>Zeitraum</b><select id="ko_i' + i + 'p" data-koi="' + i + '" data-f="per"><option value="m">im Monat</option><option value="y"' + (x.per === 'y' ? ' selected' : '') + '>im Jahr</option></select></label>') + '<div class="acts"><button class="btn dng" data-a="koDel" data-id="' + i + '">Entfernen</button></div></div>').join('') + '<div class="acts"><button class="btn" data-a="koAdd">Posten hinzufügen</button></div>') +
     '<div class="acts"><button class="btn pri" id="koSave" data-a="koSave"' + (KO.d ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button><button class="btn" data-a="koReset">Standardwerte</button></div>';
@@ -2044,7 +2045,7 @@ async function backupGet(path, how) {
 const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // App: Strichliste (strichliste-backup-, tag-, manuell-) oder WexStunden (wexstunden-backup-, wexstunden-einsatz-, wexstunden-manuell-)
 // Alle weiteren Apps sichert functions/backup.js (Präfixe wie dort); Neues dort in APPS und hier in BKAPPS eintragen.
-const BKAPPS = [['sl', 'Strichliste', '', 'Buchungen', '3:00 Uhr + Tag abgeschlossen'], ['std', 'WexStunden', 'wexstunden-', 'Stunden-Einträge', '3:30 Uhr + Einsatz abgerechnet'], ['umzug', 'WexUmzug', 'wexumzug-', 'Einträge', '3:45 Uhr'],
+const BKAPPS = [['sl', 'Getränke', '', 'Buchungen', '3:00 Uhr + Tag abgeschlossen'], ['std', 'WexStunden', 'wexstunden-', 'Stunden-Einträge', '3:30 Uhr + Einsatz abgerechnet'], ['umzug', 'WexUmzug', 'wexumzug-', 'Einträge', '3:45 Uhr'],
   ['chat', 'We(x) Chat', 'wexchat-', 'Einträge', '3:45 Uhr, ohne private Nachrichten'], ['apps', 'WexApps', 'wexapps-', 'Einträge', '3:45 Uhr'], ['rest', 'Weitere', 'wexweitere-', 'Einträge', '3:45 Uhr, neue noch nicht eingetragene Apps']];
 const BKAPP = Object.fromEntries(BKAPPS.map(a => [a[0], a[1]])), BKPRE = Object.fromEntries(BKAPPS.map(a => [a[0], a[2]]));
 const bkApp = n => (BKAPPS.find(a => a[2] && n.startsWith(a[2])) || BKAPPS[0])[0];
@@ -2115,7 +2116,7 @@ function vBackups() {
 }
 
 /* Zurücksetzen je App (Server: functions/reset.js). Was es gibt und wie viele Einträge es sind, liefert der Server,
-   hier steht deshalb keine Liste. Ablauf wie in der Strichliste: auswählen, Passwort, Backup, letzte Bestätigung, Fortschritt. */
+   hier steht deshalb keine Liste. Ablauf wie in der Getränke-App: auswählen, Passwort, Backup, letzte Bestätigung, Fortschritt. */
 const RS = { app: '', d: null, err: '', sel: new Set(), run: null, before: '', seq: 0 };
 const rsDate = k => { const d = new Date(todayISO() + 'T12:00:00'); if (k === 'year') { d.setMonth(0, 1); } if (k === 'y1') d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('sv-SE'); };
 const rsDe = d => d.split('-').reverse().join('.');
@@ -2218,7 +2219,7 @@ function pushStTxt(x, who) {
   return '<small class="mut" title="angenommen = Google hat den Push entgegengenommen; ob das Handy ihn angezeigt hat, erfährt der Server nicht">' + who + ': ' + k.map(a => { const s = x[a]; return L[a] + ' ' + (s.g ? s.ok + ' von ' + s.g + ' Gerät' + (s.g > 1 ? 'en' : '') + ' angenommen' + (s.bad ? ', ' + s.bad + ' ungültig' : '') : s.h ? 'zurückgehalten (Nicht stören)' : '<b>kein Push-Gerät</b>'); }).join(' · ') + '</small>';
 }
 const msgPushApp = m => m.col || /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
-const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = hubGo(m.uid) ? 'WexApps' : a === 'std' ? 'WexStunden' : 'der Strichliste'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
+const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = hubGo(m.uid) ? 'WexApps' : a === 'std' ? 'WexStunden' : 'der Getränke-App'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
 // Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
 /* Erledigte Korrekturanträge: erst auf Knopfdruck, 40 je Seite nach Datum (offene stehen darüber und werden hier ausgelassen) */
 async function reqOldLoad(fresh) {
@@ -2231,7 +2232,7 @@ async function reqOldLoad(fresh) {
 }
 const reqProd = r => esc((S.products.find(x => x.id === String(r.p).split('@')[0]) || {}).name || (String(r.p).startsWith('__bus') ? 'Bus' : '(Getränk)'));
 function reqOldHTML() {
-  const o = S.reqOld; let h = '<h2 style="margin-top:22px">Erledigte Korrekturanträge (Strichliste)</h2>';
+  const o = S.reqOld; let h = '<h2 style="margin-top:22px">Erledigte Korrekturanträge (Getränke)</h2>';
   if (!o) return h + '<p><button class="btn" data-a="reqOld">Erledigte anzeigen</button></p>';
   if (o.list.length) h += '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Getränk</th><th>Notiz</th><th>Gestellt</th><th>Entscheidung</th></tr></thead><tbody>' +
     o.list.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + reqProd(r) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td><td><span class="tag ' + (r.status === 'ok' ? 'ok' : 'warn') + '">' + (r.status === 'ok' ? 'genehmigt' : 'abgelehnt') + '</span><br><small class="mut">' + (r.byName ? 'von ' + esc(r.byName) : '') + (r.at ? ' · ' + dtt(r.at) : '') + (r.reason ? '<br>„' + esc(r.reason) + '“' : '') + '</small></td></tr>').join('') + '</tbody></table></div>';
@@ -2242,7 +2243,7 @@ const reqDay = id => { const d = (S.days || []).find(x => x.id === id); return d
 /* Fehlermeldung an Claude geben: msgs/{id}.claude → Server-Funktion claudeIssue legt ein GitHub-Issue an,
    die GitHub-Action „Claude“ im Repo legt eine Korrektur auf einem eigenen Branch ab. „Live stellen“ (claude.st = golive) bzw. claude.auto: Der Server führt sie in main zusammen.
    Muss auch in einem anderen Repo etwas geändert werden (claude.next), macht der Server dort mit einem neuen Issue weiter (claude.st = move). */
-const CL_REPOS = [['wexhainis-strichliste', 'Strichliste'], ['wexhainis-stundentracker', 'Stundentracker'], ['wexhainis-umzug', 'WexUmzug'], ['wexhainis-chat', 'We(x) Chat'], ['wexhainis-apps', 'WexApps'], ['wexhainis-admin', 'Admin']];
+const CL_REPOS = [['wexhainis-strichliste', 'Getränke'], ['wexhainis-stundentracker', 'Stundentracker'], ['wexhainis-umzug', 'WexUmzug'], ['wexhainis-chat', 'We(x) Chat'], ['wexhainis-apps', 'WexApps'], ['wexhainis-admin', 'Admin']];
 function claudeCfgLoad() { if (S.claudeCfg !== undefined || !S.user) return; S.claudeCfg = null; F.getDoc(F.doc(db, 'config', 'claude')).then(d => { S.claudeCfg = d.exists() ? d.data() : {}; render(); }).catch(() => { S.claudeCfg = {}; }); }
 const claudeBtn = m => m.kind !== 'bug' || m.col ? '' : !m.claude || m.claude.st === 'err' ? '<button class="btn" data-m="claude" data-id="' + m.id + '">🤖 ' + (m.claude ? 'Nochmal an Claude' : 'An Claude geben') + '</button>' : '';
 // Screenshot zur Meldung (msgShots/{gleiche ID}); bleibt in der Admin-App und geht nie an GitHub
@@ -2397,19 +2398,19 @@ function vInbox() {
     (S.users[m.uid] ? '<button class="btn" data-open="' + m.uid + '">Profil</button>' : '') + shotBtn(m) + claudeBtn(m) +
     '<button class="btn dng" data-m="del" data-id="' + m.id + '">Löschen</button></div>' + claudeLine(m) + '</div>').join('') || '<div class="card empty">Keine Nachrichten.</div>';
   if (f !== 'open' && list.some(m => m.status === 'done')) h += '<p><button class="btn dng" data-m="delDone">Alle erledigten löschen</button></p>';
-  h += '<h2 style="margin-top:22px">Offene Korrekturanträge (Strichliste)</h2>';
+  h += '<h2 style="margin-top:22px">Offene Korrekturanträge (Getränke)</h2>';
   h += S.reqs.length ? '<div class="tw"><table><thead><tr><th>Wer</th><th>Tag</th><th>Art</th><th class="num">Anzahl</th><th>Getränk</th><th>Notiz</th><th>Gestellt</th></tr></thead><tbody>' +
     S.reqs.sort((a, b) => b.t - a.t).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + reqDay(r.day) + '</td><td>' + (r.type === 'add' ? 'Nachbuchen' : 'Streichen') + '</td><td class="num">' + esc(r.n) + '</td><td>' + reqProd(r) + '</td><td>' + esc(r.note) + '</td><td>' + dtt(r.t) + '</td></tr>').join('') +
-    '</tbody></table></div><p><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Strichliste entscheiden</a> <small class="mut">Dort werden Buchungen und Zähler korrekt angepasst.</small></p>' : '<div class="card empty">Keine offenen Anträge.</div>';
+    '</tbody></table></div><p><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">In der Getränke-App entscheiden</a> <small class="mut">Dort werden Buchungen und Zähler korrekt angepasst.</small></p>' : '<div class="card empty">Keine offenen Anträge.</div>';
   return h + reqOldHTML();
 }
 
 /* Protokoll */
 /* ---------- Online / zuletzt aktiv ----------
-   Strichliste schreibt slseen/{uid} alle 5 Min, der Stundentracker stdseen/{uid} etwa alle 2 Min, solange die App offen ist.
+   Getränke schreibt slseen/{uid} alle 5 Min, der Stundentracker stdseen/{uid} etwa alle 2 Min, solange die App offen ist.
    „online“ = App offen und Lebenszeichen frisch genug. */
 const SEEN_TTL = { sl: 6.5 * 60000, st: 4 * 60000, um: 4 * 60000, ap: 4 * 60000, ch: 3 * 60000 };
-const APPN = { sl: 'Strichliste', st: 'Stundentracker', um: 'WexUmzug', ap: 'WexApps', ch: 'We(x) Chat' };
+const APPN = { sl: 'Getränke', st: 'Stundentracker', um: 'WexUmzug', ap: 'WexApps', ch: 'We(x) Chat' };
 // Neue App? Hier in APPN/APPURL/APPS, in S.seen/appCfg/liveVer, beim Laden (…seen + config/…app) und in forceApp eintragen.
 const APPS = ['sl', 'st', 'um', 'ch', 'ap'];
 const seenOf = (app, id) => S.seen[app][id] || null;
@@ -2443,7 +2444,7 @@ function seenCell(app, id) {
   return '<span title="' + esc(new Date(x.t).toLocaleString('de-DE')) + '"><span class="dot' + (on ? ' on' : Date.now() - x.t < 864e5 ? ' rc' : '') + '"></span>' + (on ? '<b class="okTxt">online</b>' : ago(x.t)) + '</span>' + (x.v ? '<br><small class="mut">v' + esc(x.v) + '</small>' : '');
 }
 /* ---------- Versionen & Update erzwingen ----------
-   Strichliste: config/app = { force, v, by, byName } – Handys mit älterer Version als v laden neu, sobald dort niemand tippt.
+   Getränke: config/app = { force, v, by, byName } – Handys mit älterer Version als v laden neu, sobald dort niemand tippt.
    Stundentracker: config/stdapp = { force, by, v } – alle gerade offenen Apps laden neu.
    WexUmzug: config/umzapp = { force, by, v } – alle gerade offenen Apps laden neu.
    WexApps (Start-App): config/appsapp = { force, by, v } – alle gerade offenen Apps laden neu. */
@@ -2458,17 +2459,17 @@ async function loadLiveVersions() {
 }
 async function forceAll() { // alle Apps auf einmal (eine Rückfrage)
   const ok = APPS.filter(a => a !== 'sl' || (S.liveVer.sl && S.liveVer.sl !== '?'));
-  if (!await ask('Alle Apps aktualisieren (' + ok.map(a => APPN[a]).join(', ') + ')?\nStrichliste: Handys mit älterer Version laden neu, sobald dort niemand tippt. Die anderen: alle gerade offenen Apps laden neu (wer gerade etwas eingibt, erst danach).', 'Alle updaten')) return;
+  if (!await ask('Alle Apps aktualisieren (' + ok.map(a => APPN[a]).join(', ') + ')?\nGetränke: Handys mit älterer Version laden neu, sobald dort niemand tippt. Die anderen: alle gerade offenen Apps laden neu (wer gerade etwas eingibt, erst danach).', 'Alle updaten')) return;
   checkPop(document.querySelector('[data-a="force_all"]'));
   for (const a of ok) await forceApp(a, true);
-  toast('Update an ' + ok.length + ' Apps ausgelöst' + (ok.length < APPS.length ? ' – Strichliste übersprungen (Version nicht lesbar, „Neu prüfen“)' : ''));
+  toast('Update an ' + ok.length + ' Apps ausgelöst' + (ok.length < APPS.length ? ' – Getränke übersprungen (Version nicht lesbar, „Neu prüfen“)' : ''));
 }
 async function forceApp(a, quiet) {
   const lv = S.liveVer[a]; const A = quiet ? async () => true : ask, T = quiet ? () => {} : toast;
   if (a === 'sl') {
-    if (!lv || lv === '?') return T('Die aktuelle Version der Strichliste konnte nicht gelesen werden – bitte „Neu prüfen“.');
-    if (!await A('Strichliste: alle Handys mit einer älteren Version als ' + lv + ' aktualisieren?\nDie Apps laden neu, sobald dort gerade niemand etwas macht (höchstens 3 Versuche je Handy).', 'Update erzwingen')) return;
-    try { quiet || checkPop(document.querySelector('[data-a="force_' + a + '"]')); await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus' }).catch(() => { }); T('Update an alle Strichlisten ausgelöst'); }
+    if (!lv || lv === '?') return T('Die aktuelle Version der Getränke-App konnte nicht gelesen werden – bitte „Neu prüfen“.');
+    if (!await A('Getränke: alle Handys mit einer älteren Version als ' + lv + ' aktualisieren?\nDie Apps laden neu, sobald dort gerade niemand etwas macht (höchstens 3 Versuche je Handy).', 'Update erzwingen')) return;
+    try { quiet || checkPop(document.querySelector('[data-a="force_' + a + '"]')); await F.setDoc(F.doc(db, 'config', 'app'), { force: Date.now(), v: lv, by: S.user.uid, byName: S.me || '' }); F.setDoc(F.doc(F.collection(db, 'log')), { t: Date.now(), date: todayISO(), uid: S.user.uid, who: String(S.me || '').slice(0, 40), type: 'system', text: '[Verwaltung] löst App-Update auf v' + lv + ' für alle aus' }).catch(() => { }); T('Update an alle Getränke-Apps ausgelöst'); }
     catch (e) { toast(APPN[a] + ': Fehler ' + (e.code || e.message)); }
   } else if (a === 'um') {
     if (!await A('WexUmzug: alle gerade offenen Apps jetzt neu laden lassen' + (lv && lv !== '?' ? ' (aktuelle Version ' + lv + ')' : '') + '?\nWer gerade etwas eingibt, wird erst danach neu geladen.', 'Update erzwingen')) return;
@@ -2545,7 +2546,7 @@ function pushTestCard() {
   h += '<div style="margin:8px 0"><b>Uhrzeiten</b><div class="bar" style="margin-top:4px">' + d.times.map((t, i) => '<span class="tag">' + esc(t) + ' <button class="nm" data-a="ptDel" data-i="' + i + '" title="Entfernen">✕</button></span>').join('') +
     '<input type="time" id="ptT" style="width:auto" aria-label="Uhrzeit" value="' + esc((S.ptSel || {}).v || '08:00') + '" /> Uhr <button class="btn" data-a="ptAdd">+ Uhrzeit</button></div>' + (d.times.length ? '' : '<div class="mut" style="font-size:.85rem;margin-top:4px">Noch keine Uhrzeit – Uhrzeit wählen und „+ Uhrzeit“ tippen. Es können mehrere eingetragen werden.</div>') + '</div>';
   h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
-  h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> WexGetränke (Strichliste)</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="ch"' + (d.apps.includes('ch') ? ' checked' : '') + ' /> We(x) Chat</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="hub"' + (d.apps.includes('hub') ? ' checked' : '') + ' /> WexApps</label></div><div class="mut" style="font-size:.85rem;margin-top:4px">' + (hubPushOf(S.user && S.user.uid) ? 'Du wirst zu WexApps weitergeleitet: Tests für alle Apps kommen dort an, je App eine Meldung mit deren Symbol. ' : '') + 'WexUmzug verschickt keine eigenen Pushes.</div></div>';
+  h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> Getränke</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="ch"' + (d.apps.includes('ch') ? ' checked' : '') + ' /> We(x) Chat</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="hub"' + (d.apps.includes('hub') ? ' checked' : '') + ' /> WexApps</label></div><div class="mut" style="font-size:.85rem;margin-top:4px">' + (hubPushOf(S.user && S.user.uid) ? 'Du wirst zu WexApps weitergeleitet: Tests für alle Apps kommen dort an, je App eine Meldung mit deren Symbol. ' : '') + 'WexUmzug verschickt keine eigenen Pushes.</div></div>';
   h += ptDevPicker(c, '(gilt für alle Tests: Test-Push und Mitglieder-Nachricht)');
   h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled data-why="Noch nichts geändert."') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'sl' ? 'WexGetränke' : PAPP[x])).join(' + ')) : 'keine geplante Test-Push') + (c.tick ? ' · Server zuletzt geprüft: ' + esc(dtt(c.tick)) : ' · Server noch nie geprüft') + '</span>') + '</div>';
   if (last.length) h += '<p class="mut" data-row style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '<br><button class="btn" data-a="ptClr" data-k="last" style="margin-top:6px">Verlauf löschen</button></p>';
@@ -2557,9 +2558,9 @@ function pushTestCard() {
     '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0"><input type="checkbox" class="wsw" id="rsOn"' + (rcf.on === false ? '' : ' checked') + '> Automatisch nachsenden</label>' +
     '<input id="rsAt" type="text" inputmode="text" value="' + esc(S.rsDraft != null ? S.rsDraft : rcAt.map(m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : m).join(', ')) + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box">' +
     '<div class="bar" style="margin-top:8px"><button class="btn pri" data-a="rsSave">Speichern</button><button class="btn" data-a="rsDef">Standard</button><span class="mut">aktuell: ' + (rcf.on === false ? 'aus' : esc(rcTxt)) + '</span></div></div></details>' +
-    cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p>' + ptDevPicker(c, '(gilt auch für den Test-Push)') + '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wie oft? <select id="simRep" style="font:inherit;font-size:16px"><option value="1">einmal</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="30">30×</option><option value="50">50×</option><option value="100">100×</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Abstand <select id="simEvery" style="font:inherit;font-size:16px"><option value="5">5 Min.</option><option value="10">10 Min.</option><option value="30">30 Min.</option><option value="60">60 Min.</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Strichliste</button><button class="btn" data-a="simStd">Wie aus WexStunden</button><button class="btn" data-a="simCh">Wie aus We(x) Chat</button><button class="btn" data-a="simUm">Wie aus WexUmzug</button><button class="btn" data-a="simAp">Wie aus WexApps</button><button class="btn" data-a="simBoth">Aus beiden (alle Handys)</button></div>' +
+    cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p>' + ptDevPicker(c, '(gilt auch für den Test-Push)') + '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wie oft? <select id="simRep" style="font:inherit;font-size:16px"><option value="1">einmal</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="30">30×</option><option value="50">50×</option><option value="100">100×</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Abstand <select id="simEvery" style="font:inherit;font-size:16px"><option value="5">5 Min.</option><option value="10">10 Min.</option><option value="30">30 Min.</option><option value="60">60 Min.</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Getränke-App</button><button class="btn" data-a="simStd">Wie aus WexStunden</button><button class="btn" data-a="simCh">Wie aus We(x) Chat</button><button class="btn" data-a="simUm">Wie aus WexUmzug</button><button class="btn" data-a="simAp">Wie aus WexApps</button><button class="btn" data-a="simBoth">Aus beiden (alle Handys)</button></div>' +
     (c.simlater && c.simlater.at ? '<p style="font-size:.85rem">⏳ Nächste Nachricht ca. ' + new Date(c.simlater.at).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) + (c.simlater.left ? ', danach noch ' + c.simlater.left + '× alle ' + (c.simlater.every || 5) + ' Min.' : '') + ' (der Server prüft alle 5 Min., es kann bis zu 5 Min. später werden) <button class="btn" data-a="simCancel">Abbrechen</button></p>' : '') +
-    (sr ? '<p class="mut" data-row style="font-size:.85rem"><small>' + dtt(sr.t) + esc(kenn(sr.rid, sr.t)) + ' – ' + esc([ln(sr.sl, 'Strichliste'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
+    (sr ? '<p class="mut" data-row style="font-size:.85rem"><small>' + dtt(sr.t) + esc(kenn(sr.rid, sr.t)) + ' – ' + esc([ln(sr.sl, 'Getränke'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
   const hm = t => new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   const nach = (r, all, id) => { if (!r.p) return ''; const AF = (c.resendCfg && Array.isArray(c.resendCfg.at)) ? c.resendCfg.at : [4, 14, 30], n = +r.rs || 0, l = (r.rl || []).map(x => hm(x) + (x % 1 ? ' (von Hand)' : '')), nx = !all && n < AF.length && Date.now() - r.s < (AF[n] + 90) * 60000 && !(c.resendCfg && c.resendCfg.on === false) ? 'nächstes Nachsenden ca. ' + hm(Math.max(+r.s + AF[n] * 60000, Date.now())) : (all ? '' : n >= AF.length ? 'Nachsenden abgeschlossen' : '');
     const t = [l.length ? 'erneut gesendet: ' + l.join(', ') : '', nx].filter(Boolean).join(' · '); return (t ? '<div class="mut" style="font-size:.78rem;margin-top:4px">↻ ' + esc(t) + '</div>' : '') + (!all ? '<div style="margin-top:6px"><button class="btn" data-a="ptRe" data-id="' + esc(id) + '">↻ Jetzt nachsenden</button></div>' : ''); };
@@ -2569,7 +2570,7 @@ function pushTestCard() {
       return '<div data-row style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-left:5px solid ' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + ';border-radius:10px;background:var(--bg)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(KIND[r.kind] || 'Test') + '</b>' + (kn ? '<span style="background:var(--wy,#f5c400);color:#141414;font-weight:800;letter-spacing:.06em;padding:2px 9px;border-radius:8px;font-size:.95rem">' + kn + '</span>' : '') + '<span class="mut" style="font-size:.82rem">' + dtt(r.s) + (r.kind === 'sim' ? ':' + new Date(r.s).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) : '') + '</span>' + ((r.rl || []).length ? '<span class="mut" style="font-size:.78rem;margin-left:auto">↻ ' + r.rl.length + '× erneut</span>' : '') + '<span style="margin-left:'+((r.rl||[]).length?'8px':'auto')+';font-size:.82rem;font-weight:700;color:' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + '">' + got + ' von ' + ent.length + '</span><button class="nm" data-a="ptClr" data-k="rc" data-id="' + esc(id) + '" title="Löschen">✕</button></div>' + nach(r, all, id) + ent.map(([k, n]) => { const g = (r.g || {})[k], ap = k.split('_')[0]; return '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:.85rem">' + (g ? '✅' : '⏳') + ' ' + esc(PAPP[ap]) + ' · ' + esc(n) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) + ' (nach ' + rcDur(g - r.s) + ')' : (r.v || {})[k] ? 'Push angekommen ' + dtt((r.v || {})[k]) + ':' + new Date((r.v || {})[k]).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) + ' (nach ' + rcDur((r.v || {})[k] - r.s) + '), aber noch nicht als angezeigt bestätigt' : 'noch nicht bestätigt, Push nicht angekommen') + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>' : '<p class="mut" style="font-size:.85rem">Noch keine Tests mit Quittung. Sie erscheinen nach dem nächsten Test-Push (die Apps müssen dafür die neueste Version haben).</p>') +
     (rcs.length ? '<div class="bar" style="margin-top:6px"><button class="btn" data-a="ptClr" data-k="rcall" data-row="#ptRcList">Liste leeren</button></div>' : '') + '<div class="bar" style="margin-top:6px"><button class="btn" data-a="lossToggle">⚠️ Warnung bei Abo-Verlust: ' + (c.lossWarn === false ? 'aus' : 'an') + '</button></div><p class="mut" style="font-size:.8rem">Verliert eines deiner Handys das Push-Abo, bekommst du eine Meldung auf einem anderen angemeldeten Gerät (je Gerät höchstens alle 6 Std.).</p></div></details>';
   const pr = c.probe || {}, on = !!(pr.on && Date.now() < (pr.until || 0));
-  h += cdet('pt4', '🔬 Messung (alle 5 Min.)', false) + '<p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Strichliste, WexStunden, We(x) Chat und WexApps, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen, dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
+  h += cdet('pt4', '🔬 Messung (alle 5 Min.)', false) + '<p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Getränke, WexStunden, We(x) Chat und WexApps, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen, dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
     (on ? '<button class="btn" data-a="probeOff">Messung beenden</button><span class="mut">läuft bis ' + dtt(pr.until) + '</span>' : '<select id="probeH" style="width:auto" aria-label="Dauer">' + [1, 3, 6, 12, 24].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + ' Std.</option>').join('') + '</select><button class="btn pri" data-a="probeOn">Messung starten</button>') + '</div>';
   const pd = Object.entries(pr.dev || {}).sort((x, y) => (x[1].first || 0) - (y[1].first || 0));
   if (pr.start) h += '<p class="mut" style="font-size:.85rem">Gestartet ' + dtt(pr.start) + '. Jedes Abo wird einzeln ausgewertet; wer sich neu anmeldet, erscheint als neue Zeile.</p>';
@@ -2602,7 +2603,7 @@ async function ptSave() {
   render();
 }
 const rcDur = ms => { ms = Math.max(0, Math.round(ms / 1000)); return ms < 90 ? ms + ' Sek.' : ms < 5400 ? Math.round(ms / 60) + ' Min.' : (ms / 3600).toFixed(1).replace('.', ',') + ' Std.'; };
-const PAPP = { sl: 'Strichliste', std: 'WexStunden', ch: 'We(x) Chat', hub: 'WexApps' };
+const PAPP = { sl: 'Getränke', std: 'WexStunden', ch: 'We(x) Chat', hub: 'WexApps' };
 async function probeSet(on) {
   try {
     const ref = F.doc(db, 'config', 'pushtest'), c = S.pushTest || {}, pr = c.probe || {};
@@ -2655,14 +2656,14 @@ function versionsCard() {
       '<div style="margin:8px 0">' + (vers.length ? vers.map(v => '<span class="chip" title="' + esc(by[v].map(u => u.name).join(', ')) + '"><b>v' + esc(v) + '</b> ' + by[v].length + '×' + (lv && lv !== '?' && verLess(v, lv) ? ' <span class="warnTxt">alt</span>' : '') + '</span>').join('') : '<span class="mut">Keine Nutzung in den letzten 7 Tagen.</span>') + '</div>' +
       '<small class="mut">Zuletzt erzwungen: ' + (cfg && cfg.force ? dtt(cfg.force) + (cfg.byName || cfg.by ? ' von ' + esc(a === 'sl' ? (cfg.byName || uname(cfg.by)) : cfg.by) : '') + (cfg.v ? ' (v' + esc(cfg.v) + ')' : '') : 'noch nie') + '</small>' +
       '<div class="acts"><button class="btn pri" data-a="force_' + a + '">⬆️ Update erzwingen</button></div>' +
-      '<small class="mut">' + (a === 'sl' ? 'Lädt alle Strichlisten neu, die älter als ' + (lv && lv !== '?' ? 'v' + esc(lv) : 'die aktuelle Version') + ' sind – sobald dort niemand tippt.' : 'Lädt alle gerade offenen ' + (a === 'um' ? 'WexUmzug-Apps' : a === 'ch' ? 'We(x) Chat-Apps' : a === 'ap' ? 'WexApps (Start-App)' : 'Stundentracker') + ' neu.') + '</small></div>';
+      '<small class="mut">' + (a === 'sl' ? 'Lädt alle Getränke-Apps neu, die älter als ' + (lv && lv !== '?' ? 'v' + esc(lv) : 'die aktuelle Version') + ' sind – sobald dort niemand tippt.' : 'Lädt alle gerade offenen ' + (a === 'um' ? 'WexUmzug-Apps' : a === 'ch' ? 'We(x) Chat-Apps' : a === 'ap' ? 'WexApps (Start-App)' : 'Stundentracker') + ' neu.') + '</small></div>';
   });
   return h + '</div></div>';
 }
 const MR_KINDS = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Entscheidung zum Begleichungsantrag (bestätigt/abgelehnt)', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz (nur 1× – zum zweiten Zeitpunkt)', plan: 'Einsatzplan veröffentlicht / Einteilung geändert' };
 const MR_AT = [10, 180, 1440];
 const mrFmt = m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : String(m);
-const PL_APP = { sl: 'Strichliste', std: 'Stunden' };
+const PL_APP = { sl: 'Getränke', std: 'Stunden' };
 const PL_KIND = { pay: 'Zahlungsaufforderung', approve: 'Freischaltung', req: 'Begleichungsantrag', hours: 'Stunden abgelehnt', einsatz: 'Neuer Einsatz', plan: 'Einsatzplan' };
 const PL_WHY = { aus: 'Nachsenden ausgeschaltet', abgelaufen: 'nach 3 Tagen beendet', quittiert: 'alle Geräte haben sie angezeigt', fertig: 'alle Zeitpunkte sind durch', erledigt: 'Sache ist erledigt', 'geöffnet': 'App wurde geöffnet' };
 const plT = t => new Date(t).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
@@ -2680,7 +2681,7 @@ function plHtml() {
       let st;
       if (t.x) st = '<span class="mut">kein Gerät angemeldet</span>';
       else if (!t.n && t.h) st = '<span class="mut">zurückgehalten („Nicht stören“)</span>';
-      else if (!t.n && (t.sk || viaSl(r, u))) st = '<span class="mut">✅ schon über die Strichliste zugestellt (gleiches Gerät)</span>';
+      else if (!t.n && (t.sk || viaSl(r, u))) st = '<span class="mut">✅ schon über die Getränke-App zugestellt (gleiches Gerät)</span>';
       else if (!t.n) st = '<span class="mut">nicht gesendet</span>';
       else st = ds.length ? ds.map(k => { const g = (r.g || {})[k], v = (r.v || {})[k]; return (g ? '✅ ' : v ? '📥 ' : '⏳ ') + esc(r.e[k]) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) : v ? 'angekommen ' + dtt(v) : 'noch nicht bestätigt') + '</span>'; }).join('<br>') : '<span style="color:#ff7b6b">❌ Zustellung fehlgeschlagen (veraltete Kennung)</span>';
       if (t.h && t.n) st += '<br><span class="mut">+ ' + t.h + ' Gerät(e) zurückgehalten („Nicht stören“)</span>';
@@ -2722,7 +2723,7 @@ document.addEventListener('change', e => { const t = e.target; if (t && (t.id ==
    PFLEGEN: Kommt in einer App (Server-Funktionen in wexhainis-strichliste/functions) eine Push dazu, ändert sich oder fällt weg,
    wird diese Liste im selben Zug angepasst und PUSH_STAND gesetzt (Regel in CLAUDE.md aller Wex-Repos).
    Felder: [App, Empfänger-Gruppe, Titel, Wann, Empfänger, nachgesendet (bis das Gerät sie anzeigt)] */
-const PUSH_STAND = '2026-12-25';
+const PUSH_STAND = '2026-12-26';
 const PUSH_LIST = [
   ['um', 'mit', '🚌 Du fährst mit! / … fährt mit!', 'WexUmzug: Ein Busplatz wird frei und geht an die erste Person der Warteliste (bis zum Vortag, 18 Uhr). Tippen öffnet den Umzug.', 'wer nachrückt; bei Kindern ohne Konto der Elternteil, bei Familienmitgliedern auch, wer sie eingetragen hat'],
   ['um', 'mit', '🚌 Busplatz übernommen', 'WexUmzug: Ein in der Tauschbörse freigegebener Platz geht an die Warteliste.', 'wer den Platz abgegeben hat'],
@@ -2730,8 +2731,8 @@ const PUSH_LIST = [
   ['ch', 'adm', '⚠️ Meldung in We(x) Chat', 'Ein Mitglied meldet eine Nachricht (Grund, Text der Nachricht). Tippen öffnet in We(x) Chat die Verwaltung mit den Meldungen.', 'Chat-Moderatoren und Super-Admin'],
   ['ch', 'mit', 'We(x) Chat: Nachricht bearbeitet (✏️, still)', 'Die letzte Nachricht eines Chats wird bearbeitet: Die vorhandene Benachrichtigung wird ohne Ton mit dem neuen Text ersetzt.', 'Empfänger, die den Chat noch nicht gelesen haben'],
   ['sl', 'mit', '✅ Freigeschaltet', 'Ein Admin schaltet die Anmeldung frei.', 'das Mitglied', 1],
-  ['sl', 'mit', 'Konto gesperrt / Konto entsperrt', 'Zugang zur Strichliste gesperrt oder wieder freigegeben.', 'das Mitglied'],
-  ['sl', 'mit', 'Neue Rolle', 'Die Rolle in der Strichliste ändert sich.', 'das Mitglied'],
+  ['sl', 'mit', 'Konto gesperrt / Konto entsperrt', 'Zugang zur Getränke-App gesperrt oder wieder freigegeben.', 'das Mitglied'],
+  ['sl', 'mit', 'Neue Rolle', 'Die Rolle in der Getränke-App ändert sich.', 'das Mitglied'],
   ['sl', 'mit', '📨 Zahlungsaufforderung', 'Ein Admin fordert zum Bezahlen auf.', 'das Mitglied', 1],
   ['sl', 'mit', '⏰ Zahlungsaufforderung offen', 'Erinnerung 7 und 14 Tage nach der Aufforderung (nicht, solange ein eigener Antrag offen ist), täglich 10 Uhr.', 'das Mitglied'],
   ['sl', 'mit', 'Begleichung gebucht ✓ / abgelehnt', 'Die Kasse entscheidet über einen Antrag auf Begleichung.', 'das Mitglied', 1],
@@ -2744,7 +2745,7 @@ const PUSH_LIST = [
   ['sl', 'mit', 'Antrag genehmigt ✓ / abgelehnt', 'Ein Korrekturantrag wird entschieden.', 'das Mitglied'],
   ['sl', 'mit', 'Rückfrage von …', 'Ein Admin stellt eine Rückfrage.', 'das Mitglied'],
   ['sl', 'mit', '⏰ Rückfrage noch offen', '3 Tage ohne Antwort, täglich 10 Uhr.', 'das Mitglied'],
-  ['sl', 'mit', 'Antwort von …', 'Antwort auf Kontakt & Feedback, auch aus WexUmzug und WexApps. Aus We(x) Chat kommt sie dort an, sonst über die Strichliste.', 'das Mitglied'],
+  ['sl', 'mit', 'Antwort von …', 'Antwort auf Kontakt & Feedback, auch aus WexUmzug und WexApps. Aus We(x) Chat kommt sie dort an, sonst über die Getränke-App.', 'das Mitglied'],
   ['sl', 'mit', 'Nachricht an alle (eigener Titel)', 'Ein Admin schickt eine Nachricht an alle, das Team oder ausgewählte Mitglieder.', 'gewählte Mitglieder'],
   ['sl', 'mit', '🪩 Partymodus gestartet', 'Ein Admin startet den Partymodus.', 'alle aktiven Mitglieder'],
   ['sl', 'mit', '🔔 Meldungen während „Nicht stören“', 'Nach Ende von „Nicht stören“: Zusammenfassung der zurückgehaltenen Meldungen.', 'das Mitglied'],
@@ -2758,7 +2759,7 @@ const PUSH_LIST = [
   ['sl', 'adm', '… ist ausgebucht', 'Ein Getränk ist an einem Tag komplett gebucht (Eingeladen + Reserve).', 'Getränke-Admins + Super-Admin'],
   ['sl', 'sup', 'Konto gesperrt / entsperrt, Rolle geändert', 'Info über Änderungen an Konten.', 'Super-Admin'],
   ['sl', 'sup', '⚠️ (Name des Admins)', 'Ein Getränke-Admin macht eine kritische Aktion (Getränk/Preis, Buchung/Zahlung löschen, Tag löschen/wieder öffnen, Person entfernen, Import).', 'Super-Admin'],
-  ['sl', 'sup', 'Neue Nachricht / Fehlermeldung / Feedback von … (App)', 'Kontakt & Feedback aus Strichliste, WexUmzug, We(x) Chat oder WexApps (App steht im Titel).', 'Super-Admin'],
+  ['sl', 'sup', 'Neue Nachricht / Fehlermeldung / Feedback von … (App)', 'Kontakt & Feedback aus Getränke-App, WexUmzug, We(x) Chat oder WexApps (App steht im Titel).', 'Super-Admin'],
   ['sl', 'sup', '🤖 Korrektur ist live / Korrektur von Claude liegt bereit / Claude hat geantwortet / Claude kam nicht weiter', 'Claude ist mit einer weitergegebenen Fehlermeldung fertig, hat sie live gestellt oder fragt nach (alle 2 Minuten geprüft). Antworten geht im Posteingang.', 'Super-Admin'],
   ['sl', 'sup', '⏰ Nachrichten ohne Antwort', '3 Tage unbeantwortet, gesammelt, täglich 10 Uhr.', 'Super-Admin'],
   ['sl', 'sup', '📊 Wochenübersicht', 'Am eingestellten Wochentag 18 Uhr (wenn eingeschaltet): Umsatz, offene Beträge und Anträge.', 'Super-Admin'],
@@ -2781,21 +2782,21 @@ const PUSH_LIST = [
   ['std', 'sup', 'Zeit für ein WexStunden-Backup', 'Letztes Backup älter als eingestellt, täglich 9:05 Uhr.', 'Super-Admin'],
   ['std', 'sup', '✅ WexStunden-Backup gesichert / ⚠️ fehlgeschlagen', 'Nach dem automatischen Backup (3:30 Uhr und bei Einsatz-Ende).', 'Super-Admin'],
   ['ap', 'test', '🔔 Test-Nachricht', 'Mitglied tippt in WexApps unter „Mein Konto“ auf „Test-Nachricht senden“. Geht nur an dieses eine Gerät, „Nicht stören“ gilt nicht.', 'das Mitglied selbst'],
-  ['both', 'test', '🔔 Test-Push', 'Geplante Test-Pushes (Push-Tests) oder „Jetzt senden“, wahlweise für Strichliste, WexStunden, We(x) Chat und WexApps.', 'Super-Admin'],
-  ['both', 'test', '🔔 Test-Push (Strichliste / WexStunden / We(x) Chat)', '„Test-Push an …“ bei einem Mitglied.', 'das gewählte Mitglied'],
-  ['both', 'test', 'Neue Nachricht von … (simuliert)', 'Simulierte Mitglieder-Nachricht aus den Push-Tests (wie aus Strichliste, WexStunden, We(x) Chat, WexUmzug oder WexApps).', 'Super-Admin'],
+  ['both', 'test', '🔔 Test-Push', 'Geplante Test-Pushes (Push-Tests) oder „Jetzt senden“, wahlweise für Getränke-App, WexStunden, We(x) Chat und WexApps.', 'Super-Admin'],
+  ['both', 'test', '🔔 Test-Push (Getränke / WexStunden / We(x) Chat)', '„Test-Push an …“ bei einem Mitglied.', 'das gewählte Mitglied'],
+  ['both', 'test', 'Neue Nachricht von … (simuliert)', 'Simulierte Mitglieder-Nachricht aus den Push-Tests (wie aus Getränke-App, WexStunden, We(x) Chat, WexUmzug oder WexApps).', 'Super-Admin'],
   ['sl', 'test', '🔬 Messung', 'Dauermessung alle 5 Minuten (wenn eingeschaltet), läuft still im Hintergrund.', 'Super-Admin'],
 ];
 function pxFilter() { const f = S.pxF || 'all', q = String(S.pxQ || '').toLowerCase(); return PUSH_LIST.filter(r => (f === 'all' || r[0] === f || r[0] === 'both') && (!q || r.slice(2, 5).join(' ').toLowerCase().includes(q))); }
-const PX_APPN = { sl: 'Strichliste', std: 'Stundentracker', both: 'Strichliste + Stunden', um: 'WexUmzug', ch: 'We(x) Chat', ap: 'WexApps' }, PX_GRP = [['mit', 'An Mitglieder'], ['adm', 'An Admins, Kasse, Planer'], ['sup', 'Nur an dich (Super-Admin)'], ['test', 'Tests & Messung']];
+const PX_APPN = { sl: 'Getränke', std: 'Stundentracker', both: 'Getränke + Stunden', um: 'WexUmzug', ch: 'We(x) Chat', ap: 'WexApps' }, PX_GRP = [['mit', 'An Mitglieder'], ['adm', 'An Admins, Kasse, Planer'], ['sup', 'Nur an dich (Super-Admin)'], ['test', 'Tests & Messung']];
 document.addEventListener('input', e => { if (e.target && e.target.id === 'pxQ') { S.pxQ = e.target.value; const el = document.getElementById('pxList'); if (el) el.innerHTML = pxRows(pxFilter(), PX_APPN, PX_GRP); } });
 function vPushList() {
   const APPN2 = PX_APPN, GRP = PX_GRP;
   const f = S.pxF || 'all', q = String(S.pxQ || '').toLowerCase();
   const rows = pxFilter();
   const chip = (k, t) => '<button type="button" class="pxc' + (f === k ? ' on' : '') + '" data-a="pxF" data-id="' + k + '" aria-pressed="' + (f === k) + '">' + t + '</button>';
-  let h = '<h1>Push</h1>' + subTabs() + '<p class="sub mut">Alle Push-Nachrichten, die der Server verschickt – ' + PUSH_LIST.length + ' Arten, Stand ' + new Date(PUSH_STAND + 'T12:00:00').toLocaleDateString('de-DE') + '. Tippen öffnet die passende App an der passenden Stelle; in WexApps führen Nachrichten nur an dich in diese Admin-App. WexUmzug nutzt die Geräte der Strichliste; We(x) Chat hat eine eigene Geräteliste. Wer für WexApps freigegeben ist und weitergeleitet wird, bekommt alles nur über WexApps, sobald dort ein Gerät angemeldet ist. „Nachgesendet“ = kommt erneut, bis das Gerät sie anzeigt. Bei „Nicht stören“ wird gesammelt (außer Tests).</p>' +
-    '<div class="pxcs">' + chip('all', 'Alle') + chip('sl', 'Strichliste') + chip('std', 'Stundentracker') + chip('ch', 'We(x) Chat') + chip('ap', 'WexApps') + '</div>' +
+  let h = '<h1>Push</h1>' + subTabs() + '<p class="sub mut">Alle Push-Nachrichten, die der Server verschickt – ' + PUSH_LIST.length + ' Arten, Stand ' + new Date(PUSH_STAND + 'T12:00:00').toLocaleDateString('de-DE') + '. Tippen öffnet die passende App an der passenden Stelle; in WexApps führen Nachrichten nur an dich in diese Admin-App. WexUmzug nutzt die Geräte der Getränke-App; We(x) Chat hat eine eigene Geräteliste. Wer für WexApps freigegeben ist und weitergeleitet wird, bekommt alles nur über WexApps, sobald dort ein Gerät angemeldet ist. „Nachgesendet“ = kommt erneut, bis das Gerät sie anzeigt. Bei „Nicht stören“ wird gesammelt (außer Tests).</p>' +
+    '<div class="pxcs">' + chip('all', 'Alle') + chip('sl', 'Getränke') + chip('std', 'Stundentracker') + chip('ch', 'We(x) Chat') + chip('ap', 'WexApps') + '</div>' +
     '<input id="pxQ" type="search" placeholder="Suchen …" value="' + esc(S.pxQ || '') + '" style="width:100%;max-width:360px;margin-bottom:12px">';
   h += '<div id="pxList">' + pxRows(rows, APPN2, GRP) + '</div>'; return h;
 }
@@ -2816,9 +2817,9 @@ function vOnline() {
   const on = users.filter(u => onAny(u.id));
   const cnt = f => users.filter(f).length;
   let h = '<h1>Online</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
-  h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Strichliste', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') + kpi(cnt(u => isOn('um', u.id)), 'in WexUmzug', 'online:on') + kpi(cnt(u => isOn('ch', u.id)), 'in We(x) Chat', 'online:on') + kpi(cnt(u => isOn('ap', u.id)), 'in WexApps', 'online:on') +
+  h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Getränke-App', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') + kpi(cnt(u => isOn('um', u.id)), 'in WexUmzug', 'online:on') + kpi(cnt(u => isOn('ch', u.id)), 'in We(x) Chat', 'online:on') + kpi(cnt(u => isOn('ap', u.id)), 'in WexApps', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
-    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Strichliste, WS = WexStunden)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
+    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Getränke, WS = WexStunden)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
   if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + APPS.filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
   const f = S.onF, q = S.onQ.trim().toLowerCase();
   const list = users.filter(u => {
@@ -2836,7 +2837,7 @@ function vOnline() {
   const o = (v, l) => '<option value="' + v + '"' + (f === v ? ' selected' : '') + '>' + l + '</option>';
   h += '<div class="bar"><input type="search" id="onQ" placeholder="Name oder E-Mail" value="' + esc(S.onQ) + '" /><select id="onF">' + o('', 'Alle') + o('on', 'Jetzt online') + o('today', 'Heute aktiv') + o('7', 'Letzte 7 Tage') + o('30', 'Länger als 30 Tage weg') + o('never', 'Noch nie gesehen') + o('push', 'Push aktiviert') + o('nopush', 'Push nicht aktiviert') + '</select><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
-  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Strichliste</th><th>Stundentracker</th><th>WexUmzug</th><th>We(x) Chat</th><th>WexApps</th><th>Zuletzt irgendwo</th><th>Push</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
+  h += '<div class="tw"><table><thead><tr><th>Name</th><th>Getränke</th><th>Stundentracker</th><th>WexUmzug</th><th>We(x) Chat</th><th>WexApps</th><th>Zuletzt irgendwo</th><th>Push</th><th>Letzte Anmeldung</th></tr></thead><tbody>';
   list.forEach(u => {
     const l = lastAny(u.id), login = Math.max(...APPS.map(a => (seenOf(a, u.id) || {}).login || 0));
     h += '<tr><td><button class="nm" data-open="' + u.id + '">' + esc(u.name) + esc(nrSfx(u)) + '</button><br>' + tagStatus(u) + '</td><td>' + seenCell('sl', u.id) + '</td><td>' + (u.std === true || seenOf('st', u.id) ? seenCell('st', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td><td>' + (u.umz === true || seenOf('um', u.id) ? seenCell('um', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td><td>' + (u.chat === true || seenOf('ch', u.id) ? seenCell('ch', u.id) : '<span class="mut">nicht freigegeben</span>') + '</td><td>' + seenCell('ap', u.id) + '</td>' +
@@ -2873,7 +2874,7 @@ function stdDerived() {
   return ev;
 }
 // Protokoll: jede Zeile gehört zu einer App (sl = Strichliste inkl. Verwaltung und Kasse, std = WexStunden) und einem Bereich
-const LOGAPP = { sl: 'Strichliste', std: 'WexStunden' };
+const LOGAPP = { sl: 'Getränke', std: 'WexStunden' };
 const LOGCAT = {
   sl: { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', kasse: 'Kasse', push: 'Erinnerungen', backup: 'Backups', system: 'System' },
   std: { stunden: 'Stunden', genehmigung: 'Genehmigungen', einsatz: 'Einsätze', pflicht: 'Pflichtstunden & Rechnungen', rechte: 'Rechte', nachricht: 'Nachrichten', einstellung: 'Einstellungen', konto: 'Konto', backup: 'Backups' }
@@ -2887,7 +2888,7 @@ function vLog() {
   const inApp = all.filter(l => !f.app || l.app === f.app);
   const list = inApp.filter(l => (!f.type || l.cat === f.type) && (!q || ((l.who || '') + ' ' + (l.text || '')).toLowerCase().includes(q)));
   const cnt = (a, c) => all.filter(l => (!a || l.app === a) && (!c || l.cat === c)).length;
-  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Erst die App wählen (Strichliste mit Verwaltung und Kasse, oder WexStunden), dann den Bereich darin. Backups und Erinnerungen schreibt der Server. Vor WexStunden 1.21.0 (10.12.2026) werden Stunden-Ereignisse aus den Daten abgeleitet.</p>';
+  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Erst die App wählen (Getränke mit Verwaltung und Kasse, oder WexStunden), dann den Bereich darin. Backups und Erinnerungen schreibt der Server. Vor WexStunden 1.21.0 (10.12.2026) werden Stunden-Ereignisse aus den Daten abgeleitet.</p>';
   const o = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
   h += '<div class="bar"><select id="lgA">' + o('', 'Alle Apps (' + nf(all.length) + ')', f.app || '') + Object.entries(LOGAPP).map(([k, l]) => o(k, l + ' (' + nf(cnt(k)) + ')', f.app || '')).join('') + '</select>';
   if (f.app) h += '<select id="lgT">' + o('', 'Alle Bereiche', f.type || '') + Object.entries(LOGCAT[f.app]).map(([k, l]) => o(k, l + ' (' + nf(cnt(f.app, k)) + ')', f.type || '')).join('') + '</select>';
@@ -2954,18 +2955,18 @@ function vLinks() {
   const GC = 'https://console.cloud.google.com/', P = '?project=' + firebaseConfig.projectId, GH = 'https://github.com/firestorm1902/';
   const pdf = n => URL_SL + encodeURIComponent(n);
   return '<h1>Links &amp; Hilfe</h1><p class="sub mut">Alles, was nicht direkt hier geht.</p><div class="cols"><div class="card"><h2>Apps</h2>' +
-    L(URL_SL, 'Getränke-Strichliste', 'Tage, Getränke, Abgleich, Kasse, Bus-Check-in, Spiele, Backups') +
-    L(URL_SL + '?go=admin', 'Strichliste → Admin-Bereich', 'Direkt in die Verwaltung der Strichliste (z. B. Backup einspielen, Rechte der Getränke-Admins)') +
+    L(URL_SL, 'Getränke-App', 'Tage, Getränke, Abgleich, Kasse, Bus-Check-in, Spiele, Backups') +
+    L(URL_SL + '?go=admin', 'Getränke-App → Admin-Bereich', 'Direkt in die Verwaltung der Getränke-App (z. B. Backup einspielen, Rechte der Getränke-Admins)') +
     L(URL_ST, 'Wexhainer Stundentracker', 'Stunden, Einsätze, Erinnerungen, Rechnungen, individuelles Soll') +
     L(URL_UM, 'WexUmzug', 'Umzugstermine, Busplätze, Selbstfahrer, Narrenfahrplan') +
     L(URL_CH, 'We(x) Chat', 'Chat des Vereins: Einzel- und Gruppenchats, Vereinskanäle, Ankündigungen') +
     L(URL_AP, 'WexApps', 'Start-App: anmelden und alle freigeschalteten Apps öffnen (für Weitergeleitete kommen hier auch alle Pushes an)') +
     L('https://firestorm1902.github.io/wexhainis-admin/', 'WexSuperAdmin', 'Diese Seite – Link zum Teilen oder Installieren') +
     '<h2 style="margin-top:14px">Anleitungen (PDF)</h2>' +
-    L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Mitglieder.pdf'), 'Strichliste – Anleitung für Mitglieder', '') +
-    L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Getr#U00e4nke-Admins.pdf'), 'Strichliste – Anleitung für Getränke-Admins', '') +
-    L(pdf('Getr#U00e4nke-Strichliste #U2013 Vorstellung.pdf'), 'Strichliste – Vorstellung', '') +
-    L(pdf('Getr#U00e4nke-Strichliste #U2013 Vorstellung_2.pdf'), 'Strichliste – Vorstellung (2)', '') +
+    L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Mitglieder.pdf'), 'Getränke – Anleitung für Mitglieder', '') +
+    L(pdf('Wexhainis Getr#U00e4nke-Strichliste #U2013 Anleitung f#U00fcr Getr#U00e4nke-Admins.pdf'), 'Getränke – Anleitung für Getränke-Admins', '') +
+    L(pdf('Getr#U00e4nke-Strichliste #U2013 Vorstellung.pdf'), 'Getränke – Vorstellung', '') +
+    L(pdf('Getr#U00e4nke-Strichliste #U2013 Vorstellung_2.pdf'), 'Getränke – Vorstellung (2)', '') +
     '<h2 style="margin-top:14px">GitHub</h2>' +
     L(GH + 'wexhainis-strichliste', 'Repo Strichliste', 'Enthält auch die Server-Funktionen (functions/: Push, Backups) und storage.rules') +
     L(GH + 'wexhainis-stundentracker', 'Repo Stundentracker', 'Maßgebliche firestore.rules für alle Apps') +
@@ -2979,7 +2980,7 @@ function vLinks() {
     L(FC + 'firestore/databases/-default-/security/rules', 'Firestore → Regeln', 'Vorher die veröffentlichten Regeln übernehmen, nur eigene Abschnitte ändern (maßgeblich: Stundentracker-Repo)') +
     L(FC + 'firestore/databases/-default-/data', 'Firestore → Daten', 'Rohdaten ansehen') +
     L(FC + 'firestore/databases/-default-/indexes', 'Firestore → Indexe', 'Fehlende Indexe anlegen (Link steht sonst in der Browser-Konsole)') +
-    L(FC + 'storage/' + firebaseConfig.storageBucket + '/files/~2Fbackups', 'Storage → Backups', 'Backup-Dateien der Strichliste (auch hier unter „Backups“)') +
+    L(FC + 'storage/' + firebaseConfig.storageBucket + '/files/~2Fbackups', 'Storage → Backups', 'Backup-Dateien der Getränke-App (auch hier unter „Backups“)') +
     L(FC + 'storage/' + firebaseConfig.storageBucket + '/rules', 'Storage → Regeln', 'storage.rules aus dem Strichliste-Repo') +
     L(FC + 'functions', 'Functions', 'Server-Funktionen: Push-Nachrichten, automatische Backups, „Jetzt Backup erstellen“') +
     L(FC + 'functions/logs', 'Functions → Protokolle', 'Fehler der Server-Funktionen nachsehen') +
@@ -3017,9 +3018,9 @@ function renderDrawer() {
   h += '<p>' + tagStatus(u) + (isMe(id) ? '<span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? '<span class="tag warn">Löschantrag seit ' + dt(u.delreq) + '</span>' : '') + '</p>';
   h += '<dl class="dl"><dt>E-Mail</dt><dd>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '–') + '</dd><dt>Nutzer-ID</dt><dd><code>' + esc(id) + '</code></dd><dt>Registriert</dt><dd>' + dt(u.t) + '</dd>' +
     '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + '</dd><dt>Nur Vorname</dt><dd>' + (u.vn === true ? 'ja' + (S.pubNm[id] ? ' (andere sehen „' + esc(S.pubNm[id]) + '“)' : '') : 'nein') + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Andere Mitglieder sehen nur den Vornamen" data-f="vn" data-id="' + id + '"' + (u.vn === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + '></label><br><small class="mut">Gilt in allen Apps und in Push-Nachrichten. Verwaltung und Kasse sehen weiter den vollen Namen.</small></dd><dt>Mitgliederliste</dt><dd>' + (u.nl === true ? 'ausgeblendet' : 'sichtbar') + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="In der Mitgliederliste zeigen" data-f="nl" data-id="' + id + '"' + (u.nl === true ? '' : ' checked') + (u.deleted ? ' disabled' : '') + '></label><br><small class="mut">Personen-Knopf oben in jeder App: Name, Gruppe, Bild. Kann das Mitglied dort auch selbst ändern.</small></dd><dt>Spitzname</dt><dd>' + (u.nick ? esc(u.nick) : 'keiner') + ((S.nameCfg || {}).nick === true ? '' : ' <small class="mut">(Funktion ist aus, siehe Einstellungen)</small>') + (u.deleted ? '' : ' <button class="btn" data-a="nickEdit" data-id="' + id + '">' + (u.nick ? 'Ändern' : 'Eintragen') + '</button>' + (u.nick ? ' <button class="btn" data-a="nickDel" data-id="' + id + '">Entfernen</button>' : '')) + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (pvAppsOf(Object.assign({ id }, u)).map(k => wexPriv.APPS[k].n + ' ' + (pvOpenOf(Object.assign({ id }, u)).includes(k) ? '<b>offen</b>' : dt(wexPriv.at(u, k)))).join(', ') || (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt')) + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
-  h += '<h3>Strichliste</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (alle Apps)' : u.slBlock ? 'ja (nur Strichliste)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
+  h += '<h3>Getränke</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('sl', id) + '</dd><dt>Rolle</dt><dd>' + ROLE[u.role || ''] + '</dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (alle Apps)' : u.slBlock ? 'ja (nur Getränke-App)' : 'nein') + '</dd><dt>Buchungen</dt><dd>' + (ms.scans != null ? nf(ms.scans) + ' gesamt' : ms.err ? 'Fehler: ' + esc(ms.err) : 'lädt …') + '</dd><dt>Easter Eggs</dt><dd>' + (u.eggoff ? 'für sich ausgeschaltet' : 'an') + '</dd><dt>Push</dt><dd>' + (S.pushErr ? '<span class="mut">nicht lesbar (Regeln)</span>' : pushOf(id) ? 'aktiviert auf ' + pushOf(id).n + ' Gerät' + (pushOf(id).n > 1 ? 'en' : '') + ' · seit ' + dtt(pushOf(id).t) : 'nicht aktiviert') + '</dd>' + kasseDrawer(id) + '</dl>';
   const inv = S.inv.find(i => i.id === id + '_' + y);
-  h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd>' + [['apps', 'Freigegeben', u.apps === true], ['appsGo', 'Weiterleitung', u.apps === true && u.appsGo === true]].map(x => '<dt>' + x[1] + '</dt><dd>' + yes(x[2]) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="WexApps: ' + x[1] + '" data-f="' + x[0] + '" data-id="' + id + '"' + (x[2] ? ' checked' : '') + (status(u) === 'aktiv' ? '' : ' disabled') + '></label>' + (x[0] === 'apps' && !acGate() && !u.appsBlock ? ' <small class="mut">zurzeit offen für alle</small>' : '') + '</dd>').join('') + '<dt>Gesperrt</dt><dd>' + yes(u.appsBlock) + '</dd><dt>Sieht dort</dt><dd>' + esc(['Strichliste'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : [], u.chat === true ? ['We(x) Chat'] : []).filter(n => n !== 'Strichliste' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
+  h += '<h3>WexApps</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ap', id) + '</dd>' + [['apps', 'Freigegeben', u.apps === true], ['appsGo', 'Weiterleitung', u.apps === true && u.appsGo === true]].map(x => '<dt>' + x[1] + '</dt><dd>' + yes(x[2]) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="WexApps: ' + x[1] + '" data-f="' + x[0] + '" data-id="' + id + '"' + (x[2] ? ' checked' : '') + (status(u) === 'aktiv' ? '' : ' disabled') + '></label>' + (x[0] === 'apps' && !acGate() && !u.appsBlock ? ' <small class="mut">zurzeit offen für alle</small>' : '') + '</dd>').join('') + '<dt>Gesperrt</dt><dd>' + yes(u.appsBlock) + '</dd><dt>Sieht dort</dt><dd>' + esc(['Getränke'].concat(u.std === true && !u.stdBlock ? ['Stundentracker'] : [], u.umz === true ? ['WexUmzug'] : [], u.chat === true ? ['We(x) Chat'] : []).filter(n => n !== 'Getränke' || !u.slBlock).join(', ') || '–') + '</dd></dl>';
   h += '<h3>WexUmzug</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('um', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.umz === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für WexUmzug freigeben" data-f="umz" data-id="' + id + '"' + (u.umz === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd><dt>Gesperrt</dt><dd>' + yes(u.umzBlock) + '</dd></dl>';
   h += '<h3>We(x) Chat</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('ch', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.chat === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für We(x) Chat freigeben" data-f="chat" data-id="' + id + '"' + (u.chat === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd><dt>Gesperrt</dt><dd>' + yes(u.chatBlock) + '</dd><dt>Moderator</dt><dd>' + yes((S.chat.cfg.admins || []).includes(id)) + '</dd></dl>';
   h += '<h3>Stundentracker</h3><dl class="dl"><dt>Zuletzt aktiv</dt><dd>' + seenCell('st', id) + '</dd><dt>Freigegeben</dt><dd>' + yes(u.std === true) + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Für den Stundentracker freigeben" data-f="std" data-id="' + id + '"' + (u.std === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + ' /></label></dd><dt>Gesperrt</dt><dd>' + (u.blocked ? 'ja (alle Apps)' : u.stdBlock ? 'ja (nur Stundentracker)' : 'nein') + '</dd><dt>Rolle</dt><dd>' + SR[u.sr || ''] + '</dd><dt>Push</dt><dd>' + (stdPushOf(id) ? pushTag(stdPushOf(id), 'WS') : 'nicht aktiviert') + '</dd><dt>' + y + '</dt><dd>' + nf(istFor(id)) + ' von ' + nf(sollFor(id, y)) + ' h</dd>' +
@@ -3031,7 +3032,7 @@ function renderDrawer() {
   h += '<button class="btn" data-a="pushTest" data-id="' + id + '">🔔 Test-Push senden</button>';
   h += '<button class="btn" data-a="rename" data-id="' + id + '">Name ändern</button>';
   if (!isMe(id)) {
-    if (s === 'aktiv' || s === 'wartend') h += '<button class="btn' + (u.slBlock ? '' : ' dng') + '" data-a="slBlock" data-id="' + id + '">' + (u.slBlock ? 'Strichliste entsperren' : 'Nur Strichliste sperren') + '</button>' +
+    if (s === 'aktiv' || s === 'wartend') h += '<button class="btn' + (u.slBlock ? '' : ' dng') + '" data-a="slBlock" data-id="' + id + '">' + (u.slBlock ? 'Getränke-App entsperren' : 'Nur Getränke-App sperren') + '</button>' +
       '<button class="btn' + (u.stdBlock ? '' : ' dng') + '" data-a="stdBlock" data-id="' + id + '">' + (u.stdBlock ? 'Stundentracker entsperren' : 'Nur Stundentracker sperren') + '</button>' +
       Object.values(LOCKS).map(([n, f]) => '<button class="btn' + (u[f] ? '' : ' dng') + '" data-a="' + f + '" data-id="' + id + '">' + (u[f] ? n + ' entsperren' : 'Nur ' + n + ' sperren') + '</button>').join('');
     if (s === 'aktiv') h += '<button class="btn dng" data-a="block" data-id="' + id + '">Alle Apps sperren</button>';
@@ -3144,7 +3145,7 @@ async function pvAct(a, b) {
 }
 /* ---------- Einstellungen: was in allen Apps gleich ist (config/contact, config/groups, config/applinks) ---------- */
 const VE = { c: null, cd: false, al: null, ad: false };
-const AL_PRESETS = [['WexApps', 'Alle Wexhainer Apps an einem Ort', 'apps', 'icon-192.png'], ['Strichliste', 'Getränke per Scan buchen', 'strichliste', 'icons/icon-192.png'], ['Stundentracker', 'Arbeitsstunden für den Verein erfassen', 'stundentracker', 'icon-192.png'], ['WexUmzug', 'Umzüge, Bus und Narrenfahrplan', 'umzug', 'icon-192.png'], ['We(x) Chat', 'Chat des Vereins', 'chat', 'icon-192.png']].map(([name, desc, r, i]) => ({ name, desc, url: 'https://firestorm1902.github.io/wexhainis-' + r + '/', img: 'https://firestorm1902.github.io/wexhainis-' + r + '/' + i }));
+const AL_PRESETS = [['WexApps', 'Alle Wexhainer Apps an einem Ort', 'apps', 'icon-192.png'], ['Getränke', 'Getränke per Scan buchen', 'strichliste', 'icons/icon-192.png'], ['Stundentracker', 'Arbeitsstunden für den Verein erfassen', 'stundentracker', 'icon-192.png'], ['WexUmzug', 'Umzüge, Bus und Narrenfahrplan', 'umzug', 'icon-192.png'], ['We(x) Chat', 'Chat des Vereins', 'chat', 'icon-192.png']].map(([name, desc, r, i]) => ({ name, desc, url: 'https://firestorm1902.github.io/wexhainis-' + r + '/', img: 'https://firestorm1902.github.io/wexhainis-' + r + '/' + i }));
 const alUrlOk = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')), alImgOk = u => /^data:image\/(jpeg|png|webp);base64,/.test(String(u || '')) || alUrlOk(u);
 const veC = () => { if (!VE.c || !VE.cd) { const c = S.contact || {}; VE.c = { name: c.name || '', tel: c.tel || '', noAdmin: c.noAdmin || '' }; } return VE.c; };
 const veAl = () => { if (!VE.al || !VE.ad) { VE.al = JSON.parse(JSON.stringify(Object.assign({ login: true, home: true, title: 'Weitere Apps vom Verein', items: [] }, S.appLinks || {}))); VE.al.items = VE.al.items || []; } return VE.al; };
@@ -3155,13 +3156,13 @@ function vVerein() {
   const save = (id, a, dirty) => '<div class="acts"><button class="btn pri" id="' + id + '" data-a="' + a + '"' + (dirty ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button></div>', miss = AL_PRESETS.filter(p => !al.items.some(x => x.url === p.url));
   return '<h1>Einstellungen</h1><p class="sub mut">Gilt für alle Apps.</p>' +
     '<div class="card"><h2>Ansprechpartner</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Steht bei „wartet auf Freischaltung“, „gesperrt“, in der Hilfe und im Datenschutzhinweis.</p>' + f('name', 'Name', c.name, 'maxlength="40"') + f('tel', 'Telefon (optional)', c.tel, 'maxlength="30" inputmode="tel"') +
-      f('noAdmin', 'Strichliste: Weiterleitung, wenn Mitglieder 5× auf den Titel tippen (leer = aus)', c.noAdmin, 'maxlength="300" inputmode="url" autocapitalize="off" placeholder="https://"') + save('veCS', 'veContact', VE.cd) + '</div>' +
+      f('noAdmin', 'Getränke: Weiterleitung, wenn Mitglieder 5× auf den Titel tippen (leer = aus)', c.noAdmin, 'maxlength="300" inputmode="url" autocapitalize="off" placeholder="https://"') + save('veCS', 'veContact', VE.cd) + '</div>' +
     '<div class="card"><h2>Gruppen</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Für Zugriffe, Bestenliste und die Gruppenkanäle im Chat. Wer in welcher Gruppe ist, stellst du beim Mitglied ein.</p>' +
       groups().map(g => '<div class="todo veG"><input id="veg_' + esc(g.id) + '" data-veg="' + esc(g.id) + '" value="' + esc(g.name) + '" maxlength="40" aria-label="Name der Gruppe"><small class="mut">' + U.filter(u => u.grp === g.id).length + ' Pers.</small><button class="btn dng" data-a="veGDel" data-id="' + esc(g.id) + '">Löschen</button></div>').join('') +
       '<div class="todo veG"><input id="veGNew" maxlength="40" placeholder="Neue Gruppe" aria-label="Neue Gruppe"><button class="btn" data-a="veGAdd">Hinzufügen</button></div></div>' +
     '<div class="card"><h2>We(x) Chat: Zusatzfunktionen</h2>' + CH_F.map(([k, t, d]) => '<label class="veK"><input type="checkbox" class="wsw" data-chf="' + k + '"' + (((S.chat || {}).cfg || {})[k] === true ? ' checked' : '') + '> ' + t + '</label><p class="mut" style="margin:2px 0 12px;font-size:.88rem">' + d + '</p>').join('') + '<p class="mut" style="margin:0;font-size:.88rem">Gilt sofort für alle im Chat. Beim Ausschalten bleiben gesendete Snaps lesbar, Storys sind unsichtbar und laufen ab. Vor dem Einschalten am besten unter Datenschutz eine neue Fassung veröffentlichen.</p></div>' +
     '<div class="card"><h2>Spitznamen</h2><label class="veK"><input type="checkbox" class="wsw" data-nicksw' + ((S.nameCfg || {}).nick === true ? ' checked' : '') + '> Mitglieder dürfen sich einen Spitznamen geben</label><p class="mut" style="margin:6px 0 0;font-size:.88rem">Gilt in allen Apps. Der Spitzname steht groß, der Name (bei „Nur Vorname“ der Vorname) klein darunter. Push-Nachrichten, Verwaltung und Kasse nutzen den echten Namen. Beim Ausschalten bleiben die Spitznamen gespeichert, aber unsichtbar.</p></div>' +
-    '<div class="card"><h2>Links zu anderen Apps</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Kacheln in Strichliste und Stundentracker. In WexApps erscheinen sie nicht, dort wechselt man über die Leiste.</p>' +
+    '<div class="card"><h2>Links zu anderen Apps</h2><p class="mut" style="margin:0 0 10px;font-size:.88rem">Kacheln in Getränke-App und Stundentracker. In WexApps erscheinen sie nicht, dort wechselt man über die Leiste.</p>' +
       '<label class="veK"><input type="checkbox" class="wsw" data-val="login"' + (al.login ? ' checked' : '') + '> auf der Anmeldeseite zeigen</label><label class="veK"><input type="checkbox" class="wsw" data-val="home"' + (al.home ? ' checked' : '') + '> nach dem Anmelden auf der Startseite zeigen</label>' +
       '<label class="vf"><b>Überschrift</b><input id="val_title" data-valt maxlength="40" value="' + esc(al.title || '') + '"></label>' +
       al.items.map((x, i) => '<div class="veA" data-ali="' + i + '"><div class="veP">' + alPic(x) + '<button class="btn" data-a="alImg">Bild wählen</button>' + (x.img ? '<button class="btn" data-a="alNoImg">Bild weg</button>' : '') + '</div>' +
@@ -3266,7 +3267,7 @@ async function introEdit() {
   const c = Object.assign({}, D, d), w = document.createElement('div'); w.className = 'modal'; w.id = 'introEd';
   const fld = (id, l, v, max, ph) => '<label style="display:block;margin:0 0 10px;font-size:.9rem"><b>' + l + '</b><input id="' + id + '" maxlength="' + max + '" placeholder="' + esc(ph) + '" value="' + esc(v) + '" style="display:block;width:100%;margin-top:4px;box-sizing:border-box"></label>';
   const chk = (id, l, v) => '<label style="display:flex;align-items:center;gap:10px;margin:6px 0;min-height:36px"><input type="checkbox" class="wsw" id="' + id + '"' + (v ? ' checked' : '') + '> ' + l + '</label>';
-  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">Intro nach dem Anmelden</h3><p class="mut" style="margin:0 0 12px;font-size:.88rem">Gilt für Strichliste, WexStunden und diese App, direkt nach dem Eingeben von E-Mail und Passwort. <b>{name}</b> wird durch den Vornamen ersetzt. Antippen überspringt das Intro; bei Effekte „Dezent“ oder „Aus“ erscheint es nicht.</p>' +
+  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">Intro nach dem Anmelden</h3><p class="mut" style="margin:0 0 12px;font-size:.88rem">Gilt für Getränke-App, WexStunden und diese App, direkt nach dem Eingeben von E-Mail und Passwort. <b>{name}</b> wird durch den Vornamen ersetzt. Antippen überspringt das Intro; bei Effekte „Dezent“ oder „Aus“ erscheint es nicht.</p>' +
     fld('ieT', 'Überschrift', c.title, 30, D.title) + fld('ieG', 'Begrüßung', c.greet, 40, D.greet) + fld('ieS', 'Zusatzzeile', c.sub, 60, D.sub) +
     chk('ieOn', 'Intro zeigen', c.on !== false) + chk('ieD', 'Trommelschlag (Ton)', c.drum !== false) +
     '<div class="acts" style="margin-top:12px"><button type="button" class="btn" data-i="prev">Vorschau</button><button type="button" class="btn" data-i="x">Abbrechen</button><button type="button" class="btn pri" data-i="save">Speichern</button></div></div>';
@@ -3290,7 +3291,7 @@ async function ndNotice() {
   try { if (localStorage.getItem('wex_nd_adm')) return; localStorage.setItem('wex_nd_adm', '1'); } catch (e) { return; }
   if (!menuNew()) return;
   await new Promise(r => setTimeout(r, 1200));
-  const r = await dialog('Neues Design: Untere Leiste mit Bereichen, Konto oben über deinen Namen, Tabellen als Karten, einklappbare Karten und ein Einhandmodus. Zurückstellen: Konto → „Neues Menü unten“ antippen. Gilt auch für Strichliste und WexStunden.', ['Verstanden', 'Altes Menü zurück']);
+  const r = await dialog('Neues Design: Untere Leiste mit Bereichen, Konto oben über deinen Namen, Tabellen als Karten, einklappbare Karten und ein Einhandmodus. Zurückstellen: Konto → „Neues Menü unten“ antippen. Gilt auch für Getränke-App und WexStunden.', ['Verstanden', 'Altes Menü zurück']);
   if (r.i === 1) menuToggle();
 }
 /* Schwebender Einhand-Knopf: Tippen = Einhandmodus an/aus, Halten = Bildschirm absenken, in die Tonne ziehen = ausblenden (bis zum Neuladen) */
@@ -3387,7 +3388,7 @@ function themeCycle() {
 }
 // Hell/Dunkel gilt für alle Wex-Apps (wex_theme): Änderung in einer anderen App/einem anderen Tab übernehmen
 addEventListener('storage', e => { if (e.key !== 'wex_theme') return; window.__thQuiet = true; try { const m = themeMode(); if (m === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = m; renderNow(); } finally { window.__thQuiet = false; } });
-function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Strichliste und WexStunden'); renderNow(); }
+function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Getränke-App und WexStunden'); renderNow(); }
 
 /* Neues Menü: Bereichsauswahl klappt auf und zu; breite Tabellen werden auf dem Handy zu Karten */
 (function () {
@@ -3643,14 +3644,14 @@ document.addEventListener('click', async e => {
   if (a === 'xlsRecon') return xls('Abgleich', [['Abgleich', S.days.filter(d => S.recon.list[d.id]).flatMap(d => S.recon.list[d.id].rows.map(x => ({ Datum: d.date, Ort: d.place || '', Getränk: x.name, Mitgenommen: x.l, Gebucht: x.u, 'Müsste übrig sein': x.sl, 'Übrig gezählt': x.c == null ? '' : x.c, Differenz: x.diff == null ? '' : x.diff, 'Wert fehlend': x.diff < 0 ? -x.diff * x.price : '' })))]]);
   if (a === 'bulkClear') { S.sel.clear(); return render(); }
   if (a.startsWith('bulk')) return bulk(a);
-  if (a === 'xlsMembers') return xls('Mitglieder', [['Mitglieder', filteredMembers().map(u => ({ Name: u.name, 'E-Mail': u.email || '', Status: STATUS[status(u)], Gruppe: gname(u.grp), 'Strichliste-Rolle': ROLE[u.role || ''], Minderjährig: u.minor ? 'ja' : '', Stundentracker: u.std === true ? 'ja' : '', 'Stunden-Rolle': u.sr ? SR[u.sr] : '', ['Stunden ' + S.stdYear]: u.std === true ? istFor(u.id) : '', Registriert: dt(u.t), Löschantrag: u.delreq ? dt(u.delreq) : '', 'Nutzer-ID': u.id }))]]);
+  if (a === 'xlsMembers') return xls('Mitglieder', [['Mitglieder', filteredMembers().map(u => ({ Name: u.name, 'E-Mail': u.email || '', Status: STATUS[status(u)], Gruppe: gname(u.grp), 'Getränke-Rolle': ROLE[u.role || ''], Minderjährig: u.minor ? 'ja' : '', Stundentracker: u.std === true ? 'ja' : '', 'Stunden-Rolle': u.sr ? SR[u.sr] : '', ['Stunden ' + S.stdYear]: u.std === true ? istFor(u.id) : '', Registriert: dt(u.t), Löschantrag: u.delreq ? dt(u.delreq) : '', 'Nutzer-ID': u.id }))]]);
   if (a === 'xlsHours') return xls('Pflichtstunden_' + S.stdYear, [['Pflichtstunden', hoursRows().map(r => ({ Name: r.u.name, Gruppe: gname(r.u.grp), Ist: r.ist, Soll: r.soll, Fehlt: r.fehl, Erinnerungen: r.rem, Rechnung: r.inv ? r.inv.nr : '', Betrag: r.inv ? r.inv.betrag : '', Bezahlt: r.inv ? (r.inv.paid ? 'ja' : 'nein') : '' }))],
     ['Einträge', S.std.slice().sort((x, y) => x.datum.localeCompare(y.datum)).map(e => ({ Datum: e.datum, Name: e.name, Stunden: e.stunden, Tätigkeit: e.taetigkeit, Notiz: e.notiz }))]]);
 });
 async function bulk(a) {
   const ids = [...S.sel].filter(id => S.users[id] && !S.users[id].deleted); if (!ids.length) return;
   const map = { bulkApprove: ['Freischalten', { pending: false }, u => u.pending], bulkStdOn: ['Stundentracker freigeben', { std: true }, u => u.std !== true], bulkUmzOn: ['WexUmzug freigeben', { umz: true, umzBlock: false }, u => u.umz !== true], bulkUmzOff: ['WexUmzug entziehen', { umz: false }, u => u.umz === true], bulkChatOn: ['We(x) Chat freigeben', { chat: true, chatBlock: false }, u => u.chat !== true], bulkChatOff: ['We(x) Chat entziehen', { chat: false }, u => u.chat === true], bulkStdOff: ['Stundentracker entziehen', { std: false, sr: F.deleteField() }, u => u.std === true],
-    bulkSlBlock: ['Strichliste sperren', { slBlock: true }, u => !u.slBlock && !isMe(u.id)], bulkSlFree: ['Strichliste entsperren', { slBlock: false }, u => !!u.slBlock],
+    bulkSlBlock: ['Getränke-App sperren', { slBlock: true }, u => !u.slBlock && !isMe(u.id)], bulkSlFree: ['Getränke-App entsperren', { slBlock: false }, u => !!u.slBlock],
     bulkStdBlock: ['Stundentracker sperren', { stdBlock: true }, u => !u.stdBlock && !isMe(u.id)], bulkStdFree: ['Stundentracker entsperren', { stdBlock: false }, u => !!u.stdBlock] };
   Object.entries(LOCKS).forEach(([k, [n, f]]) => { map['bulkLock_' + k] = [n + ' sperren', lockOn(k), u => !u[f] && !isMe(u.id)]; map['bulkFree_' + k] = [n + ' entsperren', lockOff(k), u => !!u[f]]; });
   const [label, data, need] = map[a];
