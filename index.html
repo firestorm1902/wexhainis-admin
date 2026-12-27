@@ -95,6 +95,7 @@ th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;
 td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 tr:last-child td{border-bottom:0}tbody tr:hover{background:var(--wy2)}
 td select{padding:4px 6px;font-size:.85rem}
+.mRow{display:flex;align-items:center;gap:10px;min-width:0}.mRow>div,.mRow>h2{min-width:0;overflow-wrap:anywhere}.mAv{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--s);height:var(--s);border-radius:50%;overflow:hidden;background:var(--soft,rgb(128 128 128 / .16));color:var(--ink);border:1.5px solid var(--line);font:700 calc(var(--s) * .34)/1 system-ui,sans-serif}.mAv button{all:unset;display:block;width:100%;height:100%;cursor:zoom-in;border-radius:50%}.mAv button:focus-visible{outline:3px solid var(--wy,#f5c000);outline-offset:-3px}.mAv img{display:block;width:100%;height:100%;object-fit:cover}.mAvB{display:block;width:min(260px,70vw);aspect-ratio:1;object-fit:cover;border-radius:16px;margin:0 auto 12px}
 .nm{font-weight:600;cursor:pointer;color:var(--ink);background:none;border:0;padding:0;font:inherit;text-align:left}.nm:hover{text-decoration:underline}
 .tag{display:inline-block;font-size:.72rem;border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin:1px 3px 1px 0;color:var(--mu);white-space:nowrap}
 .tag.ok{color:var(--pet);border-color:var(--pet)}.tag.warn{color:var(--pen);border-color:var(--pen)}.tag.y{background:var(--wy2);border-color:var(--wy);color:var(--ink)}.tag.b{color:var(--blu);border-color:var(--blu)}
@@ -127,7 +128,7 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .empty{color:var(--mu);padding:14px 0}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}.dot.on{background:var(--pet);box-shadow:0 0 0 3px rgba(43,178,76,.2)}.dot.rc{background:#c99c00}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
-.selA{display:none}html.nmenu .selA{display:flex;align-items:center;gap:12px;min-height:48px;margin:10px 0;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}.selA input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--wy)}
+.selA{display:none}@media(max-width:700px){html.nmenu .selA{display:flex}}.selA{align-items:center;gap:12px;min-height:48px;margin:10px 0;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}.selA input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--wy)}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
 .sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
 /* Datenschutz, Verein & Kontakt */
@@ -414,7 +415,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.130.0';
+const APP_VERSION = '1.131.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -437,6 +438,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.131.0", ["Mitglieder: Die Profilbilder stehen jetzt in der Übersicht und im Mitglied. Antippen zeigt das Bild groß, dort kannst du es auch entfernen. Das gilt dann in allen Apps.", "Handy: Beim Öffnen eines Mitglieds springt die Liste nicht mehr nach oben."]],
   ["1.130.0", ["Handy: Backups und Mitglieder haben oben den Haken „Alle auswählen“. Er gilt für das, was gerade gefiltert ist."]],
   ["1.129.2", ["Push-Liste: Die Rechnung im Shop entsteht jetzt beim Bestätigen und steht mit in der Nachricht."]],
   ["1.129.1", ["Musikwünsche gehen jetzt auch in der Getränke-App, für Mitglieder ohne WexApps."]],
@@ -1311,10 +1313,10 @@ function renderNow() {
   const V = { home: vHome, reset: vReset, recon: vRecon, kasse: vKasse, fam: vFam, shop: vShop, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, priv: vPriv, verein: vVerein, versions: vVersions, pushstat: vPushStat, costs: vCosts, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   /* 1.73.0: Aufgeklapptes und Scrollposition beim Neuzeichnen behalten (WexBase wexKeepUI) */
-  const draw = () => { $('main').innerHTML = errBox() + V(); autoColl(); };
+  const draw = () => { $('main').innerHTML = errBox() + V(); autoColl(); if (window.cardTabs) cardTabs(); };   // Karten sofort bauen, sonst ist die Seite kurz zu kurz und springt nach oben
   if (window.wexKeepUI) wexKeepUI($('main'), draw, S.view); else draw(); odo(); if (!window.__fi) { window.__fi = 1; $('vApp').classList.add('fadein'); }
   if (keep && $(keep)) { $(keep).focus(); try { $(keep).setSelectionRange(pos, pos); } catch (e) { } }
-  if (S.drawer) renderDrawer();
+  if (S.drawer) renderDrawer(); pavs();
   inbSeen();
 }
 function setBadge(id, n) { $(id).hidden = !n; $(id).textContent = n; }
@@ -1326,6 +1328,33 @@ function errBox() {
 }
 const kpi = (n, label, go, cls = '') => '<div class="kpi ' + cls + (String(n).replace(/<[^>]*>|&[a-z#0-9]+;/g, '').length > 11 ? ' lg' : '') + '" data-go="' + go + '"><b>' + n + '</b><span>' + label + '</span></div>';
 const tagStatus = u => { const s = status(u); return '<span class="tag ' + ({ aktiv: 'ok', wartend: 'y', gesperrt: 'warn', entfernt: '' }[s]) + '">' + (s === 'gesperrt' ? 'alles gesperrt' : STATUS[s]) + '</span>' + (s === 'aktiv' || s === 'wartend' ? (u.slBlock ? '<span class="tag warn">Getränke-App gesperrt</span>' : '') + (u.stdBlock ? '<span class="tag warn">Stunden gesperrt</span>' : '') + Object.values(LOCKS).filter(l => u[l[1]]).map(l => '<span class="tag warn">' + l[0] + ' gesperrt</span>').join('') : ''); };
+
+/* Profilbilder der Mitglieder (avatars/{uid}): erst laden, wenn die Zeile zu sehen ist, dann 10 Minuten merken. Antippen = groß ansehen und entfernen */
+const PAV = {};
+const pavH = (id, n, s) => '<span class="mAv" style="--s:' + s + 'px" data-pav="' + esc(id) + '">' + esc(initials(n)) + '</span>';
+function pavPut(el) {
+  const id = el.dataset.pav, v = PAV[id], u = S.users[id] || {}; if (!v || !v.img) { if (el.firstElementChild) el.textContent = initials(u.name); return; }
+  if (el.firstElementChild) return; const b = document.createElement('button'), i = document.createElement('img'); b.type = 'button'; b.dataset.a = 'avShow'; b.dataset.id = id; b.setAttribute('aria-label', 'Profilbild von ' + (u.name || 'Mitglied') + ' ansehen'); i.src = v.img; i.alt = ''; b.append(i); el.replaceChildren(b);
+}
+function pavGet(id) {
+  const v = PAV[id]; if (v && (v.p || Date.now() - v.t < 6e5)) return; PAV[id] = Object.assign({}, v, { p: true });
+  F.getDoc(F.doc(db, 'avatars', id)).then(x => { PAV[id] = { img: (x.exists() && x.data().img) || '', t: Date.now() }; document.querySelectorAll('[data-pav="' + CSS.escape(id) + '"]').forEach(pavPut); }).catch(e => { delete PAV[id]; console.warn('Profilbild', e); });
+}
+let pavIo = null;
+function pavs() {
+  const L = document.querySelectorAll('[data-pav]'); L.forEach(pavPut); if (pavIo) pavIo.disconnect();
+  pavIo = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { pavIo.unobserve(x.target); pavGet(x.target.dataset.pav); } }), { rootMargin: '150px' }); L.forEach(e => pavIo.observe(e));
+}
+async function pavShow(id) {
+  const v = PAV[id], u = S.users[id]; if (!v || !v.img || !u) return; const i = document.createElement('img'); i.src = v.img; i.alt = 'Profilbild von ' + u.name; i.className = 'mAvB';
+  const q = dialog('Entfernen löscht das Bild in allen Apps. ' + (isMe(id) ? 'Du kannst' : 'Die Person kann') + ' danach ein neues hochladen.', ['Bild entfernen', 'Schließen'], { danger: true, title: u.name }); $('mT').prepend(i);
+  if ((await q).i !== 0) return;
+  try { await F.deleteDoc(F.doc(db, 'avatars', id)); }
+  catch (e) { console.error('Profilbild entfernen', e); return toast('Fehler: Profilbild nicht entfernt (' + (e.code || e.message) + ')'); }
+  const L = [...document.querySelectorAll('[data-pav="' + CSS.escape(id) + '"]')], vis = L.filter(e => e.getClientRects().length).pop(); if (vis && window.binFly) binFly(vis.firstElementChild || vis);
+  PAV[id] = { img: '', t: Date.now() }; if (isMe(id)) { hAvImg = null; whoRender(); } L.forEach(pavPut);
+  logEv('entfernt das Profilbild von ' + u.name); toast('Profilbild entfernt');
+}
 
 /* Übersicht */
 function vHome() {
@@ -1487,7 +1516,7 @@ function vMembers() {
     const me = isMe(u.id), dis = u.deleted ? ' disabled' : '';
     const ist = istFor(u.id), soll = sollFor(u.id, y);
     h += '<tr><td><input type="checkbox" data-sel="' + u.id + '"' + (S.sel.has(u.id) ? ' checked' : '') + ' /></td>' +
-      '<td><button class="nm" data-open="' + u.id + '">' + esc((u.name || '(ohne Namen)') + nrSfx(u)) + '</button>' + (me ? ' <span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? ' <span class="tag warn">Löschantrag</span>' : '') + '<br><small class="mut">' + esc(u.email || 'keine E-Mail') + '</small></td>' +
+      '<td><div class="mRow">' + pavH(u.id, u.name, 44) + '<div><button class="nm" data-open="' + u.id + '">' + esc((u.name || '(ohne Namen)') + nrSfx(u)) + '</button>' + (me ? ' <span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? ' <span class="tag warn">Löschantrag</span>' : '') + '<br><small class="mut">' + esc(u.email || 'keine E-Mail') + '</small></div></div></td>' +
       '<td>' + tagStatus(u) + '</td>' +
       '<td><select data-f="grp" data-id="' + u.id + '"' + dis + '>' + opt('', '–', u.grp || '') + groups().map(g => opt(g.id, g.name, u.grp || '')).join('') + '</select></td>' +
       '<td><select data-f="role" data-id="' + u.id + '"' + dis + '>' + Object.entries(ROLE).map(([k, l]) => opt(k, l, u.role || '')).join('') + '</select></td>' +
@@ -3285,7 +3314,7 @@ function renderDrawer() {
   if (!u) { $('drawer').innerHTML = '<button class="btn" data-a="close">Schließen</button><p class="empty">Profil nicht (mehr) vorhanden.</p>'; return; }
   const s = status(u), y = S.stdYear, ms = S.memberStats[id] || {};
   const yes = b => b ? 'ja' : 'nein';
-  let h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">' + esc(u.name) + '</h2><button class="btn" data-a="close">✕</button></div>';
+  let h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="mRow">' + pavH(id, u.name, 56) + '<h2 style="margin:0">' + esc(u.name) + '</h2></div><button class="btn" data-a="close">✕</button></div>';
   h += '<p>' + tagStatus(u) + (isMe(id) ? '<span class="tag y">Super-Admin</span>' : '') + (u.delreq && !u.deleted ? '<span class="tag warn">Löschantrag seit ' + dt(u.delreq) + '</span>' : '') + '</p>';
   h += '<dl class="dl"><dt>E-Mail</dt><dd>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '–') + '</dd><dt>Nutzer-ID</dt><dd><code>' + esc(id) + '</code></dd><dt>Registriert</dt><dd>' + dt(u.t) + '</dd>' +
     '<dt>Mitgliedsnr.</dt><dd>' + (Number.isInteger(u.mnr) && u.mnr > 0 ? u.mnr : 'nicht eingetragen') + (u.deleted ? '' : ' <button class="btn" data-a="mnrEdit" data-id="' + id + '" aria-label="Mitgliedsnummer ' + (u.mnr ? 'ändern' : 'eintragen') + '">' + (u.mnr ? 'Ändern' : 'Eintragen') + '</button>' + (u.mnr ? ' <button class="btn" data-a="mnrDel" data-id="' + id + '" aria-label="Mitgliedsnummer entfernen">Entfernen</button>' : '')) + '</dd><dt>Nur Vorname</dt><dd>' + (u.vn === true ? 'ja' + (S.pubNm[id] ? ' (andere sehen „' + esc(S.pubNm[id]) + '“)' : '') : 'nein') + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="Andere Mitglieder sehen nur den Vornamen" data-f="vn" data-id="' + id + '"' + (u.vn === true ? ' checked' : '') + (u.deleted ? ' disabled' : '') + '></label><br><small class="mut">Gilt in allen Apps und in Push-Nachrichten. Verwaltung und Kasse sehen weiter den vollen Namen.</small></dd><dt>Mitgliederliste</dt><dd>' + (u.nl === true ? 'ausgeblendet' : 'sichtbar') + ' <label style="margin-left:8px"><input type="checkbox" class="wsw" aria-label="In der Mitgliederliste zeigen" data-f="nl" data-id="' + id + '"' + (u.nl === true ? '' : ' checked') + (u.deleted ? ' disabled' : '') + '></label><br><small class="mut">Personen-Knopf oben in jeder App: Name, Gruppe, Bild. Kann das Mitglied dort auch selbst ändern.</small></dd><dt>Spitzname</dt><dd>' + (u.nick ? esc(u.nick) : 'keiner') + ((S.nameCfg || {}).nick === true ? '' : ' <small class="mut">(Funktion ist aus, siehe Einstellungen)</small>') + (u.deleted ? '' : ' <button class="btn" data-a="nickEdit" data-id="' + id + '">' + (u.nick ? 'Ändern' : 'Eintragen') + '</button>' + (u.nick ? ' <button class="btn" data-a="nickDel" data-id="' + id + '">Entfernen</button>' : '')) + '</dd><dt>Gruppe</dt><dd>' + esc(gname(u.grp) || '–') + '</dd><dt>Datenschutz</dt><dd>' + (pvAppsOf(Object.assign({ id }, u)).map(k => wexPriv.APPS[k].n + ' ' + (pvOpenOf(Object.assign({ id }, u)).includes(k) ? '<b>offen</b>' : dt(wexPriv.at(u, k)))).join(', ') || (u.dsgvo ? 'bestätigt ' + dt(u.dsgvo) : 'nicht bestätigt')) + '</dd><dt>Jugendschutz</dt><dd>' + (u.minor ? 'minderjährig – kein Alkohol' : 'nein') + '</dd></dl>';
@@ -3319,7 +3348,7 @@ function renderDrawer() {
   if (msgs.length) h += '<h3>Nachrichten</h3>' + msgs.map(m => '<div class="reply">' + kindIcon(m.kind) + ' ' + dtt(m.t) + ': ' + esc(String(m.text).slice(0, 160)) + '</div>').join('');
   const lg = S.log.filter(l => l.uid === id || (l.text || '').includes(u.name)).slice(0, 8);
   if (lg.length) h += '<h3>Protokoll</h3>' + lg.map(l => '<div style="font-size:.84rem;margin:4px 0"><span class="mut">' + dtt(l.t) + '</span> <b>' + esc(l.who) + '</b> ' + esc(l.text) + '</div>').join('');
-  $('drawer').innerHTML = h;
+  $('drawer').innerHTML = h; pavs();
 }
 
 /* ---------- Excel ---------- */
@@ -3714,6 +3743,7 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
       const heads = [...t.querySelectorAll('thead th')].map(th => th.innerHTML.replace(/<input[^>]*>/gi, '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
       if (heads.length < 4) return; t.classList.add('cardtab'); if (!heads[0]) t.classList.add('hascb');
       t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.l) td.dataset.l = heads[i]; })); }); };
+  window.cardTabs = run;
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(main, { childList: true, subtree: true });
 })();
 /* Bereiche (unten höchstens 5): Übersicht · Mitglieder (wer darf was) · Nachrichten (was kommt und geht) · Abrechnung · Mehr (Einstellungen und Technik).
@@ -3842,6 +3872,7 @@ document.addEventListener('click', async e => {
   if (/^(ve|al|mu)[A-Z]/.test(b.dataset.a)) return veAct(b.dataset.a, b);
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'close') return closeDrawer();
+  if (a === 'avShow') return pavShow(id);
   if (a === 'copyUser') return copyUser(id);
   if (a === 'approveStd') return A.approve(id, true);
   if (A[a]) return A[a](id);
