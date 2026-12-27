@@ -413,7 +413,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.128.1';
+const APP_VERSION = '1.129.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -436,6 +436,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.129.0", ["Musik in WexApps: Spotify richtest du jetzt in vier Schritten ein, mit Kopier-Knöpfen, Prüfung der Client ID, Spotify-E-Mails und Verbindungsstatus je Person.", "Kasse Getränke: Personen ohne Konto stehen mit Namen und „(ohne Konto)“ in der Liste."]],
   ["1.128.1", ["Push-Liste: „Nachricht an alle“ sendest du jetzt auf der Startseite von WexApps."]],
   ["1.128.0", ["Einstellungen: neue Karte „Musik in WexApps“. Musikwünsche ein- und ausschalten, Spotify-Fernbedienung einrichten und festlegen, wer steuern darf.", "Zurücksetzen und Backups: Musikwünsche sind dabei."]],
   ["1.127.1", ["Neue Push-Nachricht, wenn ein Mitglied einen Namen von einer Umzugsliste als eigenes Kind übernimmt. Tippen öffnet die Familie."]],
@@ -1009,6 +1010,7 @@ function start() {
   unsub.umzSeat = F.onSnapshot(c('umzSeat'), s => { S.umz.seat = docs(s); render(); }, e => console.warn('WexUmzug Busplätze', e));
   unsub.umzSelf = F.onSnapshot(c('umzSelf'), s => { S.umz.self = docs(s); render(); }, e => console.warn('WexUmzug Selbstfahrer', e));
   unsub.cfgMus = F.onSnapshot(F.doc(db, 'config', 'appsmusik'), s => { S.musik = s.exists() ? s.data() : {}; render(); }, e => console.warn('config/appsmusik', e));
+  unsub.musPriv = F.onSnapshot(c('musPriv'), s => { S.musPriv = Object.fromEntries(docs(s).map(x => [x.id, x])); render(); }, e => console.warn('musPriv', e));
   unsub.cfgNames = F.onSnapshot(F.doc(db, 'config', 'names'), s => { S.nameCfg = s.exists() ? s.data() : {}; render(); }, e => console.warn('config/names', e));
   unsub.pubNm = F.onSnapshot(F.doc(db, 'pubnames', 'main'), s => { S.pubNm = (s.exists() && s.data().m) || {}; render(); if (S.drawer) renderDrawer(); }, e => console.warn('Nur Vorname', e));
   unsub.umzNo = F.onSnapshot(c('umzNo'), s => { S.umz.no = docs(s); render(); }, e => console.warn('WexUmzug Absagen', e));
@@ -1732,10 +1734,10 @@ async function kasseCalc() {
   if (!await ask('Offene Beträge berechnen?\nDafür werden alle Buchungen einmal gelesen (' + (S.counts.scans == null ? 'Anzahl unbekannt' : nf(S.counts.scans) + ' Lesevorgänge') + ').', 'Berechnen')) return;
   const t0 = Date.now(); S.kasseBusy = true; render();
   try {
-    const sc = await F.getDocs(F.collection(db, 'scans')), cost = {}, cnt = {};
-    sc.docs.forEach(d => { const x = d.data(); cost[x.uid] = (cost[x.uid] || 0) + priceAt(x.p, x.t); cnt[x.uid] = (cnt[x.uid] || 0) + 1; });
+    const sc = await F.getDocs(F.collection(db, 'scans')), cost = {}, cnt = {}, names = {};
+    sc.docs.forEach(d => { const x = d.data(); if (/^g_/.test(x.uid || '')) names[x.uid] = x.who || ''; cost[x.uid] = (cost[x.uid] || 0) + priceAt(x.p, x.t); cnt[x.uid] = (cnt[x.uid] || 0) + 1; });
     if (!S.kasse && window.wexHold) await wexHold(t0);
-    S.kasse = { cost, cnt, t: Date.now() };
+    S.kasse = { cost, cnt, names, t: Date.now() };
   } catch (e) { toast('Fehler: ' + (e.code || e.message)); }
   S.kasseBusy = false; render();
 }
@@ -1750,7 +1752,7 @@ function kasseFam(L) {   // eine Zeile je Familie, Beträge zusammengerechnet
 function kasseRows() {
   const K = S.kasse; if (!K) return [];
   const ids = new Set([...Object.keys(K.cost), ...S.pays.map(p => p.uid)]);
-  return kasseFam([...ids].map(uid => { const u = S.users[uid] || {}, c = r2(K.cost[uid] || 0), p = paidOf(uid); return { uid, name: u.name || '(Person)', n: K.cnt[uid] || 0, cost: c, paid: p, open: r2(c - p), gone: !!u.deleted }; })
+  return kasseFam([...ids].map(uid => { const u = S.users[uid] || {}, c = r2(K.cost[uid] || 0), p = paidOf(uid); return { uid, name: u.name || (/^g_/.test(uid) ? ((K.names || {})[uid] || (S.pays.find(p => p.uid === uid) || {}).name || 'Name') + ' (ohne Konto)' : '(Person)'), n: K.cnt[uid] || 0, cost: c, paid: p, open: r2(c - p), gone: !!u.deleted }; })
     .filter(r => r.cost || r.paid)).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
 }
 const payIn = p => ((S.payNotes || {})[p.id] || {}).text || '', payInH = p => payIn(p) ? '<br>🔒 intern: „' + esc(payIn(p)) + '“' : '';   // paynotes: sieht das Mitglied nie
@@ -3417,15 +3419,29 @@ const veAl = () => { if (!VE.al || !VE.ad) { VE.al = JSON.parse(JSON.stringify(O
 const alPic = x => alImgOk(x.img) ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '<i>' + esc((x.name || '?').trim().slice(0, 1).toUpperCase()) + '</i>';
 /* Musik in WexApps: config/appsmusik = { cid, u: [bis zu 5 uids], wish }. Die Client ID ist öffentlich, ein Client Secret gibt es hier bewusst nicht. */
 const MU_MAX = 5, MU_URI = location.origin + '/wexhainis-apps/', muU = () => ((S.musik || {}).u || []).filter(id => S.users[id] && !S.users[id].deleted), muCan = u => !u.pending && !u.blocked && !u.minor && !isMe(u.id);
+/* Einrichten in vier Schritten. App anlegen und Personen freischalten geht nur auf der Spotify-Entwicklerseite (keine Schnittstelle), alles andere hier.
+   musPriv/{uid} = { mail: Spotify-E-Mail, nm: Name bei Spotify, okM: E-Mail, die bei Spotify eingetragen ist, st: 'ok'|'reg'|'prem' (meldet WexApps nach dem Verbinden), stT } – liest nur der Super-Admin und die Person selbst. */
+const MU_DB = 'https://developer.spotify.com/dashboard', MU_CP = { n: 'WexApps', d: 'Musiksteuerung für unsere Gruppe, nur privat', u: MU_URI }, muP = id => (S.musPriv || {})[id] || {}, muReg = id => { const p = muP(id); return !!p.mail && p.okM === p.mail; };
+const muSt = id => { const p = muP(id); return p.st === 'ok' ? ['y', 'verbunden'] : p.st === 'prem' ? ['warn', 'kein Premium'] : !p.mail && !isMe(id) ? ['', 'E-Mail fehlt'] : p.st === 'reg' ? ['warn', 'von Spotify abgelehnt'] : isMe(id) ? ['', 'noch nicht verbunden'] : muReg(id) ? ['', 'freigeschaltet, noch nicht verbunden'] : ['warn', 'bei Spotify eintragen']; };
+const muPSet = (id, d) => F.setDoc(F.doc(db, 'musPriv', id), Object.assign({ uid: id, t: Date.now() }, d), { merge: true }).then(() => true, e => { console.error('Musik', e); toast('Fehler: ' + (e.code || e.message)); return false; });
 function muCard(U) {
-  const c = S.musik, L = muU(), cid = VE.mu !== undefined ? VE.mu : (c || {}).cid || ''; if (c === undefined) return '';
+  const c = S.musik, L = muU(), me = S.user.uid, cid = VE.mu !== undefined ? VE.mu : (c || {}).cid || ''; if (c === undefined) return '';
+  const has = !!c.cid, todo = L.filter(id => !muReg(id)).length, D = [has, has, has && !todo, muP(me).st === 'ok'], cur = D.indexOf(false), tag = x => x[1] ? '<span class="tag ' + x[0] + '">' + x[1] + '</span>' : '';
+  const cp = (l, k) => '<div class="todo"><span style="flex:1;min-width:0"><small class="mut">' + l + '</small><br><b style="overflow-wrap:anywhere">' + esc(MU_CP[k]) + '</b></span><button class="btn" data-a="muCopy" data-k="' + k + '" aria-label="' + l + ' kopieren">Kopieren</button></div>';
+  const step = (n, t, h) => '<details data-k="muS' + n + '"' + (cur === n - 1 ? ' open' : '') + ' style="margin:8px 0"><summary><b>' + n + '. ' + t + '</b> ' + (D[n - 1] ? '<span class="tag y">fertig</span>' : '') + '</summary><div style="padding:6px 0 4px">' + h + '</div></details>';
+  const go = t => '<div class="acts"><a class="btn pri" href="' + MU_DB + '" target="_blank" rel="noopener">' + t + '</a></div>';
   return '<div class="card" id="muC"><h2>Musik in WexApps</h2><label class="veK"><input type="checkbox" class="wsw" data-muw' + (c.wish === true ? ' checked' : '') + '> Mitglieder können Lieder wünschen</label><p class="mut" style="margin:2px 0 14px;font-size:.88rem">Alle schlagen auf der Startseite von WexApps Lieder vor und stimmen ab, ohne Spotify-Konto.</p>' +
-    '<h3 style="margin:0 0 4px">Spotify-Fernbedienung</h3><p class="mut" style="margin:0 0 10px;font-size:.88rem">Für dich und bis zu ' + MU_MAX + ' weitere Personen. Jede braucht Spotify Premium und verbindet sich in WexApps mit dem eigenen Konto. Spotify erlaubt das nur privat, nicht für öffentliche Feste.</p>' +
-    '<label class="vf"><b>Client ID (kein Client Secret!)</b><input id="muCid" data-mucid maxlength="60" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(cid) + '"></label><div class="acts"><button class="btn pri" id="muSB" data-a="muSave"' + (VE.mu !== undefined && VE.mu.trim() !== ((c || {}).cid || '') ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Speichern</button></div>' +
-    '<details data-k="muHow" style="margin:10px 0"><summary>So bekommst du die Client ID</summary><ol style="padding-left:20px;line-height:1.5"><li>Auf <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> mit deinem Premium-Konto anmelden und <b>Create app</b> tippen.</li><li>Name: <b>WexApps</b> (ohne „Spotify“ im Namen), Beschreibung frei.</li><li>Bei <b>Redirect URI</b> genau das eintragen:<br><code style="overflow-wrap:anywhere">' + esc(MU_URI) + '</code> <button class="btn" data-a="muCopy">Kopieren</button></li><li>Bei den APIs <b>Web API</b> ankreuzen und speichern.</li><li>In den Einstellungen der App die <b>Client ID</b> kopieren und hier eintragen.</li><li>Unter <b>User Management</b> die weiteren Personen mit Name und E-Mail ihres Spotify-Kontos eintragen. Du selbst musst dort nicht stehen.</li></ol></details>' +
-    '<b style="font-size:.88rem">Wer darf steuern und Wünsche verwalten? (' + L.length + ' von ' + MU_MAX + ')</b>' + L.map(id => '<div class="todo veG" data-muu="' + esc(id) + '"><span style="flex:1;min-width:0">' + esc(S.users[id].name || '?') + '</span><button class="btn dng" data-a="muDel" data-id="' + esc(id) + '">Entfernen</button></div>').join('') +
-    (L.length < MU_MAX ? '<select id="muAdd" data-muadd aria-label="Person hinzufügen" style="margin-top:8px"><option value="">Person hinzufügen …</option>' + U.filter(u => muCan(u) && !L.includes(u.id)).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de')).map(u => '<option value="' + esc(u.id) + '">' + esc(u.name || '?') + '</option>').join('') + '</select>' : '') + '</div>';
+    '<h3 style="margin:0 0 4px">Spotify-Fernbedienung</h3><p class="mut" style="margin:0 0 6px;font-size:.88rem">Für dich und bis zu ' + MU_MAX + ' weitere Personen, jede mit eigenem Spotify Premium. Nur privat, nicht für öffentliche Feste. Auf die Spotify-Seite musst du nur für Schritt 1 und zum Freischalten in Schritt 3, das lässt Spotify nicht anders zu.</p>' +
+    step(1, 'App bei Spotify anlegen', '<p style="margin:0 0 6px">Spotify-Seite öffnen, mit deinem Premium-Konto anmelden, <b>Create app</b> tippen und das hier einfügen:</p>' + cp('App name', 'n') + cp('App description', 'd') + cp('Redirect URI', 'u') + '<p style="margin:8px 0">Dann <b>Web API</b> ankreuzen, die Bedingungen annehmen und <b>Save</b> tippen.</p>' + go('Spotify-Seite öffnen')) +
+    step(2, 'Client ID eintragen', '<p style="margin:0 0 6px">Sie steht nach dem Speichern auf der Seite deiner App. Das Client Secret brauchst du nicht, bitte nirgends eintragen.</p><label class="vf"><b>Client ID</b><input id="muCid" data-mucid maxlength="60" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(cid) + '"></label><div class="acts"><button class="btn" data-a="muPaste">Einfügen</button><button class="btn pri" id="muSB" data-a="muSave"' + (VE.mu !== undefined && VE.mu.trim() !== (c.cid || '') ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Prüfen und speichern</button></div>') +
+    step(3, 'Personen (' + L.length + ' von ' + MU_MAX + ')', '<p style="margin:0 0 6px">Sie dürfen Spotify steuern und Wünsche verwalten. Ihre Spotify-E-Mail tragen sie in WexApps unter „Musik“ selbst ein, oder du hier. Danach bei Spotify in deiner App unter <b>User Management</b> hinzufügen. Du selbst musst dort nicht stehen.</p>' +
+      L.map(id => { const p = muP(id), n = S.users[id].name || '?'; return '<div class="veG" data-muu="' + esc(id) + '" style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>' + esc(n) + '</b>' + tag(muSt(id)) + '</div><input type="email" data-mumail="' + esc(id) + '" value="' + esc(p.mail || '') + '" maxlength="120" placeholder="Spotify-E-Mail" aria-label="Spotify-E-Mail von ' + esc(n) + '" autocapitalize="off" autocomplete="off" style="width:100%;margin:6px 0">' +
+        '<div class="acts">' + (p.mail ? '<button class="btn" data-a="muCopy" data-k="pn" data-id="' + esc(id) + '">Name kopieren</button><button class="btn" data-a="muCopy" data-k="pm" data-id="' + esc(id) + '">E-Mail kopieren</button>' + (muReg(id) ? '' : '<button class="btn pri" data-a="muOk" data-id="' + esc(id) + '">Bei Spotify eingetragen</button>') : '') + '<button class="btn dng" data-a="muDel" data-id="' + esc(id) + '">Entfernen</button></div></div>'; }).join('') +
+      (L.length < MU_MAX ? '<select id="muAdd" data-muadd aria-label="Person hinzufügen" style="margin:8px 0"><option value="">Person hinzufügen …</option>' + U.filter(u => muCan(u) && !L.includes(u.id)).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de')).map(u => '<option value="' + esc(u.id) + '">' + esc(u.name || '?') + '</option>').join('') + '</select>' : '') + (todo ? go('User Management öffnen') : '')) +
+    step(4, 'Dein Spotify-Konto verbinden', '<p style="margin:0 0 6px">' + (D[3] ? 'Dein Konto ist verbunden.' : has ? 'Einmal in WexApps anmelden. Jede weitere Person macht das auf ihrem Handy genauso.' : 'Geht, sobald die Client ID eingetragen ist.') + '</p>' + (has ? '<div class="acts"><a class="btn pri" href="' + MU_URI + '#mu" target="_blank" rel="noopener">In WexApps ' + (D[3] ? 'öffnen' : 'verbinden') + '</a></div>' : '')) + '</div>';
 }
+// Kennt Spotify die Client ID? Absichtlich ungültiger Code: „invalid_client“ = gibt es nicht. Ohne Antwort wird nicht blockiert
+const muKnown = v => fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', code: 'x', redirect_uri: MU_URI, client_id: v, code_verifier: 'x'.repeat(43) }) }).then(r => r.json()).then(j => j.error !== 'invalid_client', () => null);
 const muSet = (d, log, ok) => F.setDoc(F.doc(db, 'config', 'appsmusik'), d, { merge: true }).then(() => { logEv(log); toast(ok); return true; }, e => { console.error('Musik', e); toast('Fehler: ' + (e.code || e.message)); return false; });
 function vVerein() {
   if (S.contact === undefined || S.appLinks === undefined) return '<h1>Einstellungen</h1><p class="empty">Wird geladen …</p>';
@@ -3486,9 +3502,11 @@ async function alImage(file) { // quadratisch zuschneiden, 192 px, möglichst kl
 }
 const grpSave = (list, log) => cfgSet('groups', { list, t: Date.now() }, 'Gruppen', log);
 async function veAct(a, b) {
-  if (a === 'muCopy') { try { await navigator.clipboard.writeText(MU_URI); toast('Kopiert'); } catch (e) { prompt('Kopieren:', MU_URI); } return; }
-  if (a === 'muSave') { const v = String(VE.mu || '').trim(); if (v && !/^[0-9a-f]{32}$/i.test(v)) return toast('Bitte prüfen: Eine Client ID hat 32 Zeichen, nur Ziffern und a bis f.'); if (await muSet({ cid: v }, v ? 'trägt die Spotify Client ID ein' : 'entfernt die Spotify Client ID', v ? 'Gespeichert' : 'Entfernt')) VE.mu = undefined; return render(); }
-  if (a === 'muDel') { const id = b.dataset.id, n = (S.users[id] || {}).name || 'Person'; if (!await ask(n + ' darf dann Spotify nicht mehr über WexApps steuern und keine Wünsche verwalten.', 'Entfernen', true, n + ' entfernen?')) return; collapseRow(document.querySelector('[data-muu="' + CSS.escape(id) + '"]')); setTimeout(() => muSet({ u: F.arrayRemove(id) }, 'nimmt ' + n + ' die Musik-Steuerung', 'Entfernt'), 260); return; }
+  if (a === 'muCopy') { const id = b.dataset.id, p = muP(id), v = { pn: p.nm || (S.users[id] || {}).name || '', pm: p.mail }[b.dataset.k] || MU_CP[b.dataset.k]; try { await navigator.clipboard.writeText(v); toast('Kopiert'); } catch (e) { prompt('Kopieren:', v); } return; }
+  if (a === 'muPaste') { try { VE.mu = (await navigator.clipboard.readText()).trim().slice(0, 60); render(); } catch (e) { toast('Bitte das Feld gedrückt halten und „Einsetzen“ wählen.'); } return; }
+  if (a === 'muOk') { const id = b.dataset.id, n = (S.users[id] || {}).name || 'Person'; if (await muPSet(id, { okM: muP(id).mail, st: '' })) { logEv('schaltet ' + n + ' für Spotify frei'); toast(n + ' kann sich jetzt verbinden'); } return; }
+  if (a === 'muSave') { const v = String(VE.mu || '').trim(); if (v && !/^[0-9a-f]{32}$/i.test(v)) return toast('Bitte prüfen: Eine Client ID hat 32 Zeichen, nur Ziffern und a bis f.'); const ok = v ? await muKnown(v) : true; if (ok === false) return toast('Bitte prüfen: Spotify kennt diese Client ID nicht.'); if (await muSet({ cid: v }, v ? 'trägt die Spotify Client ID ein' : 'entfernt die Spotify Client ID', v ? ok ? 'Geprüft und gespeichert' : 'Gespeichert, Spotify war zum Prüfen nicht erreichbar' : 'Entfernt')) VE.mu = undefined; return render(); }
+  if (a === 'muDel') { const id = b.dataset.id, n = (S.users[id] || {}).name || 'Person'; if (!await ask(n + ' darf dann Spotify nicht mehr über WexApps steuern und keine Wünsche verwalten.' + (muReg(id) ? ' Den Platz bei Spotify machst du frei, indem du ' + muP(id).mail + ' dort unter User Management entfernst.' : ''), 'Entfernen', true, n + ' entfernen?')) return; collapseRow(document.querySelector('[data-muu="' + CSS.escape(id) + '"]')); setTimeout(() => muSet({ u: F.arrayRemove(id) }, 'nimmt ' + n + ' die Musik-Steuerung', 'Entfernt').then(ok => ok && F.deleteDoc(F.doc(db, 'musPriv', id)).catch(e => console.error('Musik', e))), 260); return; }
   if (a === 'veContact') {
     const c = veC(), na = c.noAdmin.trim(); if (na && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(na)) return toast('Weiterleitung: bitte einen Link mit https:// eintragen');
     if (await cfgSet('contact', { name: c.name.trim(), tel: c.tel.trim(), noAdmin: na, t: Date.now() }, 'Kontakt', 'ändert den Kontakt: ' + c.name.trim())) { VE.cd = false; VE.c = null; toast('Gespeichert, gilt in allen Apps'); } return render();
@@ -4012,6 +4030,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.chf) { const on = t.checked, k = t.dataset.chf, n = (CH_F.find(x => x[0] === k) || [, k])[1]; return void F.setDoc(F.doc(db, 'chatcfg', 'main'), { [k]: on }, { merge: true }).then(() => { logEv('schaltet im Chat „' + n + '“ ' + (on ? 'ein' : 'aus')); toast(n + (on ? ': an' : ': aus')); }, x => { t.checked = !on; toast('Fehler: ' + (x.code || x.message)); }); }
   if (t.dataset.muw !== undefined) { const on = t.checked; return void muSet({ wish: on }, 'schaltet Musikwünsche ' + (on ? 'ein' : 'aus'), on ? 'Musikwünsche sind an' : 'Musikwünsche sind aus').then(ok => { if (!ok) t.checked = !on; }); }
+  if (t.dataset.mumail !== undefined) { const id = t.dataset.mumail, v = t.value.trim().toLowerCase(); if (v === (muP(id).mail || '')) return; if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return void toast('Bitte eine gültige E-Mail-Adresse eingeben.'); return void muPSet(id, { mail: v, st: '' }).then(ok => ok && toast('Gespeichert')); }
   if (t.dataset.muadd !== undefined) { const id = t.value, n = (S.users[id] || {}).name || 'Person'; if (!id || muU().length >= MU_MAX) return; return void muSet({ u: muU().concat([id]) }, 'gibt ' + n + ' die Musik-Steuerung', n + ' darf steuern'); }
   if (t.dataset.nicksw !== undefined) { const on = t.checked; return void F.setDoc(F.doc(db, 'config', 'names'), { nick: on, t: Date.now(), by: String(S.me || '').slice(0, 40) }, { merge: true }).then(() => { logEv('schaltet Spitznamen ' + (on ? 'ein' : 'aus')); toast(on ? 'Spitznamen sind an' : 'Spitznamen sind aus'); }, x => { t.checked = !on; toast('Fehler: ' + (x.code || x.message)); }); }
   if (t.dataset.f) {
