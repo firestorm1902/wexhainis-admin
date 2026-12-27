@@ -127,6 +127,7 @@ html.nmenu .acts:not(:has(> :not(button))) > .btn,html.nmenu .bar:has(> button +
 .empty{color:var(--mu);padding:14px 0}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}.dot.on{background:var(--pet);box-shadow:0 0 0 3px rgba(43,178,76,.2)}.dot.rc{background:#c99c00}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px 4px 3px 0;font-size:.85rem;background:var(--card);cursor:pointer}
+.selA{display:none}html.nmenu .selA{display:flex;align-items:center;gap:12px;min-height:48px;margin:10px 0;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}.selA input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--wy)}
 .sel-bar{position:sticky;bottom:12px;display:flex;gap:var(--gap);align-items:center;flex-wrap:wrap;background:var(--dlg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:var(--gap) 12px;margin-top:10px}
 .sel-bar .btn{border-radius:calc(var(--r) - var(--gap));background:var(--card);color:var(--ink);border-color:var(--line)}
 /* Datenschutz, Verein & Kontakt */
@@ -193,7 +194,7 @@ html.nmenu.oh body{padding-top:32vh}
   html.nmenu #navb button.on::before{content:'';position:absolute;top:5px;left:calc(50% - 28px);width:56px;height:30px;border-radius:15px;background:var(--wy);z-index:-1}
   html.nmenu #navb button.hasb i{position:absolute;top:5px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--pen);border:2px solid var(--card);box-sizing:content-box}
   html.nmenu #toast{bottom:84px}
-  html.nmenu .sel-bar{bottom:76px}html.nmenu .acB{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  html.nmenu .sel-bar{bottom:76px;max-height:38dvh;overflow-y:auto;overscroll-behavior:contain}html.nmenu .acB{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
   main{padding:14px 12px 60px}html.nmenu main{padding:14px 12px 96px}.cols{grid-template-columns:1fr}
   header{flex-wrap:nowrap;gap:6px;padding-left:12px;padding-right:12px}header h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header .hacct:has(#bInst:not([hidden]),#bOut:not([hidden])){flex-wrap:wrap}
 }
@@ -413,7 +414,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.129.2';
+const APP_VERSION = '1.130.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -436,6 +437,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.130.0", ["Handy: Backups und Mitglieder haben oben den Haken „Alle auswählen“. Er gilt für das, was gerade gefiltert ist."]],
   ["1.129.2", ["Push-Liste: Die Rechnung im Shop entsteht jetzt beim Bestätigen und steht mit in der Nachricht."]],
   ["1.129.1", ["Musikwünsche gehen jetzt auch in der Getränke-App, für Mitglieder ohne WexApps."]],
   ["1.129.0", ["Musik in WexApps: Spotify richtest du jetzt in vier Schritten ein, mit Kopier-Knöpfen, Prüfung der Client ID, Spotify-E-Mails und Verbindungsstatus je Person.", "Kasse Getränke: Personen ohne Konto stehen mit Namen und „(ohne Konto)“ in der Liste."]],
@@ -1437,6 +1439,8 @@ function kontoDev() {
 const kindIcon = k => ({ bug: '🐞', idea: '💡' }[k] || '✉️');
 
 /* Mitglieder */
+// Am Handy sind Tabellen Karten ohne Kopfzeile, darum steht „Alle auswählen“ dort als eigene Zeile darüber (id = Haken im Tabellenkopf)
+const selAllH = (id, n, on) => n ? '<label class="selA"><input type="checkbox" data-selall="' + id + '"' + (on ? ' checked' : '') + '>Alle auswählen (' + n + ')</label>' : '';
 function filteredMembers() {
   const f = S.mf, q = f.q.trim().toLowerCase();
   let l = userList().filter(u => {
@@ -1478,7 +1482,7 @@ function vMembers() {
     '<button class="btn" data-a="xlsMembers">Excel</button><span class="mut">' + list.length + ' Personen</span></div>';
   if (!list.length) return h + '<div class="card empty">Keine Treffer.</div>';
   const allSel = list.every(u => S.sel.has(u.id));
-  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="selAll"' + (allSel ? ' checked' : '') + ' /></th><th>Name</th><th>Status</th><th>Gruppe</th><th>Getränke</th><th title="Nur für die Getränke-App gesperrt">SL ⛔</th><th title="Jugendschutz: kein Alkohol">U18</th><th>Stunden&shy;tracker</th><th>Stunden-Rolle</th><th title="Nur für den Stundentracker gesperrt">Std. ⛔</th><th>WexUmzug</th><th>We(x) Chat</th><th>WexShop</th><th class="num">Std. ' + y + '</th><th>Zuletzt aktiv</th><th>Seit</th></tr></thead><tbody>';
+  h += selAllH('selAll', filteredMembers().length, allSel) + '<div class="tw"><table><thead><tr><th><input type="checkbox" id="selAll"' + (allSel ? ' checked' : '') + ' /></th><th>Name</th><th>Status</th><th>Gruppe</th><th>Getränke</th><th title="Nur für die Getränke-App gesperrt">SL ⛔</th><th title="Jugendschutz: kein Alkohol">U18</th><th>Stunden&shy;tracker</th><th>Stunden-Rolle</th><th title="Nur für den Stundentracker gesperrt">Std. ⛔</th><th>WexUmzug</th><th>We(x) Chat</th><th>WexShop</th><th class="num">Std. ' + y + '</th><th>Zuletzt aktiv</th><th>Seit</th></tr></thead><tbody>';
   list.forEach(u => {
     const me = isMe(u.id), dis = u.deleted ? ' disabled' : '';
     const ist = istFor(u.id), soll = sollFor(u.id, y);
@@ -2358,7 +2362,7 @@ function vBackups() {
   h += '<div class="bar"><select id="bkApp">' + o(BK.app || '', '', 'Alle Apps (' + BK.items.length + ')') + BKAPPS.filter(a => a[0] !== 'rest' || na('rest')).map(a => o(BK.app || '', a[0], esc(a[1]) + ' (' + na(a[0]) + ')')).join('') + '</select>' +
     '<select id="bkKindF">' + o(BK.kind || '', '', 'Alle Arten') + ['täglich', 'Tag abgeschlossen', 'Einsatz', 'manuell', 'vor Einspielen', 'sonstiges'].map(k => o(BK.kind || '', k, k)).join('') + '</select><span class="mut">' + L.length + ' Dateien</span></div>';
   if (!L.length) return h + '<div class="card empty">' + (BK.items.length ? 'Keine Backups für diesen Filter.' : 'Noch keine Backups im Storage.') + '</div>';
-  h += '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (L.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>App</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
+  h += selAllH('bkAll', L.length, L.every(x => BK.sel.has(x.path))) + '<div class="tw"><table><thead><tr><th><input type="checkbox" id="bkAll"' + (L.every(x => BK.sel.has(x.path)) ? ' checked' : '') + ' /></th><th>Datei</th><th>App</th><th>Art</th><th>Erstellt</th><th class="num">Größe</th><th></th></tr></thead><tbody>' +
     L.map(x => { const k = bkKind(x.name), a = bkApp(x.name); return '<tr><td><input type="checkbox" data-bksel="' + esc(x.path) + '"' + (BK.sel.has(x.path) ? ' checked' : '') + ' /></td><td><b>' + esc(x.name) + '</b>' + (x === BK.items.find(y => bkApp(y.name) === a) ? ' <span class="tag ok">neuestes</span>' : '') + '</td><td><span class="tag' + (a === 'std' ? ' b' : '') + '">' + BKAPP[a] + '</span></td><td><span class="tag ' + k[1] + '">' + k[0] + '</span></td><td><small>' + (x.t ? dtt(x.t) : '–') + '</small></td><td class="num">' + kb(x.size) + '</td>' +
       '<td style="white-space:nowrap"><button class="btn pri" data-a="bkGet" data-p="' + esc(x.path) + '">⬇ Herunterladen</button> <button class="btn" data-a="bkOpen" data-p="' + esc(x.path) + '" title="Im neuen Tab öffnen">↗</button> ' + '<button class="btn" data-a="bkRest" data-p="' + esc(x.path) + '"' + (BK.making ? ' disabled' : '') + '>Einspielen</button> ' + '<button class="btn dng" data-a="bkDel" data-p="' + esc(x.path) + '" title="Endgültig löschen">🗑</button></td></tr>'; }).join('') +
     '</tbody></table></div>' + (BK.sel.size ? '<div class="sel-bar"><b>' + BK.sel.size + ' ausgewählt</b> (' + kb(BK.items.filter(x => BK.sel.has(x.path)).reduce((a, x) => a + x.size, 0)) + ')<button class="btn" data-a="bkDelSel">🗑 Endgültig löschen</button><button class="btn" data-a="bkSelClear">Auswahl aufheben</button></div>' : '') + '<p class="mut" style="font-size:.85rem">Löschen ist endgültig. Der Server behält ohnehin je App und Art nur die letzten 30. Stand ' + dtt(BK.t) + '. Die Dateien enthalten personenbezogene Daten (Namen, E-Mails, Buchungen, Stunden, Zahlungen) – sicher aufbewahren und nicht weitergeben.</p>';
@@ -4052,7 +4056,7 @@ document.addEventListener('change', e => {
     if (f === 'grp') return A.grp(id, t.value);
   }
   if (t.dataset.sel) { t.checked ? S.sel.add(t.dataset.sel) : S.sel.delete(t.dataset.sel); return render(); }
-  if (t.id === 'selAll') { filteredMembers().forEach(u => t.checked ? S.sel.add(u.id) : S.sel.delete(u.id)); return render(); }
+  if ((t.dataset.selall || t.id) === 'selAll') { filteredMembers().forEach(u => t.checked ? S.sel.add(u.id) : S.sel.delete(u.id)); return render(); }
   if (t.id === 'bulkGrp' && t.value) {
     const ids = [...S.sel].filter(id => S.users[id] && !S.users[id].deleted), g = t.value;
     ask('Gruppe „' + gname(g) + '“ für ' + ids.length + ' Person(en) setzen?', 'Setzen').then(async ok => {
@@ -4067,7 +4071,7 @@ document.addEventListener('change', e => {
   if (t.id === 'hF') { S.hoursF = t.value; return render(); }
   if (t.id === 'rcF') { S.reconF = t.value; return render(); }
   if (t.dataset.bksel) { t.checked ? BK.sel.add(t.dataset.bksel) : BK.sel.delete(t.dataset.bksel); return render(); }
-  if (t.id === 'bkAll') { bkView().forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
+  if ((t.dataset.selall || t.id) === 'bkAll') { bkView().forEach(x => t.checked ? BK.sel.add(x.path) : BK.sel.delete(x.path)); return render(); }
   if (t.id === 'bkApp') { BK.app = t.value; return render(); }
   if (t.id === 'ptOn') { const d = ptDraft(); d.on = t.checked; d.dirty = true; return render(); }
   if (t.dataset && t.dataset.ptday) { const d = ptDraft(), n = +t.dataset.ptday; d.days = t.checked ? [...new Set(d.days.concat(n))] : d.days.filter(x => x !== n); d.dirty = true; return render(); }
