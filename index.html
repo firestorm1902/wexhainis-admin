@@ -415,7 +415,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.131.0';
+const APP_VERSION = '1.132.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -438,6 +438,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.132.0", ["Mitglieder: Neuer Reiter „Ohne Konto“ zeigt alle Namen aus Umzugslisten und Kinder ohne Konto, mit Umzügen, Getränken und zu wem sie gehören."]],
   ["1.131.0", ["Mitglieder: Die Profilbilder stehen jetzt in der Übersicht und im Mitglied. Antippen zeigt das Bild groß, dort kannst du es auch entfernen. Das gilt dann in allen Apps.", "Handy: Beim Öffnen eines Mitglieds springt die Liste nicht mehr nach oben."]],
   ["1.130.0", ["Handy: Backups und Mitglieder haben oben den Haken „Alle auswählen“. Er gilt für das, was gerade gefiltert ist."]],
   ["1.129.2", ["Push-Liste: Die Rechnung im Shop entsteht jetzt beim Bestätigen und steht mit in der Nachricht."]],
@@ -1285,7 +1286,7 @@ function copyUser(id) {
 }
 
 /* ---------- Rendering ---------- */
-const SUBV = { backups: [['backups', 'Backups'], ['reset', 'Zurücksetzen']], pushtests: [['pushtests', 'Tests'], ['pushstat', 'Zustand'], ['pushlist', 'Liste']], log: [['log', 'Apps'], ['slog', 'Server']], costs: [['costs', 'Kosten'], ['usage', 'Messung']] };
+const SUBV = { members: [['members', 'Mit Konto'], ['ohne', 'Ohne Konto']], backups: [['backups', 'Backups'], ['reset', 'Zurücksetzen']], pushtests: [['pushtests', 'Tests'], ['pushstat', 'Zustand'], ['pushlist', 'Liste']], log: [['log', 'Apps'], ['slog', 'Server']], costs: [['costs', 'Kosten'], ['usage', 'Messung']] };
 const navOf = v => Object.keys(SUBV).find(k => SUBV[k].some(x => x[0] === v)) || v;
 const subTabs = () => '<div class="hseg subv" role="group" aria-label="Ansicht">' + SUBV[navOf(S.view)].map(([v, l]) => '<button type="button" data-go="' + v + '" class="' + (v === S.view ? 'on' : '') + '" aria-pressed="' + (v === S.view) + '">' + l + '</button>').join('') + '</div>';
 function renderNow() {
@@ -1310,7 +1311,7 @@ function renderNow() {
   document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === navOf(S.view)));
   navGroups(); navPill(); ndNotice();
   const navOn = document.querySelector('#nav button.on'); if (navOn && navOn.scrollIntoView) navOn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  const V = { home: vHome, reset: vReset, recon: vRecon, kasse: vKasse, fam: vFam, shop: vShop, members: vMembers, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, priv: vPriv, verein: vVerein, versions: vVersions, pushstat: vPushStat, costs: vCosts, konto: vKonto }[S.view];
+  const V = { home: vHome, reset: vReset, recon: vRecon, kasse: vKasse, fam: vFam, shop: vShop, members: vMembers, ohne: vOhne, access: vAccess, rights: vRights, hours: vHours, inbox: vInbox, online: vOnline, pushtests: vPushTests, pushlist: vPushList, usage: vUsage, backups: vBackups, log: vLog, slog: vSlog, links: vLinks, priv: vPriv, verein: vVerein, versions: vVersions, pushstat: vPushStat, costs: vCosts, konto: vKonto }[S.view];
   const keep = document.activeElement && document.activeElement.id; const pos = keep && document.activeElement.selectionStart;
   /* 1.73.0: Aufgeklapptes und Scrollposition beim Neuzeichnen behalten (WexBase wexKeepUI) */
   const draw = () => { $('main').innerHTML = errBox() + V(); autoColl(); if (window.cardTabs) cardTabs(); };   // Karten sofort bauen, sonst ist die Seite kurz zu kurz und springt nach oben
@@ -1500,7 +1501,7 @@ function filteredMembers() {
 function vMembers() {
   const f = S.mf, list = filteredMembers(), y = S.stdYear;
   const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
-  let h = '<h1>Mitglieder</h1><p class="sub mut">Ein Profil gilt für alle Apps. „Alle Apps sperren“ und Entfernen wirken überall, einzelne Apps sperrst du im Mitglied unter „Aktionen“.</p><button class="btn" data-go="access" style="margin-bottom:12px">🔑 App-Zugriffe für mehrere vergeben</button>';
+  let h = '<h1>Mitglieder</h1>' + subTabs() + '<p class="sub mut">Ein Profil gilt für alle Apps. „Alle Apps sperren“ und Entfernen wirken überall, einzelne Apps sperrst du im Mitglied unter „Aktionen“.</p><button class="btn" data-go="access" style="margin-bottom:12px">🔑 App-Zugriffe für mehrere vergeben</button>';
   h += '<div class="bar"><input type="search" id="mfQ" placeholder="Name, E-Mail, Mitgliedsnr. oder Nutzer-ID" value="' + esc(f.q) + '" />' +
     '<select id="mfS">' + opt('', 'Status: alle außer entfernt', f.status) + opt('aktiv', 'aktiv', f.status) + opt('wartend', 'wartet', f.status) + opt('gesperrt', 'gesperrt', f.status) + opt('entfernt', 'entfernt', f.status) + opt('delreq', 'mit Löschantrag', f.status) + opt('slBlock', 'Getränke-App gesperrt', f.status) + opt('stdBlock', 'Stunden gesperrt', f.status) + Object.values(LOCKS).map(l => opt(l[1], l[0] + ' gesperrt', f.status)).join('') + opt('vn', 'nur Vorname', f.status) + opt('nl', 'nicht in Mitgliederliste', f.status) + opt('nick', 'mit Spitzname', f.status) + opt('std', 'Stundentracker frei', f.status) + opt('umz', 'WexUmzug frei', f.status) + opt('chat', 'We(x) Chat frei', f.status) + opt('shop', 'WexShop frei', f.status) + '</select>' +
     '<select id="mfR">' + opt('', 'Rolle: alle', f.role) + opt('admin', 'Getränke-Admin', f.role) + opt('vorstand', 'Vorstand (Getränke)', f.role) + opt('kasse', 'Kassenwart', f.role) + opt('sr_admin', 'Stunden-Admin', f.role) + opt('sr_vorstand', 'Vorstand (Stunden)', f.role) + opt('none', 'ohne Sonderrolle', f.role) + '</select>' +
@@ -1541,6 +1542,44 @@ function vMembers() {
   return h;
 }
 
+/* Personen ohne Konto: Namen aus eingelesenen Umzugslisten (uid g_…, noch niemandem zugeordnet) und Kinder ohne Konto (famkids des Elternteils, uid k_<Kennung>
+   wie kidId in functions/umzliste.js). Umzüge kommen live aus S.umz; Getränke, Check-ins und Warteliste werden beim Öffnen gelesen (nur diese Personen, 10 Minuten gemerkt). */
+S.of = { q: '', f: '' }; const OH = { t: 0, busy: false, err: false, sc: [], kid: [], ck: [], wait: [] }, OHID = {};
+async function ohLoad() {
+  if (OH.busy || Date.now() - OH.t < 6e5) return; OH.busy = true; OH.err = false;
+  const g = (c, p) => F.getDocs(F.query(F.collection(db, c), F.where('uid', '>=', p + '_'), F.where('uid', '<', p + '`'))).then(docs);
+  try { const [sc, kid, a, b, w] = await Promise.all([g('scans', 'g'), F.getDocs(F.query(F.collection(db, 'scans'), F.where('kid', '>', ''))).then(docs), g('checkins', 'g'), g('checkins', 'k'), F.getDocs(F.collection(db, 'umzWait')).then(docs)]); Object.assign(OH, { sc, kid, ck: a.concat(b), wait: w.flatMap(d => (d.l || []).map(x => ({ ...x, eid: d.eid || d.id }))) }); }
+  catch (e) { OH.err = true; console.error('Ohne Konto', e); }
+  OH.t = Date.now(); OH.busy = false; if (S.view === 'ohne') render();
+}
+const ohNorm = n => String(n || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
+function ohKid(p, n) {   // Kennung eines Kindes; wird einmal berechnet, danach neu gezeichnet
+  const k = p + '|' + ohNorm(n); if (!(k in OHID)) { OHID[k] = ''; crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)).then(b => { OHID[k] = 'k_' + [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16); render(); }); } return OHID[k];
+}
+function ohList() {
+  const M = {}, um = S.umz || {}, get = (id, n, par, pn) => { const x = M[id] = M[id] || { id, name: '', um: [], dr: 0, cost: 0, paid: 0, ck: 0 }; if (n && !x.name) x.name = n; if (par && !x.par) { x.par = par; x.pn = pn || ''; } return x; }, is = u => /^[gk]_/.test(u || '');
+  let wait = false;
+  Object.entries(S.famK || {}).forEach(([p, f]) => (f.k || []).forEach(n => { const id = ohKid(p, n); if (!id) { wait = true; return; } const x = get(id, n, p); x.fam = true; OH.kid.forEach(s => { if (s.uid === p && s.kid === n) x.dr++; }); }));
+  [[um.seat, 'Bus'], [um.self, 'fährt selbst'], [um.no, 'abgesagt'], [OH.wait, 'Warteliste']].forEach(([L, t]) => (L || []).forEach(s => { if (is(s.uid)) get(s.uid, s.name, s.par, s.pn).um.push({ eid: s.eid, t: t === 'fährt selbst' && s.open ? 'Anreise offen' : t }); }));
+  OH.sc.forEach(s => { const x = get(s.uid, s.who); x.dr++; x.cost += priceAt(s.p, s.t); });
+  (S.pays || []).forEach(p => { if (/^g_/.test(p.uid || '')) get(p.uid, p.name).paid += +p.amt || 0; });
+  OH.ck.forEach(c => { const m = /^(.*) \(Kind von (.*)\)$/.exec(c.name || ''), x = get(c.uid, m ? m[1] : c.name); x.ck++; if (m && !x.pn) x.pn = m[2]; });
+  return { wait, L: Object.values(M).sort((a, b) => a.name.localeCompare(b.name, 'de')) };
+}
+function vOhne() {
+  setTimeout(ohLoad); const { L, wait } = ohList(), f = S.of, ev = Object.fromEntries(((S.umz || {}).ev || []).map(e => [e.id, e])), q = f.q.trim().toLowerCase(), par = x => x.par && S.users[x.par] ? famNam(x.par) : x.pn || '';
+  const hit = { '': () => true, no: x => !x.fam, yes: x => !!x.fam }, V = L.filter(x => hit[f.f](x) && (!q || (x.name + ' ' + par(x)).toLowerCase().includes(q))), seg = (k, t) => '<button type="button" data-a="ohF" data-f="' + k + '" class="' + (f.f === k ? 'on' : '') + '" aria-pressed="' + (f.f === k) + '">' + t + ' (' + L.filter(hit[k]).length + ')</button>';
+  const row = x => {
+    const U = x.um.map(u => ({ ...u, e: ev[u.eid] })).sort((a, b) => String((a.e || {}).date || '').localeCompare(String((b.e || {}).date || ''))), open = r2(x.cost - x.paid);
+    const zu = x.fam ? 'Kind von ' + famBtn(x.par) : x.id[0] === 'k' ? 'War Kind von ' + (S.users[x.par] ? famBtn(x.par) : esc(par(x) || '(unbekannt)')) + ', steht nicht mehr in der Familie' : 'Name aus einer Umzugsliste';
+    const ge = [x.dr ? x.dr + (x.dr === 1 ? ' Getränk' : ' Getränke') + (x.id[0] === 'k' ? ' (auf das Konto des Elternteils)' : '') : '', x.id[0] === 'g' && (x.cost || x.paid) ? (open > 0.004 ? 'offen ' + eur(open) : 'bezahlt') : '', x.ck ? x.ck + (x.ck === 1 ? ' Check-in' : ' Check-ins') + ' im Bus' : ''].filter(Boolean).join(' · ');
+    return '<div class="todo" data-oh="' + esc(x.id) + '"><div class="t"><b>' + esc(x.name || '(ohne Namen)') + '</b> <span class="tag ' + (x.fam ? 'ok">zugeordnet' : 'warn">nicht zugeordnet') + '</span><br><small>' + zu + '</small>' + (ge ? '<br><small class="mut">Getränke: ' + ge + '</small>' : '') +
+      (U.length ? '<details data-k="oh' + esc(x.id) + '"><summary><small>Umzug: ' + U.length + (U.length === 1 ? ' Termin' : ' Termine') + '</small></summary>' + U.map(u => '<div><small>' + (u.e ? esc(u.e.title) + ' · ' + esc(String(u.e.date || '').split('-').reverse().join('.')) : 'Gelöschter Termin') + ' · ' + u.t + '</small></div>').join('') + '</details>' : '') + '</div></div>'; };
+  return '<h1>Mitglieder</h1>' + subTabs() + '<p class="sub mut">Personen ohne eigenes Konto: Namen aus eingelesenen Umzugslisten und Kinder, die ein Elternteil eingetragen hat.</p><div>' +
+    '<input type="search" id="ohQ" placeholder="Name oder Elternteil" autocomplete="off" style="width:100%" value="' + esc(f.q) + '"><div class="hseg subv" id="ohS" role="group" aria-label="Zuordnung">' + seg('', 'Alle') + seg('no', 'Nicht zugeordnet') + seg('yes', 'Zugeordnet') + '</div>' +
+    (OH.err ? '<p class="warnTxt">Getränke, Check-ins und Warteliste konnten nicht geladen werden.</p>' : !OH.t || wait ? '<p class="mut">Wird geladen …</p>' : '') +
+    (V.length ? '<div class="card" id="ohL">' + V.map(row).join('') + '</div>' : OH.t && !wait ? '<div class="card empty">' + (L.length ? 'Keine Treffer.' : 'Gerade gibt es niemanden ohne Konto.') + '</div>' : '') + '</div>';
+}
 /* Zugriffe: Apps wählen, Personen wählen (alle oder einzelne), geben oder entziehen.
    Neue App: Eintrag in AC_APPS ergänzen (has = hat Zugriff, on/off = Felder in users/{uid}, role = Rolle in der App). opt = Einstellung statt App: nicht in „Alle Apps“, auch für sich selbst abschaltbar).
    WexApps: users.apps gilt erst, wenn config/appsapp.gate eingeschaltet ist (vorher offen für alle). users.appsGo = Weiterleitung (wexHubGo in wex-base.js). */
@@ -3748,7 +3787,7 @@ function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_me
 })();
 /* Bereiche (unten höchstens 5): Übersicht · Mitglieder (wer darf was) · Nachrichten (was kommt und geht) · Abrechnung · Mehr (Einstellungen und Technik).
    Ansichten mit Reitern (SUBV) teilen sich einen Menüpunkt; navOf() liefert ihn. Neue Ansicht: hier, in #nav und in renderNow eintragen. */
-const NG = { home: 'h', members: 'm', access: 'm', rights: 'm', online: 'm', priv: 'm', inbox: 'n', pushtests: 'n', pushstat: 'n', pushlist: 'n', kasse: 'a', fam: 'a', shop: 'a', recon: 'a', hours: 'a', verein: 's', versions: 's', backups: 's', reset: 's', log: 's', slog: 's', costs: 's', usage: 's', links: 's', konto: 's' };
+const NG = { home: 'h', members: 'm', ohne: 'm', access: 'm', rights: 'm', online: 'm', priv: 'm', inbox: 'n', pushtests: 'n', pushstat: 'n', pushlist: 'n', kasse: 'a', fam: 'a', shop: 'a', recon: 'a', hours: 'a', verein: 's', versions: 's', backups: 's', reset: 's', log: 's', slog: 's', costs: 's', usage: 's', links: 's', konto: 's' };
 const NGL = { h: 'Übersicht', m: 'Mitglieder', n: 'Nachrichten', a: 'Abrechnung', s: 'Mehr' };
 const NGI = {
   h: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
@@ -3893,6 +3932,7 @@ document.addEventListener('click', async e => {
     ['Bestellungen', shopAll().slice().reverse().map(o => ({ Nummer: o.nr, Datum: dtt(o.t), Name: o.name, Artikel: (o.items || []).map(x => x.q + '× ' + x.name + (x.vn ? ' (' + x.vn + ')' : '')).join(', '), Summe: +o.sum || 0, Bezahlt: +o.paid || 0, Offen: shopOpen(o), Stand: SHST[o.st] || o.st, Rechnung: o.inv || '' }))],
     ['Zahlungen', S.shop.pays.slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dt(p.t), Bestellung: p.nr, Name: p.name, Betrag: +p.amt || 0, Art: p.how === 'bank' ? 'Überweisung' : 'bar', Kommentar: p.c || '', 'Gebucht von': p.byName || '', 'Gebucht am': dtt(p.at), Status: p.void ? 'STORNIERT von ' + (p.void.byName || '?') + ' am ' + dtt(p.void.t) + ' – ' + (p.void.why || '') : '' }))],
     ['Rechnungen', S.shop.inv.slice().sort((x, y) => x.t - y.t).map(i => ({ Nummer: i.nr, Art: i.kind === 'x' ? 'Stornorechnung' : 'Rechnung', Datum: dt(i.t), Bestellung: i.ord, Name: i.name, Summe: +i.sum || 0, Von: i.byName || '' }))]]);
+  if (a === 'ohF') { S.of.f = e.target.closest('[data-f]').dataset.f; return render(); }
   if (a === 'famNew') { S.famN = { p: '', q: '' }; render(); setTimeout(() => $('famQ') && $('famQ').focus(), 60); return; }
   if (a === 'famAddTo') { S.famN = { p: id, q: '', fix: true }; render(); setTimeout(() => { const c = $('famN'); if (c) c.scrollIntoView({ block: 'start' }); if ($('famQ')) $('famQ').focus({ preventScroll: true }); }, 60); return; }
   if (a === 'famBack') { S.famN = { p: '', q: '' }; return render(); }
@@ -4122,6 +4162,7 @@ document.addEventListener('change', e => {
   if (t.id === 'lgA') { S.logF.app = t.value; S.logF.type = ''; return render(); }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'ohQ') { S.of.q = e.target.value; render(); }
   if (e.target.id === 'mfQ') { S.mf.q = e.target.value; render(); }
   if (e.target.id === 'onQ') { S.onQ = e.target.value; render(); }
   if (e.target.id === 'lgQ') { S.logF.q = e.target.value; render(); }
