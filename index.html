@@ -413,7 +413,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.129.0';
+const APP_VERSION = '1.129.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -436,6 +436,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.129.1", ["Musikwünsche gehen jetzt auch in der Getränke-App, für Mitglieder ohne WexApps."]],
   ["1.129.0", ["Musik in WexApps: Spotify richtest du jetzt in vier Schritten ein, mit Kopier-Knöpfen, Prüfung der Client ID, Spotify-E-Mails und Verbindungsstatus je Person.", "Kasse Getränke: Personen ohne Konto stehen mit Namen und „(ohne Konto)“ in der Liste."]],
   ["1.128.1", ["Push-Liste: „Nachricht an alle“ sendest du jetzt auf der Startseite von WexApps."]],
   ["1.128.0", ["Einstellungen: neue Karte „Musik in WexApps“. Musikwünsche ein- und ausschalten, Spotify-Fernbedienung einrichten und festlegen, wer steuern darf.", "Zurücksetzen und Backups: Musikwünsche sind dabei."]],
@@ -2117,7 +2118,7 @@ const CH_F = [['fSnap', '👻 Snaps', 'Fotos in Einzel- und Gruppenchats, die ma
   ['fFace', '🐝 Gesichtsfilter', '68 Filter in der Kamera der App (Wespe, Hexe, Nikolaus, Hund, Schnee …), für Fotos und mit „Videos“ auch für Videos. Die Erkennung läuft nur auf dem Gerät. Beim ersten Mal lädt jeder etwa 7 MB.'],
   ['fFire', '🔥 Flammen', 'Zählt im Einzelchat die Tage in Folge, an denen sich beide geschrieben haben. Zu sehen ab 3 Tagen. Nach dem Einschalten zählt der Server spätestens nach 5 Minuten mit.']];
 const KO_JOBS = 18, KO_FN = 85, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
-const KO_STAND = ['2026-12-27', 'WexApps: Musikwünsche und Nachrichten vom Verein (ein paar Lesevorgänge mehr je Öffnen); die Spotify-Fernbedienung läuft ohne unseren Server'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
+const KO_STAND = ['2026-12-27', 'WexApps und Getränke-App: Musikwünsche und Nachrichten vom Verein (ein paar Lesevorgänge mehr je Öffnen); die Spotify-Fernbedienung läuft ohne unseren Server'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
 const KO_APPS = [['sl', 'Getränke', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['sh', 'WexShop', u => u.shop === true], ['ap', 'WexApps', u => u.apps === true]];
 const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und Mitglied (Busplätze, Mitgliederliste im Chat)
 const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
@@ -3430,7 +3431,7 @@ function muCard(U) {
   const cp = (l, k) => '<div class="todo"><span style="flex:1;min-width:0"><small class="mut">' + l + '</small><br><b style="overflow-wrap:anywhere">' + esc(MU_CP[k]) + '</b></span><button class="btn" data-a="muCopy" data-k="' + k + '" aria-label="' + l + ' kopieren">Kopieren</button></div>';
   const step = (n, t, h) => '<details data-k="muS' + n + '"' + (cur === n - 1 ? ' open' : '') + ' style="margin:8px 0"><summary><b>' + n + '. ' + t + '</b> ' + (D[n - 1] ? '<span class="tag y">fertig</span>' : '') + '</summary><div style="padding:6px 0 4px">' + h + '</div></details>';
   const go = t => '<div class="acts"><a class="btn pri" href="' + MU_DB + '" target="_blank" rel="noopener">' + t + '</a></div>';
-  return '<div class="card" id="muC"><h2>Musik in WexApps</h2><label class="veK"><input type="checkbox" class="wsw" data-muw' + (c.wish === true ? ' checked' : '') + '> Mitglieder können Lieder wünschen</label><p class="mut" style="margin:2px 0 14px;font-size:.88rem">Alle schlagen auf der Startseite von WexApps Lieder vor und stimmen ab, ohne Spotify-Konto.</p>' +
+  return '<div class="card" id="muC"><h2>Musik in WexApps</h2><label class="veK"><input type="checkbox" class="wsw" data-muw' + (c.wish === true ? ' checked' : '') + '> Mitglieder können Lieder wünschen</label><p class="mut" style="margin:2px 0 14px;font-size:.88rem">Alle schlagen auf der Startseite von WexApps Lieder vor und stimmen ab, ohne Spotify-Konto. Wer WexApps nicht hat, macht das in der Getränke-App unter „Mein Konto“.</p>' +
     '<h3 style="margin:0 0 4px">Spotify-Fernbedienung</h3><p class="mut" style="margin:0 0 6px;font-size:.88rem">Für dich und bis zu ' + MU_MAX + ' weitere Personen, jede mit eigenem Spotify Premium. Nur privat, nicht für öffentliche Feste. Auf die Spotify-Seite musst du nur für Schritt 1 und zum Freischalten in Schritt 3, das lässt Spotify nicht anders zu.</p>' +
     step(1, 'App bei Spotify anlegen', '<p style="margin:0 0 6px">Spotify-Seite öffnen, mit deinem Premium-Konto anmelden, <b>Create app</b> tippen und das hier einfügen:</p>' + cp('App name', 'n') + cp('App description', 'd') + cp('Redirect URI', 'u') + '<p style="margin:8px 0">Dann <b>Web API</b> ankreuzen, die Bedingungen annehmen und <b>Save</b> tippen.</p>' + go('Spotify-Seite öffnen')) +
     step(2, 'Client ID eintragen', '<p style="margin:0 0 6px">Sie steht nach dem Speichern auf der Seite deiner App. Das Client Secret brauchst du nicht, bitte nirgends eintragen.</p><label class="vf"><b>Client ID</b><input id="muCid" data-mucid maxlength="60" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(cid) + '"></label><div class="acts"><button class="btn" data-a="muPaste">Einfügen</button><button class="btn pri" id="muSB" data-a="muSave"' + (VE.mu !== undefined && VE.mu.trim() !== (c.cid || '') ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Prüfen und speichern</button></div>') +
