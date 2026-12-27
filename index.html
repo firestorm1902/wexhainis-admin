@@ -413,7 +413,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.126.0';
+const APP_VERSION = '1.126.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -436,6 +436,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.126.1", ["Push-Liste: neue Shop-Nachricht „Wieder da“ für vorgemerkte Artikel."]],
   ["1.126.0", ["Neue Seite „Familien“ (unter Abrechnung): alle Familien, Kinder ohne Konto und offene Einladungen auf einen Blick.", "Du kannst Personen selbst zuordnen, Limits setzen, Kinder ohne Konto eintragen und entfernen. Beide Seiten bekommen eine Nachricht."]],
   ["1.125.0", ["Mitglied öffnen: Die Mitgliedsnummer kannst du jetzt eintragen, ändern und entfernen. Hat schon jemand anderes die Nummer, fragt die App vorher nach."]],
   ["1.124.0", ["Abrechnung → WexShop: Bestellungen, offene Beträge, Zahlungen und Rechnungen des Shops auf einen Blick, mit Excel-Export. Ein Tipp öffnet die Bestellung im Shop.", "Übersicht → Zu erledigen: Auch Bestellungen im WexShop, die auf dich warten.", "Fehler behoben: „Update erzwingen“ beim WexShop hat nichts gemacht, und die WexShop-Kacheln haben außerhalb von WexApps den Shop nicht geöffnet."]],
@@ -2080,8 +2081,8 @@ const CH_F = [['fSnap', '👻 Snaps', 'Fotos in Einzel- und Gruppenchats, die ma
   ['fVideo', '🎬 Videos', 'Bis 10 Sekunden, in Chats, Snaps und Storys. Aufnehmen in der App oder aus der Galerie. Jedes Video braucht bis zu 1 MB Speicher.'],
   ['fFace', '🐝 Gesichtsfilter', '68 Filter in der Kamera der App (Wespe, Hexe, Nikolaus, Hund, Schnee …), für Fotos und mit „Videos“ auch für Videos. Die Erkennung läuft nur auf dem Gerät. Beim ersten Mal lädt jeder etwa 7 MB.'],
   ['fFire', '🔥 Flammen', 'Zählt im Einzelchat die Tage in Folge, an denen sich beide geschrieben haben. Zu sehen ab 3 Tagen. Nach dem Einschalten zählt der Server spätestens nach 5 Minuten mit.']];
-const KO_JOBS = 18, KO_FN = 82, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
-const KO_STAND = ['2026-12-27', 'WexShop: neue App mit einer Server-Funktion (läuft nur bei Bestellungen und Buchungen), Bilder liegen klein in der Datenbank'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
+const KO_JOBS = 18, KO_FN = 85, KO_RUNS = 3850, KO_SRVR = 5200;   // zeitgesteuerte Funktionen, Funktionen gesamt, Läufe je Tag, Lesevorgänge dieser Läufe je Tag
+const KO_STAND = ['2026-12-27', 'WexShop: neue App mit vier Server-Funktionen (Bestellungen, Buchungen und „Wieder da“, laufen nur bei Bedarf), Bilder liegen klein in der Datenbank'];   // Datum und letzte Änderung mit Kosten-Wirkung (Regel in CLAUDE.md aller Wex-Repos)
 const KO_APPS = [['sl', 'Getränke', u => !u.slBlock], ['st', 'Stundentracker', u => u.std === true && !u.stdBlock], ['um', 'WexUmzug', u => u.umz === true], ['ch', 'We(x) Chat', u => u.chat === true], ['sh', 'WexShop', u => u.shop === true], ['ap', 'WexApps', u => u.apps === true]];
 const KO_PER = { um: 1, ch: 1 };   // zusätzliche Lesevorgänge je Öffnen und Mitglied (Busplätze, Mitgliederliste im Chat)
 const KO_SC = [['ruhig', 'Ruhiger Monat', { f: 0.5, fest: 0, dep: 2 }], ['normal', 'Normaler Monat', { f: 1, fest: 2, dep: 10 }], ['saison', 'Saison', { f: 2, fest: 8, dep: 10 }], ['umbau', 'Viel Umbau', { f: 1, fest: 2, dep: 100 }]];
@@ -2947,6 +2948,7 @@ const PUSH_LIST = [
   ['sh', 'mit', '📦 Abholbereit', 'WexShop: Die Bestellung liegt bereit, mit Ort und Zeit.', 'wer bestellt hat'],
   ['sh', 'mit', '🛍️ Bestellung storniert', 'WexShop: Der Shop-Admin hat die Bestellung storniert, mit Grund und Rückzahlung.', 'wer bestellt hat'],
   ['sh', 'mit', '💶 Zahlung angekommen / 💶 Rückzahlung / 💶 Zahlung storniert', 'WexShop: Eine Überweisung wurde gebucht oder zurückgezahlt. Barzahlungen lösen keine Push aus. Eine stornierte Buchung meldet die App immer, mit Grund.', 'wer bestellt hat'],
+  ['sh', 'mit', '🔔 Wieder da: …', 'WexShop: Ein ausverkaufter Artikel oder eine Größe ist wieder verfügbar. Je Vormerkung einmal, erst wenn Artikel und Shop offen sind.', 'wer sich dafür vorgemerkt hat'],
   ['sh', 'mit', '🧾 Rechnung …', 'WexShop: Der Shop-Admin hat eine Rechnung erstellt.', 'wer bestellt hat'],
   ['sh', 'adm', '🛍️ Neue Bestellung', 'WexShop: Jemand hat bestellt. Tippen öffnet die Bestellung in der Verwaltung.', 'Shop-Admins und Super-Admin'],
   ['sh', 'adm', '🛍️ Bestellung storniert', 'WexShop: Ein Mitglied hat die eigene Bestellung vor der Bestätigung storniert.', 'Shop-Admins und Super-Admin'],
