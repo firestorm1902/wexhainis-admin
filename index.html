@@ -415,7 +415,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.133.0';
+const APP_VERSION = '1.134.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -438,6 +438,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.134.0", ["Ohne Konto: Zuordnungen kannst du jetzt 30 Tage lang unter „Zuletzt zugeordnet“ rückgängig machen.", "Bei jedem Excel-Export füllt jetzt eine Wespe die Tabelle."]],
   ["1.133.0", ["Ohne Konto: Mit „Zuordnen“ hängst du einen Namen direkt an ein Mitglied oder trägst ihn als Kind bei einem Elternteil ein. Umzüge, Check-ins und Getränke ziehen mit um."]],
   ["1.132.0", ["Mitglieder: Neuer Reiter „Ohne Konto“ zeigt alle Namen aus Umzugslisten und Kinder ohne Konto, mit Umzügen, Getränken und zu wem sie gehören."]],
   ["1.131.0", ["Mitglieder: Die Profilbilder stehen jetzt in der Übersicht und im Mitglied. Antippen zeigt das Bild groß, dort kannst du es auch entfernen. Das gilt dann in allen Apps.", "Handy: Beim Öffnen eines Mitglieds springt die Liste nicht mehr nach oben."]],
@@ -1545,11 +1546,11 @@ function vMembers() {
 
 /* Personen ohne Konto: Namen aus eingelesenen Umzugslisten (uid g_…, noch niemandem zugeordnet) und Kinder ohne Konto (famkids des Elternteils, uid k_<Kennung>
    wie kidId in functions/umzliste.js). Umzüge kommen live aus S.umz; Getränke, Check-ins und Warteliste werden beim Öffnen gelesen (nur diese Personen, 10 Minuten gemerkt). */
-S.of = { q: '', f: '' }; const OH = { t: 0, busy: false, err: false, sc: [], kid: [], ck: [], wait: [] }, OHID = {};
+S.of = { q: '', f: '' }; const OH = { t: 0, busy: false, err: false, sc: [], kid: [], ck: [], wait: [], un: [] }, OHID = {};
 async function ohLoad() {
   if (OH.busy || Date.now() - OH.t < 6e5) return; OH.busy = true; OH.err = false;
   const g = (c, p) => F.getDocs(F.query(F.collection(db, c), F.where('uid', '>=', p + '_'), F.where('uid', '<', p + '`'))).then(docs);
-  try { const [sc, kid, a, b, w] = await Promise.all([g('scans', 'g'), F.getDocs(F.query(F.collection(db, 'scans'), F.where('kid', '>', ''))).then(docs), g('checkins', 'g'), g('checkins', 'k'), F.getDocs(F.collection(db, 'umzWait')).then(docs)]); Object.assign(OH, { sc, kid, ck: a.concat(b), wait: w.flatMap(d => (d.l || []).map(x => ({ ...x, eid: d.eid || d.id }))) }); }
+  try { const [sc, kid, a, b, w, un] = await Promise.all([g('scans', 'g'), F.getDocs(F.query(F.collection(db, 'scans'), F.where('kid', '>', ''))).then(docs), g('checkins', 'g'), g('checkins', 'k'), F.getDocs(F.collection(db, 'umzWait')).then(docs), F.getDocs(F.query(F.collection(db, 'umzUndo'), F.where('t', '>', Date.now() - 30 * 864e5), F.orderBy('t', 'desc'))).then(docs).catch(e => { console.warn('Rückgängig', e); return []; })]); Object.assign(OH, { un, sc, kid, ck: a.concat(b), wait: w.flatMap(d => (d.l || []).map(x => ({ ...x, eid: d.eid || d.id }))) }); }
   catch (e) { OH.err = true; console.error('Ohne Konto', e); }
   OH.t = Date.now(); OH.busy = false; if (S.view === 'ohne') render();
 }
@@ -1584,10 +1585,24 @@ async function ohAssign(id) {
     if ((((S.famK || {})[id] || {}).k || []).length >= KID_MAX) return toast('Bitte zuerst aufräumen: höchstens ' + KID_MAX + ' Kinder je Elternteil.');
     Z.busy = true; S.famN = { p: id, q: '', kid: true }; try { await famKidSave(null, { id: Z.g, name: Z.n }); } finally { Z.busy = false; } if (S.famN) { S.famN = null; return; } return fertig();
   }
-  if (!await ask(Z.n + ' gehört zum Konto von ' + uname(id) + '?\n\nUmzug-Anmeldungen, Check-ins, Getränke und Zahlungen gehen auf dieses Konto über. Das lässt sich nicht rückgängig machen.', 'Zuordnen', false, 'Konto zuordnen')) return;
+  if (!await ask(Z.n + ' gehört zum Konto von ' + uname(id) + '?\n\nUmzug-Anmeldungen, Check-ins, Getränke und Zahlungen gehen auf dieses Konto über. Du kannst das 30 Tage lang rückgängig machen.', 'Zuordnen', false, 'Konto zuordnen')) return;
   Z.busy = true;
   try { await ohCall({ op: 'assign', g: Z.g, uid: id }); logEv('ordnet „' + Z.n + '“ (ohne Konto) dem Konto von ' + famNam(id) + ' zu'); fertig(); toast(Z.n + ' zugeordnet'); }
   catch (e) { Z.busy = false; console.error('Zuordnen', e); toast('Fehler: ' + e.message); }
+}
+// Zuletzt zugeordnet (umzUndo, 30 Tage): Der Server hängt alles wieder an den Namen ohne Konto
+const ohWho = x => x.kid ? 'Kind „' + x.kid + '“ von ' + famNam(x.par) : 'Konto von ' + famNam(x.uid);
+function ohUndoH() {
+  if (!OH.un.length) return ''; const c = (n, a, b) => n ? n + ' ' + (n === 1 ? a : b) : '', len = s => { try { return JSON.parse(s || '[]').length; } catch (e) { return 0; } };
+  return '<details class="card" id="ohUn" data-k="ohun"><summary><b>Zuletzt zugeordnet (' + OH.un.length + ')</b></summary>' + OH.un.map(x => '<div class="todo" data-un="' + esc(x.id) + '"><div class="t"><b>' + esc(x.was || '(ohne Namen)') + '</b> → ' + esc(ohWho(x)) + '<br><small class="mut">' + dtt(x.t) + (x.by ? ' · von ' + esc(famNam(x.by)) : '') + ' · ' + ([c((x.ev || []).length, 'Umzug', 'Umzüge'), c((x.ck || []).length, 'Check-in', 'Check-ins'), c(len(x.sc), 'Getränk', 'Getränke'), c(len(x.pa), 'Zahlung', 'Zahlungen')].filter(Boolean).join(', ')) + '</small></div><button class="btn" data-a="ohUndo" data-id="' + esc(x.id) + '"' + (OH.ub ? ' disabled' : '') + '>' + (OH.ub === x.id ? 'Läuft …' : 'Rückgängig') + '</button></div>').join('') + '<p class="mut" style="font-size:.85rem">Zuordnungen lassen sich 30 Tage lang zurücknehmen.</p></details>';
+}
+async function ohUndo(id) {
+  const x = OH.un.find(u => u.id === id); if (!x || OH.ub) return; if (navigator.onLine === false) return toast('Dafür brauchst du bitte Internet.');
+  if (!await ask('Zuordnung von ' + (x.was || 'diesem Namen') + ' zurücknehmen?\n\nDie übernommenen Umzüge, Check-ins, Getränke und Zahlungen stehen danach wieder unter dem Namen ohne Konto.' + (x.kid ? x.neu ? ' ' + x.kid + ' geht wieder aus der Familie.' : ' ' + x.kid + ' bleibt in der Familie von ' + famNam(x.par) + '.' : '') + ' Was seitdem auf dem Konto neu dazukam oder bezahlt wurde, bleibt dort.', 'Rückgängig', false, 'Zuordnung zurücknehmen')) return;
+  OH.ub = id; render();
+  try { const r = await ohCall({ op: 'undo', id }); logEv('nimmt die Zuordnung von „' + (x.was || '') + '“ zu ' + ohWho(x) + ' zurück'); OH.un = OH.un.filter(u => u.id !== id); toast('Zurückgenommen'); if ((r.miss || []).length) await dialog('Das hat sich seit der Zuordnung geändert und konnte nicht ganz zurück:\n\n' + r.miss.join('\n'), ['OK'], { title: 'Fast alles zurückgenommen' }); }
+  catch (e) { console.error('Rückgängig', e); toast('Fehler: ' + e.message); }
+  OH.ub = ''; OH.t = 0; render();
 }
 async function ohBack(p, n) {   // Kind hat noch Anmeldungen, fehlt aber in der Familie
   const L = ((S.famK || {})[p] || {}).k || []; if (L.includes(n)) return; if (L.length >= KID_MAX) return toast('Bitte zuerst aufräumen: höchstens ' + KID_MAX + ' Kinder je Elternteil.');
@@ -1606,7 +1621,7 @@ function vOhne() {
   return '<h1>Mitglieder</h1>' + subTabs() + '<p class="sub mut">Personen ohne eigenes Konto: Namen aus eingelesenen Umzugslisten und Kinder, die ein Elternteil eingetragen hat.</p><div>' +
     '<input type="search" id="ohQ" placeholder="Name oder Elternteil" autocomplete="off" style="width:100%" value="' + esc(f.q) + '"><div class="hseg subv" id="ohS" role="group" aria-label="Zuordnung">' + seg('', 'Alle') + seg('no', 'Nicht zugeordnet') + seg('yes', 'Zugeordnet') + '</div>' +
     (OH.err ? '<p class="warnTxt">Getränke, Check-ins und Warteliste konnten nicht geladen werden.</p>' : !OH.t || wait ? '<p class="mut">Wird geladen …</p>' : '') +
-    (V.length ? '<div class="card" id="ohL">' + V.map(row).join('') + '</div>' : OH.t && !wait ? '<div class="card empty">' + (L.length ? 'Keine Treffer.' : 'Gerade gibt es niemanden ohne Konto.') + '</div>' : '') + '</div>';
+    (V.length ? '<div class="card" id="ohL">' + V.map(row).join('') + '</div>' : OH.t && !wait ? '<div class="card empty">' + (L.length ? 'Keine Treffer.' : 'Gerade gibt es niemanden ohne Konto.') + '</div>' : '') + ohUndoH() + '</div>';
 }
 /* Zugriffe: Apps wählen, Personen wählen (alle oder einzelne), geben oder entziehen.
    Neue App: Eintrag in AC_APPS ergänzen (has = hat Zugriff, on/off = Felder in users/{uid}, role = Rolle in der App). opt = Einstellung statt App: nicht in „Alle Apps“, auch für sich selbst abschaltbar).
@@ -2016,7 +2031,7 @@ async function famKidSave(n, g) {   // g = Person ohne Konto aus einer Liste, so
   } catch (e) { N.busy = false; return famErr(e); }
   if (!g) return toast(n + ' hinzugefügt');
   try {
-    await ohCall({ op: 'assign', g: g.id, par: p, kid: n }); toast(n + (add ? ' hinzugefügt' : ' zugeordnet'));
+    await ohCall({ op: 'assign', g: g.id, par: p, kid: n, neu: add }); toast(n + (add ? ' hinzugefügt' : ' zugeordnet'));
   } catch (e) { console.error('Kind zuordnen', e); toast('Fehler: ' + (add ? n + ' ist eingetragen, aber die' : 'Die') + ' Umzug-Anmeldungen wurden nicht übernommen. Wähle den Namen später noch einmal aus.'); }
 }
 async function famKidDel(p, n) {
@@ -3422,11 +3437,14 @@ function renderDrawer() {
 }
 
 /* ---------- Excel ---------- */
+const xlsW = (fn, text) => window.wexXls ? wexXls(fn, text) : fn(async () => {});   // Lade-Wespe bei jedem Excel-Export (Kern)
 function xls(name, sheets) {
   if (!window.XLSX) return toast('Excel-Bibliothek nicht geladen.');
+  return xlsW(async bereit => {
   const wb = XLSX.utils.book_new();
   sheets.forEach(([n, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), n));
-  XLSX.writeFile(wb, name + '_' + todayISO() + '.xlsx');
+  await bereit(); XLSX.writeFile(wb, name + '_' + todayISO() + '.xlsx');
+  }).catch(e => { console.error('Excel', e); toast('Fehler: Excel konnte nicht erstellt werden.'); });
 }
 
 /* ---------- Ereignisse ---------- */
@@ -3966,6 +3984,7 @@ document.addEventListener('click', async e => {
   if (a === 'ohZu') { const b = e.target.closest('[data-n]'); S.ohZ = { g: id, n: b.dataset.n, kid: false, q: '' }; render(); const P = $('ohP'); if (P) P.scrollIntoView({ block: 'center' }); return; }
   if (a === 'ohKid') { if (S.ohZ) S.ohZ.kid = !!e.target.closest('[data-f]').dataset.f; return render(); }
   if (a === 'ohStop') { S.ohZ = null; return render(); }
+  if (a === 'ohUndo') return ohUndo(id);
   if (a === 'ohTo') return ohAssign(id);
   if (a === 'ohBack') return ohBack(id, e.target.closest('[data-n]').dataset.n);
   if (a === 'ohF') { S.of.f = e.target.closest('[data-f]').dataset.f; return render(); }
