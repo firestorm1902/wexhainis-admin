@@ -79,7 +79,7 @@ main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1300px}
 .chg{border-top:1px solid var(--line);padding:6px 0;text-align:left}.chg summary{cursor:pointer;padding:4px 0}.chg ul{margin:4px 0 6px;padding-left:20px;font-size:.9rem}#mT:has(.clv){max-height:60vh;overflow:auto;text-align:left}
 .todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}.todo:first-of-type{border-top:0}
 .todo .t{flex:1;min-width:200px}
-.famB{display:flex;gap:8px}#famPL{max-height:300px;overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:10px}.famP{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.famP:first-child{border-top:0}.famP[hidden]{display:none}
+#famN{scroll-margin-top:140px}.famB{display:flex;gap:8px}#famPL{max-height:300px;overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:10px}.famP{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.famP:first-child{border-top:0}.famP[hidden]{display:none}
 .rsH{margin:16px 0 8px;font-size:1rem}.rsS{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.rsS button{margin:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;font:inherit;color:var(--ink);cursor:pointer}.rsS button.on{border-color:var(--wy);box-shadow:inset 0 0 0 1px var(--wy);background:var(--wy2)}.rsS b,.rsS small{display:block}.rsS small{margin-top:3px;line-height:1.4}.rsL label.off{cursor:default}.rsL label.off b{opacity:.6}
 .rsL label{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}.rsL label:first-child{border-top:0}.rsL span{flex:1;min-width:0}.rsL b,.rsL small{display:block}.rsL small{margin-top:2px;line-height:1.4}.rsL small span{display:inline}.rsL input{width:22px;height:22px;flex:none;margin:0}.rsL em{font-style:normal;font-variant-numeric:tabular-nums}
 .btn{font:inherit;font-size:.85rem;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:6px 11px;cursor:pointer;white-space:nowrap}
@@ -413,7 +413,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.126.1';
+const APP_VERSION = '1.127.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -436,6 +436,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.127.0", ["Familien: „+ Kind ohne Konto“ hat jetzt eine Suche. Sie zeigt die Namen ohne Konto aus eingelesenen Umzugslisten, die Anmeldungen gehen auf das Kind über."]],
   ["1.126.1", ["Push-Liste: neue Shop-Nachricht „Wieder da“ für vorgemerkte Artikel."]],
   ["1.126.0", ["Neue Seite „Familien“ (unter Abrechnung): alle Familien, Kinder ohne Konto und offene Einladungen auf einen Blick.", "Du kannst Personen selbst zuordnen, Limits setzen, Kinder ohne Konto eintragen und entfernen. Beide Seiten bekommen eine Nachricht."]],
   ["1.125.0", ["Mitglied öffnen: Die Mitgliedsnummer kannst du jetzt eintragen, ändern und entfernen. Hat schon jemand anderes die Nummer, fragt die App vorher nach."]],
@@ -1836,7 +1837,7 @@ function vFam() {
   let h = '<h1>Familien</h1><p class="sub mut">Eine Person bezahlt die Getränke für alle. Kinder ohne Konto gelten für Getränke und Umzüge. Mitglieder verwalten ihre Familie selbst auf der Startseite von WexApps, du kannst sie hier auch direkt zuordnen.</p>';
   h += '<div class="bar">' + (S.famN ? '' : '<button class="btn pri" data-a="famNew">+ Zuordnen</button>') + (R ? '' : '<button class="btn" data-a="kasseCalc"' + (S.kasseBusy ? ' disabled' : '') + '>' + (S.kasseBusy ? 'Rechne …' : 'Offene Beträge zeigen') + '</button>') + '<button class="btn" data-a="xlsFam">Excel</button></div>';
   h += '<div>';   // eigener Rahmen: autoColl() soll Auswahl und Familien nicht einklappen
-  if (S.famN) h += famPick();
+  if (S.famN) h += S.famN.kid ? famKidPick() : famPick();
   if (ps.length || inv.length) h += '<p class="mut" id="famSum">' + [ps.length + (ps.length === 1 ? ' Familie' : ' Familien'), all.filter(f => f.st === 'ok').length + (all.filter(f => f.st === 'ok').length === 1 ? ' wird' : ' werden') + ' mitbezahlt', nK + (nK === 1 ? ' Kind' : ' Kinder') + ' ohne Konto', inv.length + ' offene Einladung' + (inv.length === 1 ? '' : 'en')].join(' · ') + '</p>';
   if (inv.length) h += '<div class="card"><h2>Offene Einladungen</h2>' + inv.map(f => '<div class="todo"><div class="t">' + famBtn(f.payer) + ' lädt ' + famBtn(f.id) + ' ein <span class="mut">· ' + dt(f.t) + '</span></div><button class="btn" data-a="famDel" data-id="' + esc(f.id) + '">Zurückziehen</button></div>').join('') + '</div>';
   h += ps.map(p => {
@@ -1849,7 +1850,7 @@ function vFam() {
   if (old.length) h += '<details class="card" data-k="famold"><summary><b>Abgelehnt oder verlassen (' + old.length + ')</b></summary>' + old.map(f => '<div class="todo"><div class="t">' + famBtn(f.id) + (f.st === 'no' ? ' hat die Einladung von ' : ' hat die Familie von ') + famBtn(f.payer) + (f.st === 'no' ? ' abgelehnt' : ' verlassen') + ' <span class="mut">· ' + dt(f.at || f.t) + '</span></div></div>').join('') + '</details>';
   return h + '</div>';
 }
-document.addEventListener('input', e => { if (e.target && e.target.id === 'famQ' && S.famN) { S.famN.q = e.target.value; const q = S.famN.q.trim().toLowerCase(); document.querySelectorAll('#famPL .famP').forEach(b => { b.hidden = !!q && !b.dataset.n.includes(q); }); } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'famQ' && S.famN) { S.famN.q = e.target.value; const q = S.famN.q.trim().toLowerCase(); document.querySelectorAll('#famPL .famP[data-n]').forEach(b => { b.hidden = !!q && !b.dataset.n.includes(q); }); const nb = $('famNew1'); if (nb) { nb.textContent = famNewTx(S.famN.q); nb.hidden = !nb.textContent; } } });
 const famErr = e => { console.error('Familie', e); toast('Fehler: ' + (e.code === 'permission-denied' ? 'Nicht möglich. Vielleicht hat sich gerade etwas geändert.' : e.code || e.message)); };
 async function famSet(id) {
   const N = S.famN, p = N && N.p; if (!N) return;
@@ -1872,12 +1873,40 @@ async function famLim(id) {
     try { await F.updateDoc(F.doc(db, 'fam', id), { lim: t ? n : F.deleteField() }); logEv(famNam(id) + ': Familien-Limit ' + (t ? eur(n) : 'entfernt')); toast(t ? 'Limit gespeichert' : 'Limit entfernt'); } catch (e) { famErr(e); } return;
   }
 }
-async function famKidAdd(p) {
-  const L = ((S.famK || {})[p] || {}).k || []; if (L.length >= KID_MAX) return toast('Höchstens ' + KID_MAX + ' Kinder.');
-  const x = await dialog('Vorname des Kindes. ' + famNam(p) + ' bucht dann Getränke für das Kind auf das eigene Konto (kein Alkohol) und meldet es bei Umzügen an.', ['Hinzufügen', 'Abbrechen'], { input: '', placeholder: 'Vorname', title: 'Kind ohne Konto' }); if (x.i !== 0) return;
-  const n = String(x.v || '').replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim(); if (!n || !/\p{L}/u.test(n)) return toast('Bitte einen Vornamen eingeben.');
-  if (L.some(k => k.toLowerCase() === n.toLowerCase())) return toast(n + ' gibt es schon.');
-  try { await F.setDoc(F.doc(db, 'famkids', p), { k: L.concat(n), t: Date.now() }); logEv('trägt ein Kind ohne Konto bei ' + famNam(p) + ' ein'); toast(n + ' hinzugefügt'); } catch (e) { famErr(e); }
+/* Kind ohne Konto: Suche über die Namen ohne Konto aus eingelesenen Umzugslisten (uid g_…), sonst neuer Vorname. Bei einem Treffer
+   hängt der Server die Umzug-Anmeldungen an das Kind (umzListe, op assign), sonst stünde es doppelt auf der Liste. */
+const famGuests = () => { const M = {}; ((S.umz || {}).seat || []).concat((S.umz || {}).self || []).forEach(x => { if (String(x.uid).startsWith('g_')) (M[x.uid] = M[x.uid] || { id: x.uid, name: x.name, ev: new Set() }).ev.add(x.eid); }); return Object.values(M).sort((a, b) => a.name.localeCompare(b.name, 'de')); };
+const famKidN = v => String(v || '').replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim();
+const famNewTx = q => { const n = famKidN(q); return n && /\p{L}/u.test(n) ? '+ „' + n + '“ neu eintragen' : ''; };
+function famKidPick() {
+  const N = S.famN, G = famGuests(), q = N.q.trim().toLowerCase(), nt = famNewTx(N.q);
+  return '<div class="card" id="famN"><h2>Kind ohne Konto bei ' + esc(famNam(N.p)) + '</h2><input type="search" id="famQ" placeholder="Name suchen oder neuen Vornamen eingeben" autocomplete="off" maxlength="60" style="width:100%" value="' + esc(N.q) + '"><div id="famPL">' +
+    '<button type="button" class="famP" id="famNew1" data-a="famKidNew"' + (nt ? '' : ' hidden') + '>' + esc(nt) + '</button>' +
+    G.map(g => '<button type="button" class="famP" data-a="famKidG" data-id="' + esc(g.id) + '" data-n="' + esc(g.name.toLowerCase()) + '"' + (q && !g.name.toLowerCase().includes(q) ? ' hidden' : '') + '>' + esc(g.name) + '<br><small class="mut">ohne Konto · ' + g.ev.size + (g.ev.size === 1 ? ' Termin' : ' Termine') + '</small></button>').join('') + '</div>' +
+    '<p class="mut" style="font-size:.85rem">' + (G.length ? 'In der Liste stehen Namen ohne Konto aus eingelesenen Umzugslisten. Deren Anmeldungen gehen auf das Kind über. ' : 'Gerade gibt es keine Namen ohne Konto aus eingelesenen Umzugslisten. ') + esc(famNam(N.p)) + ' bucht dann Getränke für das Kind auf das eigene Konto (kein Alkohol) und meldet es bei Umzügen an.</p><div class="bar"><button class="btn" data-a="famStop">Abbrechen</button></div></div>';
+}
+function famKidAdd(p) {
+  if ((((S.famK || {})[p] || {}).k || []).length >= KID_MAX) return toast('Höchstens ' + KID_MAX + ' Kinder.');
+  S.famN = { p, q: '', kid: true }; render(); setTimeout(() => { const c = $('famN'); if (c) c.scrollIntoView({ block: 'start' }); if ($('famQ')) $('famQ').focus({ preventScroll: true }); }, 60);
+}
+async function famKidSave(n, g) {   // g = Person ohne Konto aus einer Liste, sonst null
+  const N = S.famN; if (!N || !N.kid || N.busy) return; const p = N.p, L = ((S.famK || {})[p] || {}).k || [], same = x => L.find(k => k.toLowerCase() === x.toLowerCase()); let add = true;
+  if (g) {
+    const w = g.name.split(' '), first = famKidN(w.length > 1 ? w.slice(0, -1).join(' ') : g.name), old = same(first); n = first;
+    if (old) { const x = await dialog('Bei ' + famNam(p) + ' steht schon „' + old + '“. Ist das ' + g.name + ' aus der Liste?', ['Ja, zuordnen', 'Nein, neues Kind', 'Abbrechen'], { title: 'Dasselbe Kind?' }); if (x.i !== 0 && x.i !== 1) return; if (x.i === 0) { n = old; add = false; } else n = famKidN(g.name); }
+    else if (!await ask(g.name + ' als Kind „' + n + '“ bei ' + famNam(p) + ' eintragen?\n\nDie Anmeldungen aus den Umzugslisten gehen auf das Kind über.', 'Eintragen', false, 'Kind ohne Konto')) return;
+  }
+  if (!n || !/\p{L}/u.test(n)) return toast('Bitte einen Vornamen eingeben.'); if (add && same(n)) return toast(n + ' gibt es schon.'); if (add && L.length >= KID_MAX) return toast('Höchstens ' + KID_MAX + ' Kinder.');
+  N.busy = true;
+  try {
+    if (add) await F.setDoc(F.doc(db, 'famkids', p), { k: L.concat(n), t: Date.now() });
+    logEv((add ? 'trägt ein Kind ohne Konto bei ' : 'ordnet Umzug-Anmeldungen einem Kind zu bei ') + famNam(p) + (add ? ' ein' : '')); S.famN = null; render();
+  } catch (e) { N.busy = false; return famErr(e); }
+  if (!g) return toast(n + ' hinzugefügt');
+  try {
+    const r = await fetch('https://europe-west3-' + firebaseConfig.projectId + '.cloudfunctions.net/umzListe', { method: 'POST', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'assign', g: g.id, par: p, kid: n }) }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status); toast(n + (add ? ' hinzugefügt' : ' zugeordnet'));
+  } catch (e) { console.error('Kind zuordnen', e); toast('Fehler: ' + (add ? n + ' ist eingetragen, aber die' : 'Die') + ' Umzug-Anmeldungen wurden nicht übernommen. Wähle den Namen später noch einmal aus.'); }
 }
 async function famKidDel(p, n) {
   const L = ((S.famK || {})[p] || {}).k || []; if (!L.includes(n)) return;
@@ -3794,6 +3823,8 @@ document.addEventListener('click', async e => {
   if (a === 'famDel') return famDel(id);
   if (a === 'famLim') return famLim(id);
   if (a === 'famKidAdd') return famKidAdd(id);
+  if (a === 'famKidNew') return famKidSave(famKidN((S.famN || {}).q), null);
+  if (a === 'famKidG') { const g = famGuests().find(x => x.id === id); return g && famKidSave('', g); }
   if (a === 'famKidDel') return famKidDel(id, b.dataset.k);
   if (a === 'xlsFam') return xlsFam();
   if (a === 'xlsKasse') return xls('Kasse', [
