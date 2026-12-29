@@ -416,7 +416,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.137.1';
+const APP_VERSION = '1.138.0';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -439,6 +439,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.138.0", ["Ohne Konto: Mit „Ändern“ berichtigst du Namen aus Umzugslisten oder führst doppelte Namen zusammen. Umzüge, Check-ins, Getränke und Zahlungen ziehen mit um, 30 Tage lang rücknehmbar."]],
   ["1.137.1", ["We(x) Chat: Beschreibung der Snaps ergänzt (einmal wiederholen durch Gedrückthalten). Kosten unverändert."]],
   ["1.137.0", ["Kassenzettel aus der Getränke-App: offene stehen auf der Übersicht, die letzten unter „Kasse“ und im Excel.", "Backup und Zurücksetzen umfassen die Kassenzettel mit Fotos."]],
   ["1.136.0", ["Musik: Personen für die Spotify-Fernbedienung lassen sich jetzt suchen. Knöpfe mit Link haben ihren Text wieder in der Mitte."]],
@@ -1579,7 +1580,34 @@ function ohList() {
 const ohU = () => { const Z = S.ohZ, W = ohNorm(Z.n).split(' ').filter(w => w.length > 2), like = u => W.some(w => ohNorm(u.name).split(' ').includes(w)) ? 0 : 1;
   return userList().filter(u => !u.deleted && !u.pending && !(Z.kid && u.minor)).sort((a, b) => like(a) - like(b) || String(a.name || '').localeCompare(String(b.name || ''), 'de')); };
 const ohKey = u => (String(u.name || '') + ' ' + (u.mnr || '')).toLowerCase();
+// Ändern (S.ohZ.ed): Schreibweise berichtigen oder doppelte Namen zusammenführen (umzListe, op rename). Die ähnlichsten Namen stehen oben
+const ohSim = (a, b) => { let r = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(r[j] + 1, q[j - 1] + 1, r[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); r = q; } return 1 - r[b.length] / Math.max(a.length, b.length, 1); };
+const ohTer = x => { const n = new Set(x.um.map(u => u.eid)).size; return n + (n === 1 ? ' Termin' : ' Termine'); };
+function ohEdit() {
+  const Z = S.ohZ, q = Z.q.trim().toLowerCase(), L = ohList().L.filter(x => /^g_/.test(x.id) && x.id !== Z.g).map(x => ({ x, s: ohSim(ohNorm(x.name), ohNorm(Z.n)) })).sort((a, b) => (b.s > .6 ? b.s : 0) - (a.s > .6 ? a.s : 0) || a.x.name.localeCompare(b.x.name, 'de'));
+  return '<div id="ohP" style="flex-basis:100%"><label for="ohN"><b>Name</b></label><input type="text" id="ohN" maxlength="60" autocomplete="off" autocapitalize="words" style="width:100%" value="' + esc(Z.v) + '"><button class="btn pri" data-a="ohSave" style="margin:8px 0 14px">Name speichern</button>' +
+    (L.length ? '<div><b>Oder zusammenführen mit</b><br><small class="mut">Für doppelte Namen. Der Name, den du antippst, bleibt.</small></div>' + (L.length > 6 ? '<input type="search" id="ohPQ" aria-label="Name suchen" placeholder="Name suchen" autocomplete="off" style="width:100%;margin-top:8px" value="' + esc(Z.q) + '">' : '') + '<div id="ohPL" class="ohPL">' + L.map(({ x, s }) => '<button type="button" class="famP" data-a="ohMerge" data-id="' + esc(x.id) + '" data-n="' + esc(x.name.toLowerCase()) + '"' + (q && !x.name.toLowerCase().includes(q) ? ' hidden' : '') + '>' + esc(x.name) + ' <small class="mut">· ' + ohTer(x) + (s > .6 ? ' · ähnlich' : '') + '</small></button>').join('') + '</div>' : '') + '<button class="btn" data-a="ohStop">Abbrechen</button></div>';
+}
+document.addEventListener('input', e => { if (e.target.id === 'ohN' && S.ohZ) S.ohZ.v = e.target.value; });
+document.addEventListener('keydown', e => { if (e.target.id === 'ohN' && e.key === 'Enter') { e.preventDefault(); ohRename(); } });
+async function ohRename(to) {
+  const Z = S.ohZ; if (!Z || Z.busy) return; if (navigator.onLine === false) return toast('Zum Ändern brauchst du bitte Internet.');
+  const L = ohList().L, me = L.find(x => x.id === Z.g), n = String(Z.v || '').replace(/\s+/g, ' ').trim();
+  if (!to) {
+    if (!/^[\p{L}][\p{L}\p{M}'’. -]{1,58}$/u.test(n) || !ohNorm(n)) return toast('Bitte einen Namen aus Buchstaben eingeben.'); if (n === Z.n) return toast('Der Name ist unverändert.');
+    const d = ohNorm(n) !== ohNorm(Z.n) && L.find(x => /^g_/.test(x.id) && x.id !== Z.g && ohNorm(x.name) === ohNorm(n)); if (d) to = d.id;   // gibt es schon: zusammenführen
+  }
+  const T = to && L.find(x => x.id === to); if (to && (!T || !me)) return;
+  if (T) {
+    const both = me.um.filter(u => T.um.some(v => v.eid === u.eid)), ev = Object.fromEntries(((S.umz || {}).ev || []).map(e => [e.id, e.title]));
+    if (!await ask('„' + Z.n + '“ und „' + T.name + '“ sind dieselbe Person?\n\nUmzüge, Check-ins, Getränke und Zahlungen stehen danach unter „' + T.name + '“.' + (both.length ? '\n\nBeide stehen bei: ' + both.map(u => ev[u.eid] || 'Gelöschter Termin').join(', ') + '. Dort zählt nur ein Eintrag, und zwar der von „' + T.name + '“. Ein doppelter Busplatz wird frei.' : '') + '\n\nDu kannst das 30 Tage lang rückgängig machen.', 'Übernehmen', false, 'Namen zusammenführen')) return;
+  }
+  Z.busy = true;
+  try { const r = await ohCall(T ? { op: 'rename', g: Z.g, to } : { op: 'rename', g: Z.g, name: n }); logEv(T ? 'führt „' + Z.n + '“ mit „' + r.name + '“ zusammen (ohne Konto)' : 'ändert den Namen „' + Z.n + '“ (ohne Konto) in „' + r.name + '“'); S.ohZ = null; OH.t = 0; render(); toast(T ? 'Zusammengeführt: ' + r.name : 'Gespeichert: ' + r.name); }
+  catch (e) { Z.busy = false; console.error('Name ändern', e); toast('Fehler: ' + e.message); }
+}
 function ohPick() {
+  if (S.ohZ.ed) return ohEdit();
   const Z = S.ohZ, q = Z.q.trim().toLowerCase(), b = (k, t) => '<button type="button" data-a="ohKid" data-f="' + k + '" class="' + (!!Z.kid === !!k ? 'on' : '') + '" aria-pressed="' + (!!Z.kid === !!k) + '">' + t + '</button>';
   return '<div id="ohP" style="flex-basis:100%"><div class="hseg subv" role="group" aria-label="Art der Zuordnung">' + b('', 'Ist dieses Mitglied') + b('1', 'Ist Kind von') + '</div><input type="search" id="ohPQ" placeholder="' + (Z.kid ? 'Elternteil suchen' : 'Mitglied suchen') + '" autocomplete="off" style="width:100%" value="' + esc(Z.q) + '"><div id="ohPL" class="ohPL">' +
     ohU().map(u => '<button type="button" class="famP" data-a="ohTo" data-id="' + esc(u.id) + '" data-n="' + esc(ohKey(u)) + '"' + (q && !ohKey(u).includes(q) ? ' hidden' : '') + '>' + esc(uname(u.id)) + '</button>').join('') + '</div><button class="btn" data-a="ohStop">Abbrechen</button></div>';
@@ -1598,14 +1626,14 @@ async function ohAssign(id) {
   catch (e) { Z.busy = false; console.error('Zuordnen', e); toast('Fehler: ' + e.message); }
 }
 // Zuletzt zugeordnet (umzUndo, 30 Tage): Der Server hängt alles wieder an den Namen ohne Konto
-const ohWho = x => x.kid ? 'Kind „' + x.kid + '“ von ' + famNam(x.par) : 'Konto von ' + famNam(x.uid);
+const ohWho = x => /^g_/.test(x.uid || '') ? '„' + x.pn + '“' : x.kid ? 'Kind „' + x.kid + '“ von ' + famNam(x.par) : 'Konto von ' + famNam(x.uid);
 function ohUndoH() {
   if (!OH.un.length) return ''; const c = (n, a, b) => n ? n + ' ' + (n === 1 ? a : b) : '', len = s => { try { return JSON.parse(s || '[]').length; } catch (e) { return 0; } };
-  return '<details class="card" id="ohUn" data-k="ohun"><summary><b>Zuletzt zugeordnet (' + OH.un.length + ')</b></summary>' + OH.un.map(x => '<div class="todo" data-un="' + esc(x.id) + '"><div class="t"><b>' + esc(x.was || '(ohne Namen)') + '</b> → ' + esc(ohWho(x)) + '<br><small class="mut">' + dtt(x.t) + (x.by ? ' · von ' + esc(famNam(x.by)) : '') + ' · ' + ([c((x.ev || []).length, 'Umzug', 'Umzüge'), c((x.ck || []).length, 'Check-in', 'Check-ins'), c(len(x.sc), 'Getränk', 'Getränke'), c(len(x.pa), 'Zahlung', 'Zahlungen')].filter(Boolean).join(', ')) + '</small></div><button class="btn" data-a="ohUndo" data-id="' + esc(x.id) + '"' + (OH.ub ? ' disabled' : '') + '>' + (OH.ub === x.id ? 'Läuft …' : 'Rückgängig') + '</button></div>').join('') + '<p class="mut" style="font-size:.85rem">Zuordnungen lassen sich 30 Tage lang zurücknehmen.</p></details>';
+  return '<details class="card" id="ohUn" data-k="ohun"><summary><b>Zuletzt geändert (' + OH.un.length + ')</b></summary>' + OH.un.map(x => '<div class="todo" data-un="' + esc(x.id) + '"><div class="t"><b>' + esc(x.was || '(ohne Namen)') + '</b> → ' + esc(ohWho(x)) + '<br><small class="mut">' + dtt(x.t) + (x.by ? ' · von ' + esc(famNam(x.by)) : '') + ' · ' + ([c((x.ev || []).length, 'Umzug', 'Umzüge'), c((x.ck || []).length, 'Check-in', 'Check-ins'), c(len(x.sc), 'Getränk', 'Getränke'), c(len(x.pa), 'Zahlung', 'Zahlungen')].filter(Boolean).join(', ')) + '</small></div><button class="btn" data-a="ohUndo" data-id="' + esc(x.id) + '"' + (OH.ub ? ' disabled' : '') + '>' + (OH.ub === x.id ? 'Läuft …' : 'Rückgängig') + '</button></div>').join('') + '<p class="mut" style="font-size:.85rem">Zuordnungen und geänderte Namen lassen sich 30 Tage lang zurücknehmen.</p></details>';
 }
 async function ohUndo(id) {
   const x = OH.un.find(u => u.id === id); if (!x || OH.ub) return; if (navigator.onLine === false) return toast('Dafür brauchst du bitte Internet.');
-  if (!await ask('Zuordnung von ' + (x.was || 'diesem Namen') + ' zurücknehmen?\n\nDie übernommenen Umzüge, Check-ins, Getränke und Zahlungen stehen danach wieder unter dem Namen ohne Konto.' + (x.kid ? x.neu ? ' ' + x.kid + ' geht wieder aus der Familie.' : ' ' + x.kid + ' bleibt in der Familie von ' + famNam(x.par) + '.' : '') + ' Was seitdem auf dem Konto neu dazukam oder bezahlt wurde, bleibt dort.', 'Rückgängig', false, 'Zuordnung zurücknehmen')) return;
+  if (!await ask((/^g_/.test(x.uid) ? 'Änderung von ' : 'Zuordnung von ') + (x.was || 'diesem Namen') + ' zurücknehmen?\n\nDie übernommenen Umzüge, Check-ins, Getränke und Zahlungen stehen danach wieder unter ' + (/^g_/.test(x.uid) ? 'dem alten Namen' : 'dem Namen ohne Konto') + '.' + (x.kid ? x.neu ? ' ' + x.kid + ' geht wieder aus der Familie.' : ' ' + x.kid + ' bleibt in der Familie von ' + famNam(x.par) + '.' : '') + ' Was seitdem ' + (/^g_/.test(x.uid) ? 'unter dem neuen Namen' : 'auf dem Konto') + ' neu dazukam oder bezahlt wurde, bleibt dort.', 'Rückgängig', false, /^g_/.test(x.uid) ? 'Änderung zurücknehmen' : 'Zuordnung zurücknehmen')) return;
   OH.ub = id; render();
   try { const r = await ohCall({ op: 'undo', id }); logEv('nimmt die Zuordnung von „' + (x.was || '') + '“ zu ' + ohWho(x) + ' zurück'); OH.un = OH.un.filter(u => u.id !== id); toast('Zurückgenommen'); if ((r.miss || []).length) await dialog('Das hat sich seit der Zuordnung geändert und konnte nicht ganz zurück:\n\n' + r.miss.join('\n'), ['OK'], { title: 'Fast alles zurückgenommen' }); }
   catch (e) { console.error('Rückgängig', e); toast('Fehler: ' + e.message); }
@@ -1624,7 +1652,7 @@ function vOhne() {
     const zu = x.fam ? 'Kind von ' + famBtn(x.par) : x.id[0] === 'k' ? 'War Kind von ' + (S.users[x.par] ? famBtn(x.par) : esc(par(x) || '(unbekannt)')) + ', steht nicht mehr in der Familie' : 'Name aus einer Umzugsliste';
     const ge = [x.dr ? x.dr + (x.dr === 1 ? ' Getränk' : ' Getränke') + (x.id[0] === 'k' ? ' (auf das Konto des Elternteils)' : '') : '', x.id[0] === 'g' && (x.cost || x.paid) ? (open > 0.004 ? 'offen ' + eur(open) : 'bezahlt') : '', x.ck ? x.ck + (x.ck === 1 ? ' Check-in' : ' Check-ins') + ' im Bus' : ''].filter(Boolean).join(' · ');
     return '<div class="todo" data-oh="' + esc(x.id) + '"><div class="t"><b>' + esc(x.name || '(ohne Namen)') + '</b> <span class="tag ' + (x.fam ? 'ok">zugeordnet' : 'warn">nicht zugeordnet') + '</span><br><small>' + zu + '</small>' + (ge ? '<br><small class="mut">Getränke: ' + ge + '</small>' : '') +
-      (U.length ? '<details data-k="oh' + esc(x.id) + '"><summary><small>Umzug: ' + U.length + (U.length === 1 ? ' Termin' : ' Termine') + '</small></summary>' + U.map(u => '<div><small>' + (u.e ? esc(u.e.title) + ' · ' + esc(String(u.e.date || '').split('-').reverse().join('.')) : 'Gelöschter Termin') + ' · ' + u.t + '</small></div>').join('') + '</details>' : '') + '</div>' + (S.ohZ && S.ohZ.g === x.id ? ohPick() : /^g_/.test(x.id) ? '<button class="btn" data-a="ohZu" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" aria-label="' + esc(x.name) + ' zuordnen">Zuordnen</button>' : !x.fam && S.users[x.par] && !S.users[x.par].deleted ? '<button class="btn" data-a="ohBack" data-id="' + esc(x.par) + '" data-n="' + esc(x.name) + '">Wieder eintragen</button>' : '') + '</div>'; };
+      (U.length ? '<details data-k="oh' + esc(x.id) + '"><summary><small>Umzug: ' + U.length + (U.length === 1 ? ' Termin' : ' Termine') + '</small></summary>' + U.map(u => '<div><small>' + (u.e ? esc(u.e.title) + ' · ' + esc(String(u.e.date || '').split('-').reverse().join('.')) : 'Gelöschter Termin') + ' · ' + u.t + '</small></div>').join('') + '</details>' : '') + '</div>' + (S.ohZ && S.ohZ.g === x.id ? ohPick() : /^g_/.test(x.id) ? '<div style="display:grid;gap:8px"><button class="btn" data-a="ohZu" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" aria-label="' + esc(x.name) + ' zuordnen">Zuordnen</button><button class="btn" data-a="ohEd" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" aria-label="' + esc(x.name) + ' ändern oder zusammenführen">Ändern</button></div>' : !x.fam && S.users[x.par] && !S.users[x.par].deleted ? '<button class="btn" data-a="ohBack" data-id="' + esc(x.par) + '" data-n="' + esc(x.name) + '">Wieder eintragen</button>' : '') + '</div>'; };
   return '<h1>Mitglieder</h1>' + subTabs() + '<p class="sub mut">Personen ohne eigenes Konto: Namen aus eingelesenen Umzugslisten und Kinder, die ein Elternteil eingetragen hat.</p><div>' +
     '<input type="search" id="ohQ" placeholder="Name oder Elternteil" autocomplete="off" style="width:100%" value="' + esc(f.q) + '"><div class="hseg subv" id="ohS" role="group" aria-label="Zuordnung">' + seg('', 'Alle') + seg('no', 'Nicht zugeordnet') + seg('yes', 'Zugeordnet') + '</div>' +
     (OH.err ? '<p class="warnTxt">Getränke, Check-ins und Warteliste konnten nicht geladen werden.</p>' : !OH.t || wait ? '<p class="mut">Wird geladen …</p>' : '') +
@@ -4023,6 +4051,9 @@ document.addEventListener('click', async e => {
     ['Zahlungen', S.shop.pays.slice().sort((x, y) => x.t - y.t).map(p => ({ Datum: dt(p.t), Bestellung: p.nr, Name: p.name, Betrag: +p.amt || 0, Art: p.how === 'bank' ? 'Überweisung' : 'bar', Kommentar: p.c || '', 'Gebucht von': p.byName || '', 'Gebucht am': dtt(p.at), Status: p.void ? 'STORNIERT von ' + (p.void.byName || '?') + ' am ' + dtt(p.void.t) + ' – ' + (p.void.why || '') : '' }))],
     ['Rechnungen', S.shop.inv.slice().sort((x, y) => x.t - y.t).map(i => ({ Nummer: i.nr, Art: i.kind === 'x' ? 'Stornorechnung' : 'Rechnung', Datum: dt(i.t), Bestellung: i.ord, Name: i.name, Summe: +i.sum || 0, Von: i.byName || '' }))]]);
   if (a === 'ohZu') { const b = e.target.closest('[data-n]'); S.ohZ = { g: id, n: b.dataset.n, kid: false, q: '' }; render(); const P = $('ohP'); if (P) P.scrollIntoView({ block: 'center' }); return; }
+  if (a === 'ohEd') { const n = e.target.closest('[data-n]').dataset.n; S.ohZ = { g: id, n, v: n, ed: true, q: '' }; render(); const P = $('ohP'); if (P) P.scrollIntoView({ block: 'center' }); return; }
+  if (a === 'ohSave') return ohRename();
+  if (a === 'ohMerge') return ohRename(id);
   if (a === 'ohKid') { if (S.ohZ) S.ohZ.kid = !!e.target.closest('[data-f]').dataset.f; return render(); }
   if (a === 'ohStop') { S.ohZ = null; return render(); }
   if (a === 'ohUndo') return ohUndo(id);
