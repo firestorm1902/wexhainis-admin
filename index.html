@@ -416,7 +416,7 @@ const firebaseConfig = {
   appId: "1:561283415943:web:56e161ccaac34529421d22"
 };
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const APP_VERSION = '1.139.0';
+const APP_VERSION = '1.139.1';
 const URL_SL = 'https://firestorm1902.github.io/wexhainis-strichliste/';
 const URL_ST = 'https://firestorm1902.github.io/wexhainis-stundentracker/';
 const URL_UM = 'https://firestorm1902.github.io/wexhainis-umzug/';
@@ -439,6 +439,7 @@ let toastT;
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 /* ---------- Versionsverlauf: Tippen auf die Versionsnummer oben (die App nutzt nur der Super-Admin) ---------- */
 const CHANGELOG = [
+  ["1.139.1", ["Hinweise und Hilfetexte nennen jetzt überall den richtigen Weg im neuen Menü. Wo noch „WexStunden“ stand, heißt es jetzt „Stundentracker“."]],
   ["1.139.0", ["Zugriffe: Unter „Rollen“ gibst oder entziehst du Rollen für alle Apps, auch mehreren Personen auf einmal. Der passende Zugriff kommt gleich mit."]],
   ["1.138.0", ["Ohne Konto: Mit „Ändern“ berichtigst du Namen aus Umzugslisten oder führst doppelte Namen zusammen. Umzüge, Check-ins, Getränke und Zahlungen ziehen mit um, 30 Tage lang rücknehmbar."]],
   ["1.137.1", ["We(x) Chat: Beschreibung der Snaps ergänzt (einmal wiederholen durch Gedrückthalten). Kosten unverändert."]],
@@ -1092,7 +1093,7 @@ async function pushTestRun(uid, btn) {
     if (res && hubGo(uid) && ['sl', 'std', 'ch'].every(k => !res[k] || (!res[k].gesendet && !res[k].zurueck && !(res[k].fehler || []).length))) {
       await dialog((uid === S.user.uid ? 'Für dich' : 'Für ' + nm) + ' laufen alle Nachrichten über WexApps. Dort ist gerade kein Gerät angemeldet, deshalb kam nichts an.\n\n' + (uid === S.user.uid ? 'Tippe hier unter „Gerät & Push“ auf „Dieses Gerät anmelden“ oder schalte in WexApps unter Mein Konto die Benachrichtigungen ein.' : 'Die Person muss WexApps auf dem Handy öffnen und dort unter Mein Konto die Benachrichtigungen einschalten.'), ['OK']); if (btn) btn.disabled = false; return;
     }
-    await dialog('Test-Push an ' + nm + ' – ' + line('Getränke', res && res.sl) + '. ' + line('WexStunden', res && res.std) + '. ' + (res && res.ch && res.ch.off ? 'We(x) Chat: nicht freigeschaltet' : line('We(x) Chat', res && res.ch)) + '.' + (hubPushOf(uid) ? ' Alles ging über WexApps.' : ''), ['OK']);
+    await dialog('Test-Push an ' + nm + ' – ' + line('Getränke', res && res.sl) + '. ' + line('Stundentracker', res && res.std) + '. ' + (res && res.ch && res.ch.off ? 'We(x) Chat: nicht freigeschaltet' : line('We(x) Chat', res && res.ch)) + '.' + (hubPushOf(uid) ? ' Alles ging über WexApps.' : ''), ['OK']);
   } catch (e) { console.warn('pushtest', e); toast('Test-Push nicht möglich'); }
   if (btn) btn.disabled = false;
 }
@@ -1106,7 +1107,7 @@ function pushEvTxt(d) {
   return '<div class="mut" style="font-size:12px">Abo ' + nm(d.e || '?') + (d.av ? ' · Version ' + esc(d.av) : '') + (d.ev || []).map(v => '<br>' + esc(dtt(v.t)) + ': ' + (v.s ? 'Kennung vom Server verworfen, ' : '') + (!v.a ? 'kein früherer Abo-Wert zum Vergleich' : v.a === v.b ? 'Abo-Adresse beim Öffnen unverändert (' + nm(v.b) + ')' : 'Abo-Adresse beim Öffnen neu (' + nm(v.a) + ' → ' + nm(v.b) + ')') + (v.v ? ' · Version ' + esc(v.v) : '')).join('') + bgl + '</div>';
 }
 function pushDevList(id) {
-  const apps = [['sl', 'Getränke', (S.push || {})[id]], ['std', 'WexStunden', (S.stdPush || {})[id]], ['ch', 'We(x) Chat', (S.chPush || {})[id]], ['hub', 'WexApps' + (hubPushOf(id) ? ' (alle Pushes gehen hierhin)' : ''), (S.hubPush || {})[id]]].filter(x => (x[0] === (hubGo(id) ? 'hub' : 'sl') || (x[0] === 'std' && !hubGo(id))) || (x[2] && x[2].n));
+  const apps = [['sl', 'Getränke', (S.push || {})[id]], ['std', 'Stundentracker', (S.stdPush || {})[id]], ['ch', 'We(x) Chat', (S.chPush || {})[id]], ['hub', 'WexApps' + (hubPushOf(id) ? ' (alle Pushes gehen hierhin)' : ''), (S.hubPush || {})[id]]].filter(x => (x[0] === (hubGo(id) ? 'hub' : 'sl') || (x[0] === 'std' && !hubGo(id))) || (x[2] && x[2].n));
   return apps.map(([k, name, x]) => {
     const keys = (x && x.keys ? x.keys : []).slice().sort((p, q) => devLast((x.devs || {})[q] || {}, k, id) - devLast((x.devs || {})[p] || {}, k, id));
     let h = '<dt>' + name + '</dt><dd>' + (keys.length ? keys.map(key => { const d = (x.devs || {})[key]; return '<div style="margin:2px 0">' + (d && d.n ? esc(d.n) + ' · seit ' + esc(dtt(d.t)) + ' · ' + (devReal(d, k, id) ? 'zuletzt online ' : 'zuletzt aktiv (ca.) ') + esc(dtt(devLast(d, k, id))) + (d.sc && d.sc.length ? ' · System hat das Push-Abo gewechselt: ' + d.sc.map(x => esc(dtt(x))).join(', ') : '') + pushEvTxt(d) : '<span class="mut">unbekanntes Gerät (ältere Anmeldung)</span>') + ' <button class="btn sm dng" data-a="pushDevDel" data-id="' + id + '" data-app="' + k + '" data-k="' + key + '">Entfernen</button></div>'; }).join('') + (keys.length > 1 ? '<button class="btn sm dng" data-a="pushDevAll" data-id="' + id + '" data-app="' + k + '">Alle entfernen</button>' : '') : '<span class="mut">keine Geräte</span>') + '</dd>';
@@ -1114,7 +1115,7 @@ function pushDevList(id) {
   }).join('');
 }
 async function pushDevRemove(id, app, key) {
-  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : app === 'hub' ? 'appsPushTokens' : app === 'ch' ? 'chatPushTokens' : 'pushTokens', appName = app === 'std' ? 'WexStunden' : app === 'ch' ? 'We(x) Chat' : app === 'hub' ? 'WexApps' : 'Getränke';
+  const nm = ((S.users || {})[id] || {}).name || 'Person', col = app === 'std' ? 'stdPushTokens' : app === 'hub' ? 'appsPushTokens' : app === 'ch' ? 'chatPushTokens' : 'pushTokens', appName = app === 'std' ? 'Stundentracker' : app === 'ch' ? 'We(x) Chat' : app === 'hub' ? 'WexApps' : 'Getränke';
   if (!await ask(key ? 'Dieses Gerät von ' + nm + ' (' + appName + ') aus der Push-Liste entfernen? Es bekommt dann keine Benachrichtigungen mehr, bis die App dort wieder geöffnet wird.' : 'Alle Push-Geräte von ' + nm + ' (' + appName + ') entfernen?', 'Entfernen', true)) return;
   try {
     const ref = F.doc(db, col, id), snap = await F.getDoc(ref); if (!snap.exists()) return toast('Keine Geräte gespeichert');
@@ -1191,7 +1192,7 @@ const A = {
     const old = String((S.users[id] || {}).name || '').trim(), was = uname(id); if (n === old) return;
     if (!await upd(id, { name: n }, 'Name', 'benennt ' + was + ' um in ' + n)) return;
     // Bisheriger Name war eigentlich ein Spitzname? Dann gleich übernehmen
-    if (!(S.users[id] || {}).nick && [...old].length >= 2 && [...old].length <= 20 && await ask('„' + old + '“ als Spitznamen behalten?\n\nAndere sehen dann groß „' + old + '“ und darunter den Namen.' + ((S.nameCfg || {}).nick === true ? '' : ' Dafür müssen Spitznamen unter Einstellungen eingeschaltet sein.'), 'Behalten')) A.nickSet(id, old);
+    if (!(S.users[id] || {}).nick && [...old].length >= 2 && [...old].length <= 20 && await ask('„' + old + '“ als Spitznamen behalten?\n\nAndere sehen dann groß „' + old + '“ und darunter den Namen.' + ((S.nameCfg || {}).nick === true ? '' : ' Dafür müssen Spitznamen unter Mehr → Einstellungen eingeschaltet sein.'), 'Behalten')) A.nickSet(id, old);
   },
   nickSet: (id, v) => upd(id, { nick: v }, 'Spitzname', uname(id) + ': Spitzname „' + v + '“ eingetragen').then(ok => ok && toast('Spitzname gespeichert')),
   mnrEdit: async id => {
@@ -1440,7 +1441,7 @@ function vHome() {
   if (S.reqs.length) todos.push('<div class="todo"><div class="t"><b>' + S.reqs.length + ' Korrekturantrag/-anträge</b> in der Getränke-App offen</div><a class="btn" href="' + URL_SL + '" target="_blank" rel="noopener">Zur Getränke-App</a></div>');
   const w = warnings(); if (w.length) todos.push('<div class="todo"><div class="t"><b>' + w.length + ' Hinweis(e) zu Rechten</b> – z. B. Rollen bei gesperrten Konten</div><button class="btn" data-go="rights">Prüfen</button></div>');
   const rep = S.chat.reps.filter(x => !x.done).length; if (rep) todos.push('<div class="todo"><div class="t"><b>' + rep + (rep === 1 ? ' gemeldete Nachricht' : ' gemeldete Nachrichten') + '</b> im Chat (dort unter Verwaltung)</div><button class="btn" data-go="app:ch">Öffnen</button></div>');
-  { const me = S.user ? S.user.uid : '', noDev = hubPushOf(me) ? [] : hubGo(me) ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Getränke');
+  { const me = S.user ? S.user.uid : '', noDev = hubPushOf(me) ? [] : hubGo(me) ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'Stundentracker' : 'Getränke');
     if (noDev.length) todos.push('<div class="todo"><div class="t"><b>Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + ')</div><button class="btn" data-go="konto">Ansehen</button></div>'); }
   h += '<div class="card"><h2>Zu erledigen</h2>' + (todos.length ? todos.join('') : '<div class="empty">Alles erledigt 🎉</div>') + '</div>';
 
@@ -1459,12 +1460,12 @@ function vPushStat() {
   const users = userList(); let h = '<h1>Push</h1>' + subTabs() + '<p class="sub mut">Wie viele Pushes ankommen und wer kein Gerät angemeldet hat.</p>';
   // Push-Gesundheit: Wie viele Pushes kamen an, wie viele Kennungen waren ungültig (je App und Gerätetyp, letzte 7 Tage)
   { const days = (S.pushStats && S.pushStats.days) || {}, ks = Object.keys(days).sort().slice(-7), ag = {};
-    ks.forEach(d => ['sl', 'std'].forEach(a => Object.entries((days[d] || {})[a] || {}).forEach(([lab, c]) => { const k = (a === 'std' ? 'WexStunden' : 'Getränke') + ' · ' + lab, x = ag[k] = ag[k] || { ok: 0, st: 0 }; x.ok += +(c && c.ok) || 0; x.st += +(c && c.stale) || 0; })));
+    ks.forEach(d => ['sl', 'std'].forEach(a => Object.entries((days[d] || {})[a] || {}).forEach(([lab, c]) => { const k = (a === 'std' ? 'Stundentracker' : 'Getränke') + ' · ' + lab, x = ag[k] = ag[k] || { ok: 0, st: 0 }; x.ok += +(c && c.ok) || 0; x.st += +(c && c.stale) || 0; })));
     const rows = Object.entries(ag).sort((a, b) => (b[1].ok + b[1].st) - (a[1].ok + a[1].st));
     const tot = rows.reduce((t, r) => ({ ok: t.ok + r[1].ok, st: t.st + r[1].st }), { ok: 0, st: 0 });
     const nodev = (store, f) => { const L = users.filter(f); return L.filter(u => !hubPushOf(u.id) && !(((store || {})[u.id] || { keys: [] }).keys || []).length).length + ' von ' + L.length; };
     h += '<h3>Push-Gesundheit <span class="mut" style="font-weight:400;font-size:.8em">letzte ' + (ks.length || 0) + ' Tage</span></h3><div class="card">' +
-      '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Getränke: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · WexStunden: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
+      '<dl class="dl"><dt>Ohne Push-Gerät</dt><dd>Getränke: ' + nodev(S.push, u => !u.deleted && status(u) === 'aktiv') + ' · Stundentracker: ' + nodev(S.stdPush, u => !u.deleted && u.std === true && status(u) === 'aktiv') + '</dd>' +
       '<dt>Pushes gesamt</dt><dd>' + nf(tot.ok) + ' zugestellt · ' + nf(tot.st) + ' ungültig' + (tot.ok + tot.st ? ' (' + Math.round(100 * tot.st / (tot.ok + tot.st)) + ' %)' : '') + '</dd></dl>' +
       (rows.length ? rows.map(([k, c]) => '<div class="todo"><div class="t">' + esc(k) + ': <b>' + nf(c.ok) + '</b> zugestellt, <b>' + nf(c.st) + '</b> ungültig' + (c.ok + c.st ? ' (' + Math.round(100 * c.st / (c.ok + c.st)) + ' %)' : '') + '</div></div>').join('') : '<div class="empty">Noch keine Messwerte – sie füllen sich mit jedem gesendeten Push.</div>') +
       '<small class="mut">„Ungültig“ heißt: Google kennt die Kennung nicht mehr (z. B. nach einem Neustart); sie wird entfernt, bis die App wieder geöffnet wird. Gezählt wird ab jetzt.</small>' + (ks.length ? '<div class="acts"><button class="btn dng" data-a="psDel">Verlauf löschen</button></div>' : '') + '</div>'; }
@@ -1472,7 +1473,7 @@ function vPushStat() {
 }
 function kontoDev() {
   { const me = S.user ? S.user.uid : '', mu = (S.users || {})[me] || {};
-    const hg = hubGo(me), noDev = hubPushOf(me) ? [] : hg ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'WexStunden' : 'Getränke');
+    const hg = hubGo(me), noDev = hubPushOf(me) ? [] : hg ? ['WexApps'] : ['sl', 'std'].filter(k => !(((k === 'std' ? S.stdPush : S.push) || {})[me] || { keys: [] }).keys.length).map(k => k === 'std' ? 'Stundentracker' : 'Getränke');
     let fix = false; try { fix = hg && noDev.length && window.WEX_EMBED && typeof window.parent.wexPushFix === 'function'; } catch (e) {}
     return '<h3 class="kh">Gerät &amp; Push</h3><div class="card">' + (noDev.length ? '<div class="todo" style="margin-bottom:8px"><div class="t"><b>⚠️ Auf deinem Handy ist kein Push angemeldet</b> (' + noDev.join(', ') + '). Backup- und Test-Pushes kommen dort nicht an. ' + (hg ? 'Für dich laufen alle Nachrichten über WexApps. ' + (fix ? '<br><button class="btn pri" data-a="pushFix" style="margin:8px 0">Dieses Gerät anmelden</button><br>' : 'Öffne WexApps auf dem Handy, es meldet sich dann selbst wieder an.<br>') : 'Öffne die App auf dem Handy einmal – sie meldet sich dann selbst wieder an.<br>') + '<small class="mut">Warum es immer wieder fehlt: Chrome auf manchen Android-Handys (z. B. Pixel) verwirft die Push-Anmeldung einige Minuten bis gut eine Stunde, nachdem die letzte App weggewischt wurde. Abhilfe: eine der Apps im Hintergrund geöffnet lassen (nicht wegwischen) oder die App in Edge oder Firefox nutzen (dort blieb die Anmeldung im Test erhalten).</small></div></div>' : '') + '<dl class="dl"><dt>App-Version</dt><dd>' + esc(APP_VERSION) + '</dd>' + pushDevList(me) + '</dl>' +
       '<div class="acts"><button class="btn" data-a="pushRefresh" data-id="' + me + '">↻ Aktualisieren</button></div></div>'; }
@@ -2512,7 +2513,7 @@ async function backupGet(path, how) {
 const kb = n => n >= 1048576 ? (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // App: Strichliste (strichliste-backup-, tag-, manuell-) oder WexStunden (wexstunden-backup-, wexstunden-einsatz-, wexstunden-manuell-)
 // Alle weiteren Apps sichert functions/backup.js (Präfixe wie dort); Neues dort in APPS und hier in BKAPPS eintragen.
-const BKAPPS = [['sl', 'Getränke', '', 'Buchungen', '3:00 Uhr + Tag abgeschlossen'], ['std', 'WexStunden', 'wexstunden-', 'Stunden-Einträge', '3:30 Uhr + Einsatz abgerechnet'], ['umzug', 'WexUmzug', 'wexumzug-', 'Einträge', '3:45 Uhr'],
+const BKAPPS = [['sl', 'Getränke', '', 'Buchungen', '3:00 Uhr + Tag abgeschlossen'], ['std', 'Stundentracker', 'wexstunden-', 'Stunden-Einträge', '3:30 Uhr + Einsatz abgerechnet'], ['umzug', 'WexUmzug', 'wexumzug-', 'Einträge', '3:45 Uhr'],
   ['chat', 'We(x) Chat', 'wexchat-', 'Einträge', '3:45 Uhr, ohne private Nachrichten'], ['shop', 'WexShop', 'wexshop-', 'Einträge', '3:45 Uhr'], ['apps', 'WexApps', 'wexapps-', 'Einträge', '3:45 Uhr'], ['rest', 'Weitere', 'wexweitere-', 'Einträge', '3:45 Uhr, neue noch nicht eingetragene Apps']];
 const BKAPP = Object.fromEntries(BKAPPS.map(a => [a[0], a[1]])), BKPRE = Object.fromEntries(BKAPPS.map(a => [a[0], a[2]]));
 const bkApp = n => (BKAPPS.find(a => a[2] && n.startsWith(a[2])) || BKAPPS[0])[0];
@@ -2686,7 +2687,7 @@ function pushStTxt(x, who) {
   return '<small class="mut" title="angenommen = Google hat den Push entgegengenommen; ob das Handy ihn angezeigt hat, erfährt der Server nicht">' + who + ': ' + k.map(a => { const s = x[a]; return L[a] + ' ' + (s.g ? s.ok + ' von ' + s.g + ' Gerät' + (s.g > 1 ? 'en' : '') + ' angenommen' + (s.bad ? ', ' + s.bad + ' ungültig' : '') : s.h ? 'zurückgehalten (Nicht stören)' : '<b>kein Push-Gerät</b>'); }).join(' · ') + '</small>';
 }
 const msgPushApp = m => m.col || /^WexStunden/.test(String(m.info || '')) ? 'std' : 'sl';
-const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = hubGo(m.uid) ? 'WexApps' : a === 'std' ? 'WexStunden' : 'der Getränke-App'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
+const msgPushHint = m => { const a = msgPushApp(m), has = a === 'std' ? stdPushOf(m.uid) : pushOf(m.uid), app = hubGo(m.uid) ? 'WexApps' : a === 'std' ? 'Stundentracker' : 'der Getränke-App'; return has ? '🔔 ' + (m.name || 'Das Mitglied') + ' hat ein Push-Gerät in ' + app + '.' : '⚠️ ' + (m.name || 'Das Mitglied') + ' hat in ' + app + ' kein Push-Gerät und sieht die Antwort erst beim Öffnen der App.'; };
 // Korrekturantrag: Tag-ID → Datum (und Ort), falls der Tag geladen ist (die letzten 150)
 /* Erledigte Korrekturanträge: erst auf Knopfdruck, 40 je Seite nach Datum (offene stehen darüber und werden hier ausgelassen) */
 async function reqOldLoad(fresh) {
@@ -3017,7 +3018,7 @@ function pushTestCard() {
   h += '<div style="margin:8px 0"><b>Uhrzeiten</b><div class="bar" style="margin-top:4px">' + d.times.map((t, i) => '<span class="tag">' + esc(t) + ' <button class="nm" data-a="ptDel" data-i="' + i + '" title="Entfernen">✕</button></span>').join('') +
     '<input type="time" id="ptT" style="width:auto" aria-label="Uhrzeit" value="' + esc((S.ptSel || {}).v || '08:00') + '" /> Uhr <button class="btn" data-a="ptAdd">+ Uhrzeit</button></div>' + (d.times.length ? '' : '<div class="mut" style="font-size:.85rem;margin-top:4px">Noch keine Uhrzeit – Uhrzeit wählen und „+ Uhrzeit“ tippen. Es können mehrere eingetragen werden.</div>') + '</div>';
   h += '<div style="margin:8px 0"><b>Wochentage</b><div class="bar" style="margin-top:4px">' + PT_DAYS.map((n, i) => '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptday="' + (i + 1) + '"' + (d.days.includes(i + 1) ? ' checked' : '') + ' /> ' + n + '</label>').join('') + '</div></div>';
-  h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> Getränke</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> WexStunden</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="ch"' + (d.apps.includes('ch') ? ' checked' : '') + ' /> We(x) Chat</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="hub"' + (d.apps.includes('hub') ? ' checked' : '') + ' /> WexApps</label></div><div class="mut" style="font-size:.85rem;margin-top:4px">' + (hubPushOf(S.user && S.user.uid) ? 'Du wirst zu WexApps weitergeleitet: Tests für alle Apps kommen dort an, je App eine Meldung mit deren Symbol. ' : '') + 'WexUmzug verschickt keine eigenen Pushes.</div></div>';
+  h += '<div style="margin:8px 0"><b>Über welche App</b><div class="bar" style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="sl"' + (d.apps.includes('sl') ? ' checked' : '') + ' /> Getränke</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="std"' + (d.apps.includes('std') ? ' checked' : '') + ' /> Stundentracker</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="ch"' + (d.apps.includes('ch') ? ' checked' : '') + ' /> We(x) Chat</label><label style="display:inline-flex;align-items:center;gap:6px;margin-right:10px"><input type="checkbox" data-ptapp="hub"' + (d.apps.includes('hub') ? ' checked' : '') + ' /> WexApps</label></div><div class="mut" style="font-size:.85rem;margin-top:4px">' + (hubPushOf(S.user && S.user.uid) ? 'Du wirst zu WexApps weitergeleitet: Tests für alle Apps kommen dort an, je App eine Meldung mit deren Symbol. ' : '') + 'WexUmzug verschickt keine eigenen Pushes.</div></div>';
   h += ptDevPicker(c, '(gilt für alle Tests: Test-Push und Mitglieder-Nachricht)');
   h += '<div class="bar"><button class="btn pri" data-a="ptSave"' + (d.dirty ? '' : ' disabled data-why="Noch nichts geändert."') + '>Speichern</button>' + (d.dirty ? '<button class="btn" data-a="ptReset">Verwerfen</button><span class="mut">ungespeicherte Änderungen</span>' : '<span class="mut">' + (c.on && (c.times || []).length ? 'aktiv: ' + esc((c.times || []).join(', ')) + ' Uhr · ' + ((c.days || []).length >= 7 || !(c.days || []).length ? 'täglich' : esc((c.days || []).map(n => PT_DAYS[n - 1]).join(', '))) + ' · ' + esc(((c.apps && c.apps.length ? c.apps : ['sl', 'std']).map(x => x === 'sl' ? 'WexGetränke' : PAPP[x])).join(' + ')) : 'keine geplante Test-Push') + (c.tick ? ' · Server zuletzt geprüft: ' + esc(dtt(c.tick)) : ' · Server noch nie geprüft') + '</span>') + '</div>';
   if (last.length) h += '<p class="mut" data-row style="font-size:.85rem;margin-top:10px">Zuletzt:<br>' + last.map(l => '<small>' + dtt(l.t) + ' – ' + esc(String(l.text || '').replace(/^🔔 Test-Push /, '')) + '</small>').join('<br>') + '<br><button class="btn" data-a="ptClr" data-k="last" style="margin-top:6px">Verlauf löschen</button></p>';
@@ -3029,9 +3030,9 @@ function pushTestCard() {
     '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0"><input type="checkbox" class="wsw" id="rsOn"' + (rcf.on === false ? '' : ' checked') + '> Automatisch nachsenden</label>' +
     '<input id="rsAt" type="text" inputmode="text" value="' + esc(S.rsDraft != null ? S.rsDraft : rcAt.map(m => m % 60 === 0 && m >= 60 ? (m / 60) + 'h' : m).join(', ')) + '" style="width:100%;font:inherit;font-size:16px;box-sizing:border-box">' +
     '<div class="bar" style="margin-top:8px"><button class="btn pri" data-a="rsSave">Speichern</button><button class="btn" data-a="rsDef">Standard</button><span class="mut">aktuell: ' + (rcf.on === false ? 'aus' : esc(rcTxt)) + '</span></div></div></details>' +
-    cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p>' + ptDevPicker(c, '(gilt auch für den Test-Push)') + '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wie oft? <select id="simRep" style="font:inherit;font-size:16px"><option value="1">einmal</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="30">30×</option><option value="50">50×</option><option value="100">100×</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Abstand <select id="simEvery" style="font:inherit;font-size:16px"><option value="5">5 Min.</option><option value="10">10 Min.</option><option value="30">30 Min.</option><option value="60">60 Min.</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Getränke-App</button><button class="btn" data-a="simStd">Wie aus WexStunden</button><button class="btn" data-a="simCh">Wie aus We(x) Chat</button><button class="btn" data-a="simUm">Wie aus WexUmzug</button><button class="btn" data-a="simAp">Wie aus WexApps</button><button class="btn" data-a="simBoth">Aus beiden (alle Handys)</button></div>' +
+    cdet('pt2', '✉️ Mitglieder-Nachricht simulieren', false) + '<p class="mut" style="font-size:.85rem">Schickt dir eine Meldung „Neue Nachricht von Test-Mitglied“ auf demselben Weg wie eine echte Nachricht (ohne Eintrag im Posteingang).</p>' + ptDevPicker(c, '(gilt auch für den Test-Push)') + '<label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wann senden? <select id="simDel" style="font:inherit;font-size:16px"><option value="0">sofort</option><option value="5">in 5 Min. (zum Flugmodus-Test)</option><option value="10">in 10 Min.</option><option value="15">in 15 Min.</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Wie oft? <select id="simRep" style="font:inherit;font-size:16px"><option value="1">einmal</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="30">30×</option><option value="50">50×</option><option value="100">100×</option></select></label><label class="mut" style="font-size:.85rem;display:block;margin:6px 0">Abstand <select id="simEvery" style="font:inherit;font-size:16px"><option value="5">5 Min.</option><option value="10">10 Min.</option><option value="30">30 Min.</option><option value="60">60 Min.</option></select></label><div class="bar"><button class="btn" data-a="simSl">Wie aus der Getränke-App</button><button class="btn" data-a="simStd">Wie aus dem Stundentracker</button><button class="btn" data-a="simCh">Wie aus We(x) Chat</button><button class="btn" data-a="simUm">Wie aus WexUmzug</button><button class="btn" data-a="simAp">Wie aus WexApps</button><button class="btn" data-a="simBoth">Aus beiden (alle Handys)</button></div>' +
     (c.simlater && c.simlater.at ? '<p style="font-size:.85rem">⏳ Nächste Nachricht ca. ' + new Date(c.simlater.at).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) + (c.simlater.left ? ', danach noch ' + c.simlater.left + '× alle ' + (c.simlater.every || 5) + ' Min.' : '') + ' (der Server prüft alle 5 Min., es kann bis zu 5 Min. später werden) <button class="btn" data-a="simCancel">Abbrechen</button></p>' : '') +
-    (sr ? '<p class="mut" data-row style="font-size:.85rem"><small>' + dtt(sr.t) + esc(kenn(sr.rid, sr.t)) + ' – ' + esc([ln(sr.sl, 'Getränke'), ln(sr.std, 'WexStunden')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
+    (sr ? '<p class="mut" data-row style="font-size:.85rem"><small>' + dtt(sr.t) + esc(kenn(sr.rid, sr.t)) + ' – ' + esc([ln(sr.sl, 'Getränke'), ln(sr.std, 'Stundentracker')].filter(Boolean).join(' · ') || 'kein Gerät angemeldet') + '</small> <button class="btn" data-a="ptClr" data-k="simres">Ergebnis löschen</button></p>' : '') + '</div></details>';
   const hm = t => new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   const nach = (r, all, id) => { if (!r.p) return ''; const AF = (c.resendCfg && Array.isArray(c.resendCfg.at)) ? c.resendCfg.at : [4, 14, 30], n = +r.rs || 0, l = (r.rl || []).map(x => hm(x) + (x % 1 ? ' (von Hand)' : '')), nx = !all && n < AF.length && Date.now() - r.s < (AF[n] + 90) * 60000 && !(c.resendCfg && c.resendCfg.on === false) ? 'nächstes Nachsenden ca. ' + hm(Math.max(+r.s + AF[n] * 60000, Date.now())) : (all ? '' : n >= AF.length ? 'Nachsenden abgeschlossen' : '');
     const t = [l.length ? 'erneut gesendet: ' + l.join(', ') : '', nx].filter(Boolean).join(' · '); return (t ? '<div class="mut" style="font-size:.78rem;margin-top:4px">↻ ' + esc(t) + '</div>' : '') + (!all ? '<div style="margin-top:6px"><button class="btn" data-a="ptRe" data-id="' + esc(id) + '">↻ Jetzt nachsenden</button></div>' : ''); };
@@ -3041,7 +3042,7 @@ function pushTestCard() {
       return '<div data-row style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-left:5px solid ' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + ';border-radius:10px;background:var(--bg)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(KIND[r.kind] || 'Test') + '</b>' + (kn ? '<span style="background:var(--wy,#f5c400);color:#141414;font-weight:800;letter-spacing:.06em;padding:2px 9px;border-radius:8px;font-size:.95rem">' + kn + '</span>' : '') + '<span class="mut" style="font-size:.82rem">' + dtt(r.s) + (r.kind === 'sim' ? ':' + new Date(r.s).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) : '') + '</span>' + ((r.rl || []).length ? '<span class="mut" style="font-size:.78rem;margin-left:auto">↻ ' + r.rl.length + '× erneut</span>' : '') + '<span style="margin-left:'+((r.rl||[]).length?'8px':'auto')+';font-size:.82rem;font-weight:700;color:' + (all ? '#3fb950' : 'var(--wy,#f5c400)') + '">' + got + ' von ' + ent.length + '</span><button class="nm" data-a="ptClr" data-k="rc" data-id="' + esc(id) + '" title="Löschen">✕</button></div>' + nach(r, all, id) + ent.map(([k, n]) => { const g = (r.g || {})[k], ap = k.split('_')[0]; return '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:.85rem">' + (g ? '✅' : '⏳') + ' ' + esc(PAPP[ap]) + ' · ' + esc(n) + ' <span class="mut">' + (g ? 'angezeigt ' + dtt(g) + ' (nach ' + rcDur(g - r.s) + ')' : (r.v || {})[k] ? 'Push angekommen ' + dtt((r.v || {})[k]) + ':' + new Date((r.v || {})[k]).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }).slice(-2) + ' (nach ' + rcDur((r.v || {})[k] - r.s) + '), aber noch nicht als angezeigt bestätigt' : 'noch nicht bestätigt, Push nicht angekommen') + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>' : '<p class="mut" style="font-size:.85rem">Noch keine Tests mit Quittung. Sie erscheinen nach dem nächsten Test-Push (die Apps müssen dafür die neueste Version haben).</p>') +
     (rcs.length ? '<div class="bar" style="margin-top:6px"><button class="btn" data-a="ptClr" data-k="rcall" data-row="#ptRcList">Liste leeren</button></div>' : '') + '<div class="bar" style="margin-top:6px"><button class="btn" data-a="lossToggle">⚠️ Warnung bei Abo-Verlust: ' + (c.lossWarn === false ? 'aus' : 'an') + '</button></div><p class="mut" style="font-size:.8rem">Verliert eines deiner Handys das Push-Abo, bekommst du eine Meldung auf einem anderen angemeldeten Gerät (je Gerät höchstens alle 6 Std.).</p></div></details>';
   const pr = c.probe || {}, on = !!(pr.on && Date.now() < (pr.until || 0));
-  h += cdet('pt4', '🔬 Messung (alle 5 Min.)', false) + '<p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Getränke, WexStunden, We(x) Chat und WexApps, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen, dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
+  h += cdet('pt4', '🔬 Messung (alle 5 Min.)', false) + '<p class="mut" style="font-size:.85rem">Der Server schickt in der gewählten Dauer alle 5 Minuten einen Push an jedes Gerät von dir (Getränke, Stundentracker, We(x) Chat und WexApps, mehrere Browser gleichzeitig) und merkt sich je Gerät, wann die Kennung ungültig wird. Alle Browser einmal öffnen, dann alle Apps wegwischen und abwarten.</p><div class="bar">' +
     (on ? '<button class="btn" data-a="probeOff">Messung beenden</button><span class="mut">läuft bis ' + dtt(pr.until) + '</span>' : '<select id="probeH" style="width:auto" aria-label="Dauer">' + [1, 3, 6, 12, 24].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + ' Std.</option>').join('') + '</select><button class="btn pri" data-a="probeOn">Messung starten</button>') + '</div>';
   const pd = Object.entries(pr.dev || {}).sort((x, y) => (x[1].first || 0) - (y[1].first || 0));
   if (pr.start) h += '<p class="mut" style="font-size:.85rem">Gestartet ' + dtt(pr.start) + '. Jedes Abo wird einzeln ausgewertet; wer sich neu anmeldet, erscheint als neue Zeile.</p>';
@@ -3074,7 +3075,7 @@ async function ptSave() {
   render();
 }
 const rcDur = ms => { ms = Math.max(0, Math.round(ms / 1000)); return ms < 90 ? ms + ' Sek.' : ms < 5400 ? Math.round(ms / 60) + ' Min.' : (ms / 3600).toFixed(1).replace('.', ',') + ' Std.'; };
-const PAPP = { sl: 'Getränke', std: 'WexStunden', ch: 'We(x) Chat', hub: 'WexApps' };
+const PAPP = { sl: 'Getränke', std: 'Stundentracker', ch: 'We(x) Chat', hub: 'WexApps' };
 async function probeSet(on) {
   try {
     const ref = F.doc(db, 'config', 'pushtest'), c = S.pushTest || {}, pr = c.probe || {};
@@ -3194,7 +3195,7 @@ document.addEventListener('change', e => { const t = e.target; if (t && (t.id ==
    PFLEGEN: Kommt in einer App (Server-Funktionen in wexhainis-strichliste/functions) eine Push dazu, ändert sich oder fällt weg,
    wird diese Liste im selben Zug angepasst und PUSH_STAND gesetzt (Regel in CLAUDE.md aller Wex-Repos).
    Felder: [App, Empfänger-Gruppe, Titel, Wann, Empfänger, nachgesendet (bis das Gerät sie anzeigt)] */
-const PUSH_STAND = '2026-12-28';
+const PUSH_STAND = '02.01.2027';
 const PUSH_LIST = [
   ['um', 'mit', '🚌 Du fährst mit! / … fährt mit!', 'WexUmzug: Ein Busplatz wird frei und geht an die erste Person der Warteliste (bis zum Vortag, 18 Uhr). Tippen öffnet den Umzug.', 'wer nachrückt; bei Kindern ohne Konto der Elternteil, bei Familienmitgliedern auch, wer sie eingetragen hat'],
   ['um', 'mit', '🚌 Busplatz übernommen', 'WexUmzug: Ein in der Tauschbörse freigegebener Platz geht an die Warteliste.', 'wer den Platz abgegeben hat'],
@@ -3263,13 +3264,13 @@ const PUSH_LIST = [
   ['std', 'adm', 'Neue Nachricht / Fehlermeldung / Feedback von …', 'Ein Mitglied schreibt an einen Stunden-Admin.', 'der angeschriebene Admin'],
   ['std', 'adm', '🙋 / 🔄 (Einsatz)', 'Nach Veröffentlichung des Plans: jemand meldet sich nach oder gibt eine Schicht ab.', 'Planer (Admin, Vorstand) + Super-Admin'],
   ['std', 'sup', 'Neue Nachricht / Fehlermeldung / Feedback von …', 'Kontakt & Feedback aus dem Stundentracker.', 'Super-Admin'],
-  ['std', 'sup', '📊 WexStunden – Wochenübersicht', 'Am eingestellten Wochentag 18 Uhr (wenn eingeschaltet).', 'Super-Admin'],
-  ['std', 'sup', 'Zeit für ein WexStunden-Backup', 'Letztes Backup älter als eingestellt, täglich 9:05 Uhr.', 'Super-Admin'],
-  ['std', 'sup', '✅ WexStunden-Backup gesichert / ⚠️ fehlgeschlagen', 'Nach dem automatischen Backup (3:30 Uhr und bei Einsatz-Ende).', 'Super-Admin'],
+  ['std', 'sup', '📊 Stundentracker – Wochenübersicht', 'Am eingestellten Wochentag 18 Uhr (wenn eingeschaltet).', 'Super-Admin'],
+  ['std', 'sup', 'Zeit für ein Stundentracker-Backup', 'Letztes Backup älter als eingestellt, täglich 9:05 Uhr.', 'Super-Admin'],
+  ['std', 'sup', '✅ Stundentracker-Backup gesichert / ⚠️ fehlgeschlagen', 'Nach dem automatischen Backup (3:30 Uhr und bei Einsatz-Ende).', 'Super-Admin'],
   ['ap', 'test', '🔔 Test-Nachricht', 'Mitglied tippt in WexApps unter „Mein Konto“ auf „Test-Nachricht senden“. Geht nur an dieses eine Gerät, „Nicht stören“ gilt nicht.', 'das Mitglied selbst'],
-  ['both', 'test', '🔔 Test-Push', 'Geplante Test-Pushes (Push-Tests) oder „Jetzt senden“, wahlweise für Getränke-App, WexStunden, We(x) Chat und WexApps.', 'Super-Admin'],
-  ['both', 'test', '🔔 Test-Push (Getränke / WexStunden / We(x) Chat)', '„Test-Push an …“ bei einem Mitglied.', 'das gewählte Mitglied'],
-  ['both', 'test', 'Neue Nachricht von … (simuliert)', 'Simulierte Mitglieder-Nachricht aus den Push-Tests (wie aus Getränke-App, WexStunden, We(x) Chat, WexUmzug oder WexApps).', 'Super-Admin'],
+  ['both', 'test', '🔔 Test-Push', 'Geplante Test-Pushes (Push-Tests) oder „Jetzt senden“, wahlweise für Getränke-App, Stundentracker, We(x) Chat und WexApps.', 'Super-Admin'],
+  ['both', 'test', '🔔 Test-Push (Getränke / Stundentracker / We(x) Chat)', '„Test-Push an …“ bei einem Mitglied.', 'das gewählte Mitglied'],
+  ['both', 'test', 'Neue Nachricht von … (simuliert)', 'Simulierte Mitglieder-Nachricht aus den Push-Tests (wie aus Getränke-App, Stundentracker, We(x) Chat, WexUmzug oder WexApps).', 'Super-Admin'],
   ['sl', 'test', '🔬 Messung', 'Dauermessung alle 5 Minuten (wenn eingeschaltet), läuft still im Hintergrund.', 'Super-Admin'],
 ];
 function pxFilter() { const f = S.pxF || 'all', q = String(S.pxQ || '').toLowerCase(); return PUSH_LIST.filter(r => (f === 'all' || r[0] === f || r[0] === 'both') && (!q || r.slice(2, 5).join(' ').toLowerCase().includes(q))); }
@@ -3304,7 +3305,7 @@ function vOnline() {
   let h = '<h1>Online</h1><p class="sub mut">Wer gerade eine der Apps offen hat und wann jemand zuletzt aktiv war. Grün = jetzt online, gelb = heute aktiv. Erfasst wird nur, solange die App geöffnet ist; die Zeit kommt vom Server.</p>';
   h += '<div class="grid">' + kpi(on.length, 'jetzt online', 'online:on', on.length ? 'ok' : '') + kpi(cnt(u => isOn('sl', u.id)), 'in der Getränke-App', 'online:on') + kpi(cnt(u => isOn('st', u.id)), 'im Stundentracker', 'online:on') + kpi(cnt(u => isOn('um', u.id)), 'in WexUmzug', 'online:on') + kpi(cnt(u => isOn('ch', u.id)), 'in We(x) Chat', 'online:on') + kpi(cnt(u => isOn('sh', u.id)), 'in WexShop', 'online:on') + kpi(cnt(u => isOn('ap', u.id)), 'in WexApps', 'online:on') +
     kpi(cnt(u => lastAny(u.id) >= day.getTime()), 'heute aktiv', 'online:today') + kpi(cnt(u => lastAny(u.id) >= now - 7 * 864e5), 'in den letzten 7 Tagen', 'online:7') +
-    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Getränke, WS = WexStunden)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
+    kpi(cnt(u => status(u) === 'aktiv' && lastAny(u.id) && lastAny(u.id) < now - 30 * 864e5), 'länger als 30 Tage weg', 'online:30', '') + kpi(cnt(u => status(u) === 'aktiv' && !lastAny(u.id)), 'noch nie gesehen', 'online:never') + kpi(S.pushErr ? '–' : cnt(u => anyPush(u.id)), S.pushErr ? 'Push: Regeln noch nicht veröffentlicht' : 'mit Push (SL = Getränke, WS = Stundentracker)', 'online:push', S.pushErr ? 'warn' : '') + '</div>';
   if (on.length) h += '<div class="card"><h2>Gerade online</h2>' + on.sort((a, b) => lastAny(b.id) - lastAny(a.id)).map(u => '<span class="chip" data-open="' + u.id + '"><span class="dot on"></span>' + esc(u.name) + ' <small class="mut">' + APPS.filter(a => isOn(a, u.id)).map(a => APPN[a]).join(' + ') + '</small></span>').join('') + '</div>';
   const f = S.onF, q = S.onQ.trim().toLowerCase();
   const list = users.filter(u => {
@@ -3359,13 +3360,13 @@ function stdDerived() {
   return ev;
 }
 // Protokoll: jede Zeile gehört zu einer App (sl = Strichliste inkl. Verwaltung und Kasse, std = WexStunden) und einem Bereich
-const LOGAPP = { sl: 'Getränke', std: 'WexStunden' };
+const LOGAPP = { sl: 'Getränke', std: 'Stundentracker' };
 const LOGCAT = {
   sl: { person: 'Personen', buchung: 'Buchungen', einladen: 'Einladen', getraenk: 'Getränke', tag: 'Tage', egg: 'Easter Eggs', kasse: 'Kasse', push: 'Erinnerungen', backup: 'Backups', system: 'System' },
   std: { stunden: 'Stunden', genehmigung: 'Genehmigungen', einsatz: 'Einsätze', pflicht: 'Pflichtstunden & Rechnungen', rechte: 'Rechte', nachricht: 'Nachrichten', einstellung: 'Einstellungen', konto: 'Konto', backup: 'Backups' }
 };
 function logAll() {
-  const sl = S.log.map(l => l.type === 'backup' && /WexStunden/.test(l.text || '') ? { ...l, app: 'std', cat: 'backup' } : { ...l, app: 'sl', cat: l.type || 'system' });
+  const sl = S.log.map(l => l.type === 'backup' && /WexStunden|Stundentracker/.test(l.text || '') ? { ...l, app: 'std', cat: 'backup' } : { ...l, app: 'sl', cat: l.type || 'system' });
   return sl.concat(stdEvents().map(l => ({ ...l, app: 'std', cat: l.cat || 'stunden' })), kasseEvents().map(l => ({ ...l, app: 'sl', cat: 'kasse' }))).sort((a, b) => (b.t || 0) - (a.t || 0));
 }
 function vLog() {
@@ -3373,7 +3374,7 @@ function vLog() {
   const inApp = all.filter(l => !f.app || l.app === f.app);
   const list = inApp.filter(l => (!f.type || l.cat === f.type) && (!q || ((l.who || '') + ' ' + (l.text || '')).toLowerCase().includes(q)));
   const cnt = (a, c) => all.filter(l => (!a || l.app === a) && (!c || l.cat === c)).length;
-  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Erst die App wählen (Getränke mit Verwaltung und Kasse, oder WexStunden), dann den Bereich darin. Backups und Erinnerungen schreibt der Server. Vor WexStunden 1.21.0 (10.12.2026) werden Stunden-Ereignisse aus den Daten abgeleitet.</p>';
+  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Erst die App wählen (Getränke mit Verwaltung und Kasse, oder Stundentracker), dann den Bereich darin. Backups und Erinnerungen schreibt der Server. Vor Stundentracker 1.21.0 (10.12.2026) werden Stunden-Ereignisse aus den Daten abgeleitet.</p>';
   const o = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
   h += '<div class="bar"><select id="lgA">' + o('', 'Alle Apps (' + nf(all.length) + ')', f.app || '') + Object.entries(LOGAPP).map(([k, l]) => o(k, l + ' (' + nf(cnt(k)) + ')', f.app || '')).join('') + '</select>';
   if (f.app) h += '<select id="lgT">' + o('', 'Alle Bereiche', f.type || '') + Object.entries(LOGCAT[f.app]).map(([k, l]) => o(k, l + ' (' + nf(cnt(f.app, k)) + ')', f.type || '')).join('') + '</select>';
@@ -3413,8 +3414,8 @@ async function slogLoad(more) {
   SL.busy = false; render();
 }
 function vSlog() {
-  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Meldungen der Server-Funktionen (Cloud Functions: Backups, Push, Erinnerungen …) direkt aus Google Cloud Logging – nur lesend, mit derselben Google-Anmeldung wie unter Kosten → Messung. Daten bleiben bei Google; nichts wird gespeichert.</p>';
-  if (!U.clientId) return h + '<div class="card empty">Zuerst unter <b>Kosten → Messung</b> die OAuth-Client-ID eintragen.</div>';
+  let h = '<h1>Protokoll</h1>' + subTabs() + '<p class="sub mut">Meldungen der Server-Funktionen (Cloud Functions: Backups, Push, Erinnerungen …) direkt aus Google Cloud Logging – nur lesend, mit derselben Google-Anmeldung wie unter Kosten & Nutzung → Messung. Daten bleiben bei Google; nichts wird gespeichert.</p>';
+  if (!U.clientId) return h + '<div class="card empty">Zuerst unter <b>Kosten & Nutzung → Messung</b> die OAuth-Client-ID eintragen.</div>';
   const o = (cur, v, l) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + l + '</option>';
   h += '<div class="bar"><select id="slP">' + Object.entries(SLP).map(([k, v]) => o(SL.preset, k, v[0])).join('') + '</select><select id="slD">' + [[1, 'letzte 24 Stunden'], [3, 'letzte 3 Tage'], [7, 'letzte 7 Tage'], [30, 'letzte 30 Tage']].map(x => o(SL.days, x[0], x[1])).join('') + '</select>' +
     '<input type="search" id="slQ" placeholder="Suchen (z. B. backup push)" value="' + esc(SL.q) + '" /><button class="btn pri" data-a="slLoad"' + (SL.busy ? ' disabled' : '') + '>' + (SL.busy ? 'Lädt …' : hasLogScope() ? 'Laden' : 'Mit Google verbinden') + '</button></div>';
@@ -3471,7 +3472,7 @@ function vLinks() {
     L(FC + 'storage/' + firebaseConfig.storageBucket + '/rules', 'Storage → Regeln', 'storage.rules aus dem Strichliste-Repo') +
     L(FC + 'functions', 'Functions', 'Server-Funktionen: Push-Nachrichten, automatische Backups, „Jetzt Backup erstellen“') +
     L(FC + 'functions/logs', 'Functions → Protokolle', 'Fehler der Server-Funktionen nachsehen') +
-    L(FC + 'usage', 'Nutzung & Kontingente', 'Lese-/Schreibzugriffe (auch hier unter Kosten → Messung)') +
+    L(FC + 'usage', 'Nutzung & Kontingente', 'Lese-/Schreibzugriffe (auch hier unter Kosten & Nutzung → Messung)') +
     L(FC + 'settings/general', 'Projekteinstellungen', 'Web-App-Konfiguration, Tarif, Projekt-ID') +
     '<h2 style="margin-top:14px">Google Cloud</h2>' +
     L(GC + 'auth/clients' + P, 'Google Auth Platform → Clients', 'OAuth-Client „WexSuperAdmin“ für die Nutzungsanzeige') +
@@ -3667,7 +3668,7 @@ function muCard(U) {
   const cp = (l, k) => '<div class="todo"><span style="flex:1;min-width:0"><small class="mut">' + l + '</small><br><b style="overflow-wrap:anywhere">' + esc(MU_CP[k]) + '</b></span><button class="btn" data-a="muCopy" data-k="' + k + '" aria-label="' + l + ' kopieren">Kopieren</button></div>';
   const step = (n, t, h) => '<details data-k="muS' + n + '"' + (cur === n - 1 ? ' open' : '') + ' style="margin:8px 0"><summary><b>' + n + '. ' + t + '</b> ' + (D[n - 1] ? '<span class="tag y">fertig</span>' : '') + '</summary><div style="padding:6px 0 4px">' + h + '</div></details>';
   const go = t => '<div class="acts"><a class="btn pri" href="' + MU_DB + '" target="_blank" rel="noopener">' + t + '</a></div>';
-  return '<div class="card" id="muC"><h2>Musik in WexApps</h2><label class="veK"><input type="checkbox" class="wsw" data-muw' + (c.wish === true ? ' checked' : '') + '> Mitglieder können Lieder wünschen</label><p class="mut" style="margin:2px 0 14px;font-size:.88rem">Alle schlagen auf der Startseite von WexApps Lieder vor und stimmen ab, ohne Spotify-Konto. Wer WexApps nicht hat, macht das in der Getränke-App unter „Mein Konto“.</p>' +
+  return '<div class="card" id="muC"><h2>Musik in WexApps</h2><label class="veK"><input type="checkbox" class="wsw" data-muw' + (c.wish === true ? ' checked' : '') + '> Mitglieder können Lieder wünschen</label><p class="mut" style="margin:2px 0 14px;font-size:.88rem">Alle schlagen auf der Startseite von WexApps Lieder vor und stimmen ab, ohne Spotify-Konto. Wer WexApps nicht hat, macht das in der Getränke-App unter „Konto“ → „Musikwünsche“.</p>' +
     '<h3 style="margin:0 0 4px">Spotify-Fernbedienung</h3><p class="mut" style="margin:0 0 6px;font-size:.88rem">Für dich und bis zu ' + MU_MAX + ' weitere Personen, jede mit eigenem Spotify Premium. Nur privat, nicht für öffentliche Feste. Auf die Spotify-Seite musst du nur für Schritt 1 und zum Freischalten in Schritt 3, das lässt Spotify nicht anders zu.</p>' +
     step(1, 'App bei Spotify anlegen', '<p style="margin:0 0 6px">Spotify-Seite öffnen, mit deinem Premium-Konto anmelden, <b>Create app</b> tippen und das hier einfügen:</p>' + cp('App name', 'n') + cp('App description', 'd') + cp('Redirect URI', 'u') + '<p style="margin:8px 0">Dann <b>Web API</b> ankreuzen, die Bedingungen annehmen und <b>Save</b> tippen.</p>' + go('Spotify-Seite öffnen')) +
     step(2, 'Client ID eintragen', '<p style="margin:0 0 6px">Sie steht nach dem Speichern auf der Seite deiner App. Das Client Secret brauchst du nicht, bitte nirgends eintragen.</p><label class="vf"><b>Client ID</b><input id="muCid" data-mucid maxlength="60" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(cid) + '"></label><div class="acts"><button class="btn" data-a="muPaste">Einfügen</button><button class="btn pri" id="muSB" data-a="muSave"' + (VE.mu !== undefined && VE.mu.trim() !== (c.cid || '') ? '' : ' disabled') + ' data-why="Noch nichts geändert.">Prüfen und speichern</button></div>') +
@@ -3805,7 +3806,7 @@ async function introEdit() {
   const c = Object.assign({}, D, d), w = document.createElement('div'); w.className = 'modal'; w.id = 'introEd';
   const fld = (id, l, v, max, ph) => '<label style="display:block;margin:0 0 10px;font-size:.9rem"><b>' + l + '</b><input id="' + id + '" maxlength="' + max + '" placeholder="' + esc(ph) + '" value="' + esc(v) + '" style="display:block;width:100%;margin-top:4px;box-sizing:border-box"></label>';
   const chk = (id, l, v) => '<label style="display:flex;align-items:center;gap:10px;margin:6px 0;min-height:36px"><input type="checkbox" class="wsw" id="' + id + '"' + (v ? ' checked' : '') + '> ' + l + '</label>';
-  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">Intro nach dem Anmelden</h3><p class="mut" style="margin:0 0 12px;font-size:.88rem">Gilt für Getränke-App, WexStunden und diese App, direkt nach dem Eingeben von E-Mail und Passwort. <b>{name}</b> wird durch den Vornamen ersetzt. Antippen überspringt das Intro; bei Effekte „Dezent“ oder „Aus“ erscheint es nicht.</p>' +
+  w.innerHTML = '<div style="max-height:calc(100vh - 40px);overflow:auto"><h3 style="margin-top:0">Intro nach dem Anmelden</h3><p class="mut" style="margin:0 0 12px;font-size:.88rem">Gilt für Getränke-App, Stundentracker und diese App, direkt nach dem Eingeben von E-Mail und Passwort. <b>{name}</b> wird durch den Vornamen ersetzt. Antippen überspringt das Intro; bei Effekte „Dezent“ oder „Aus“ erscheint es nicht.</p>' +
     fld('ieT', 'Überschrift', c.title, 30, D.title) + fld('ieG', 'Begrüßung', c.greet, 40, D.greet) + fld('ieS', 'Zusatzzeile', c.sub, 60, D.sub) +
     chk('ieOn', 'Intro zeigen', c.on !== false) + chk('ieD', 'Trommelschlag (Ton)', c.drum !== false) +
     '<div class="acts" style="margin-top:12px"><button type="button" class="btn" data-i="prev">Vorschau</button><button type="button" class="btn" data-i="x">Abbrechen</button><button type="button" class="btn pri" data-i="save">Speichern</button></div></div>';
@@ -3829,7 +3830,7 @@ async function ndNotice() {
   try { if (localStorage.getItem('wex_nd_adm')) return; localStorage.setItem('wex_nd_adm', '1'); } catch (e) { return; }
   if (!menuNew()) return;
   await new Promise(r => setTimeout(r, 1200));
-  const r = await dialog('Neues Design: Untere Leiste mit Bereichen, Konto oben über deinen Namen, Tabellen als Karten, einklappbare Karten und ein Einhandmodus. Zurückstellen: Konto → „Neues Menü unten“ antippen. Gilt auch für Getränke-App und WexStunden.', ['Verstanden', 'Altes Menü zurück']);
+  const r = await dialog('Neues Design: Untere Leiste mit Bereichen, Konto oben über deinen Namen, Tabellen als Karten, einklappbare Karten und ein Einhandmodus. Zurückstellen: Konto → „Neues Menü unten“ antippen. Gilt auch für Getränke-App und Stundentracker.', ['Verstanden', 'Altes Menü zurück']);
   if (r.i === 1) menuToggle();
 }
 /* Schwebender Einhand-Knopf: Tippen = Einhandmodus an/aus, Halten = Bildschirm absenken, in die Tonne ziehen = ausblenden (bis zum Neuladen) */
@@ -3926,7 +3927,7 @@ function themeCycle() {
 }
 // Hell/Dunkel gilt für alle Wex-Apps (wex_theme): Änderung in einer anderen App/einem anderen Tab übernehmen
 addEventListener('storage', e => { if (e.key !== 'wex_theme') return; window.__thQuiet = true; try { const m = themeMode(); if (m === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = m; renderNow(); } finally { window.__thQuiet = false; } });
-function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Getränke-App und WexStunden'); renderNow(); }
+function menuToggle() { const n = !menuNew(); try { localStorage.setItem('wex_menu', n ? 'new' : 'old'); } catch (e) { } document.documentElement.classList.toggle('nmenu', n); toast('Menü: ' + (n ? 'neu (unten)' : 'klassisch (oben)') + ' – gilt auch für Getränke-App und Stundentracker'); renderNow(); }
 
 /* Neues Menü: Bereichsauswahl klappt auf und zu; breite Tabellen werden auf dem Handy zu Karten */
 (function () {
@@ -4254,9 +4255,9 @@ async function msgAct(a, id) {
   if (a === 'clCopy') return clCopy(String((m.claude || {}).ans || ''));
   if (a === 'shot') return shotOpen(m);
   if (a === 'claude') {
-    claudeCfgLoad(); if (S.claudeCfg && !S.claudeCfg.ghSet) { toast('Zuerst den GitHub-Schlüssel hinterlegen (System → Claude & GitHub).'); return claudeEdit(); }
+    claudeCfgLoad(); if (S.claudeCfg && !S.claudeCfg.ghSet) { toast('Zuerst den GitHub-Schlüssel hinterlegen (Mehr → Einstellungen → Claude & GitHub).'); return claudeEdit(); }
     const guess = clGuess(m), reps = [CL_REPOS[guess]].concat(CL_REPOS.filter((x, i) => i !== guess)), opts = reps.map(r => r[1]);   // Vorschlag zuerst (gelb)
-    const r = await dialog('Der Text der Meldung' + (m.err ? ' und die technischen Details sind' : ' ist') + ' danach auf GitHub öffentlich lesbar. Name und E-Mail des Kontos werden nicht mitgeschickt.' + (m.shot ? ' Der Screenshot auch nicht, darauf können Namen stehen. Beschreib im Hinweis kurz, was man darauf sieht.' : '') + '\n\n' + ((S.claudeCfg || {}).auto === false ? 'Die fertige Korrektur stellst du selbst live.' : 'Die fertige Korrektur geht direkt live. Ändern unter Mehr → Claude & GitHub oder danach an der Meldung.') + '\n\nTippe unten auf die App, in der der Fehler liegt.', opts.concat(['Abbrechen']), { title: '🤖 An Claude geben', input: '', textarea: true, placeholder: 'Hinweis für Claude (freiwillig): Wo passiert es? Was sollte passieren?' });
+    const r = await dialog('Der Text der Meldung' + (m.err ? ' und die technischen Details sind' : ' ist') + ' danach auf GitHub öffentlich lesbar. Name und E-Mail des Kontos werden nicht mitgeschickt.' + (m.shot ? ' Der Screenshot auch nicht, darauf können Namen stehen. Beschreib im Hinweis kurz, was man darauf sieht.' : '') + '\n\n' + ((S.claudeCfg || {}).auto === false ? 'Die fertige Korrektur stellst du selbst live.' : 'Die fertige Korrektur geht direkt live. Ändern unter Mehr → Einstellungen → Claude & GitHub oder danach an der Meldung.') + '\n\nTippe unten auf die App, in der der Fehler liegt.', opts.concat(['Abbrechen']), { title: '🤖 An Claude geben', input: '', textarea: true, placeholder: 'Hinweis für Claude (freiwillig): Wo passiert es? Was sollte passieren?' });
     if (r.i < 0 || r.i >= reps.length) return;
     await u({ claude: { st: 'queued', repo: reps[r.i][0], note: (r.v || '').trim().slice(0, 1500), by: String(S.me || '').slice(0, 40), t: Date.now(), auto: (S.claudeCfg || {}).auto !== false }, read: true });
     logEv('gibt Fehlermeldung von ' + m.name + ' an Claude (' + reps[r.i][1] + ')'); toast('An Claude übergeben – Issue wird angelegt');
